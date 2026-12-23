@@ -1,0 +1,189 @@
+import { mount, VueWrapper } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
+import { vi } from 'vitest'
+import { nextTick } from 'vue'
+import { FakeSocket, played, soundNames } from './fake-socket'
+
+export const players = (count: number) => Array.from({ length: count }, (_, index) => `p${index + 1}`)
+export const card = (id: string, extra: object = {}) => ({ type: 'card', id, ...extra })
+
+// Общее состояние комнаты по умолчанию: лобби на четверых, p1 — хост.
+export function roomState(overrides: object = {}) {
+    const names = players(4)
+    return {
+        inited: true,
+        hostId: 'p1',
+        playerSlots: [...names, ...Array(8).fill(null)],
+        playerNames: Object.fromEntries(names.map((name) => [name, name])),
+        onlinePlayers: names,
+        spectators: [],
+        teamsLocked: false,
+        phase: 0,
+        currentPlayer: null,
+        invertDirection: false,
+        startWithNechto: true,
+        promo: { lovecraft: false, necronomicon: false, dynamite: false },
+        currentPanika: null,
+        action: null,
+        karantin: {},
+        time: 0,
+        fullTimer: 0,
+        timed: true,
+        paused: false,
+        readyPlayers: {},
+        target: null,
+        vremyaPriznaniySlot: null,
+        dveri: [],
+        showAllHand: null,
+        gameLog: [],
+        smallTimer: 15,
+        bigTimer: 35,
+        isObmenReady: false,
+        deckSize: 0,
+        discardSize: 0,
+        umerSlots: [],
+        survivors: [],
+        umerZarajennim: [],
+        umerChelovekom: [],
+        dveriClient: {},
+        isNextCardPanika: null,
+        isPrevCardPanika: null,
+        waitMoveSlot: null,
+        startSlotColor: {},
+        playerAvatars: {},
+        normSosed: [],
+        normPlayer: [],
+        normThirdPlayers: [],
+        deckList: [],
+        winner: null,
+        ...overrides,
+    }
+}
+
+// Личное состояние игрока по умолчанию: человек без ролей.
+export function ownState(overrides: object = {}) {
+    return { nechto: null, zarajennie: null, cards: [], chekCards: null, ...overrides }
+}
+
+const screens: Screen[] = []
+
+export class Screen {
+    // Каждое новое состояние накладывается на предыдущее: так меняется состояние в настоящей партии.
+    private roomOverrides: object = {}
+    private ownOverrides: object = {}
+
+    constructor(readonly wrapper: VueWrapper, readonly socket: FakeSocket, readonly user: string) {}
+
+    // Общее состояние от сервера.
+    async state(overrides: object = {}) {
+        this.roomOverrides = { ...this.roomOverrides, ...overrides }
+        this.socket.receive('state', roomState(this.roomOverrides))
+        await nextTick()
+    }
+    // Личное состояние игрока от сервера.
+    async own(overrides: object = {}) {
+        this.ownOverrides = { ...this.ownOverrides, ...overrides }
+        this.socket.receive('player-state', ownState(this.ownOverrides))
+        await nextTick()
+    }
+    get text() {
+        return this.wrapper.text()
+    }
+    buttons() {
+        return this.wrapper.findAll('.knopka').map((button) => button.text())
+    }
+    async clickButton(text: string) {
+        const button = this.wrapper.findAll('.knopka').find((item) => item.text() === text)
+        if (!button) throw new Error(`кнопки «${text}» нет на экране; есть: ${this.buttons().join(', ')}`)
+        await button.trigger('click')
+        await nextTick()
+    }
+    // Кнопка нижнего меню по имени значка.
+    async clickIcon(name: string) {
+        const icon = this.wrapper.findAll('i.material-icons').find((item) => item.text() === name)
+        if (!icon) throw new Error(`значка «${name}» нет на экране`)
+        await icon.trigger('click')
+        await nextTick()
+    }
+    // Карта в руке по номеру.
+    async clickCard(index: number) {
+        const item = this.wrapper.findAll('.ruka .card')[index]
+        if (!item) throw new Error(`карты №${index} нет в руке`)
+        await item.trigger('click')
+        await nextTick()
+    }
+    // Место за столом, где сидит игрок.
+    seatOf(name: string) {
+        const seat = this.wrapper.findAll('.chel').find((item) => item.text().includes(name))
+        if (!seat) throw new Error(`игрока «${name}» нет за столом`)
+        return seat
+    }
+    // Первое свободное место с кнопкой «сесть».
+    freeSeat() {
+        const seat = this.wrapper.findAll('.chel').find((item) => item.text().includes('сесть'))
+        if (!seat) throw new Error('свободных мест нет')
+        return seat
+    }
+    // Классы места, где сидит игрок: цвет и подсветка цели.
+    seatClasses(name: string) {
+        return this.seatOf(name).classes()
+    }
+    // Где сидит игрок: ряд стола и место в нём, например «top#0» или «right#0».
+    whereIs(name: string) {
+        const seat = this.seatOf(name)
+        const row = seat.element.closest('.topovie, .nijnie, .seredina')
+        if (!row) return 'вне стола'
+        if (!row.classList.contains('seredina')) return `${row.classList.contains('topovie') ? 'top' : 'bottom'}#${[...row.children].indexOf(seat.element)}`
+        const siblings = [...row.parentElement.children]
+        const table = siblings.findIndex((sibling) => sibling.classList.contains('stol'))
+        const side = siblings.indexOf(row) < table ? 'left' : 'right'
+        return `${side}#${siblings.filter((sibling, index) => sibling.classList.contains('seredina') && index < table === (side === 'left')).indexOf(row)}`
+    }
+    // Карты в руке: обозначение по картинке; «Заражение» показывается как z<номер>.
+    handIds() {
+        return this.wrapper.findAll('.ruka .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
+    }
+    // Карты, показанные на столе лично игроку или всем.
+    shownIds() {
+        return this.wrapper.findAll('.uporstvo .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
+    }
+    // Карту в руке по обозначению.
+    async clickHand(id: string) {
+        const index = this.handIds().indexOf(id)
+        if (index === -1) throw new Error(`карты «${id}» нет в руке: ${this.handIds().join(', ')}`)
+        await this.clickCard(index)
+    }
+    // Подсказка: кто сейчас что должен сделать.
+    hint() {
+        return this.wrapper.get('.corner .main .text').text().replace(/\s+/g, ' ').trim()
+    }
+    // Команды, которые интерфейс отправил серверу.
+    sent(event?: string) {
+        return this.socket.sent.filter((message) => !event || message.event === event).map((message) => message.args)
+    }
+    sounds() {
+        return soundNames()
+    }
+    close() {
+        this.wrapper.unmount()
+    }
+}
+
+// Открывает настоящий интерфейс для игрока. Каждый экран получает собственную копию модулей игры.
+export async function openScreen(user = 'p1'): Promise<Screen> {
+    vi.resetModules()
+    ;(window as any).gameApp = { userId: user }
+    played.length = 0
+    const socket = new FakeSocket()
+    ;(window as any).socket = socket
+    document.body.innerHTML = '<div id="app"></div>'
+    const { default: App } = await import('../../../src/App.vue')
+    const wrapper = mount(App, { attachTo: '#app', global: { plugins: [PrimeVue] } })
+    const screen = new Screen(wrapper, socket, user)
+    screens.push(screen)
+    return screen
+}
+
+export function closeScreens() {
+    for (const screen of screens.splice(0)) screen.close()
+}

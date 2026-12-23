@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { card, closeScreens, openScreen } from '../kit/screen'
+
+afterEach(closeScreens)
+
+describe('Журнал игры', () => {
+    it('записи действий и карт появляются с именами игроков и их цветом', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'grab-card', actors: ['p2'] },
+                { card: card('ognemet'), actors: ['p1', 'p3'] },
+            ],
+        })
+        const log = screen.wrapper.get('.bodyLog').text()
+        expect(log).toContain('p2')
+        expect(log).toContain('p1')
+        expect(log).toContain('сжигает')
+        expect(log).toContain('p3')
+        const actors = screen.wrapper.findAll('.bodyLog .actor')
+        // цвет игрока зависит от того, на каком слоте он сидит: p1 — слот 0, p3 — слот 2
+        expect(actors[1].attributes('style')).toContain('#B24A7C')
+        expect(actors[2].attributes('style')).toContain('#653E29')
+    })
+
+    it('«Паника» в журнале подписана словом «паника»', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('uups', { type: 'panika' }), panika: true }] })
+        const entry = screen.wrapper.get('.bodyLog .panika')
+        expect(entry.text()).toContain('паника')
+        expect(entry.text()).toContain('УУПС')
+    })
+
+    it('кнопка сворачивает и разворачивает журнал', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ action: 'grab-card', actors: ['p2'] }] })
+        expect(screen.wrapper.find('.bodyLog').exists()).toBe(true)
+        await screen.wrapper.get('.toggleLog').trigger('click')
+        expect(screen.wrapper.find('.bodyLog').exists()).toBe(false)
+        await screen.wrapper.get('.toggleLog').trigger('click')
+        expect(screen.wrapper.find('.bodyLog').exists()).toBe(true)
+    })
+})
+
+describe('Язык интерфейса', () => {
+    it('кнопка переключает ru → en → ua → ru, тексты меняются, выбор запоминается', async () => {
+        const screen = await openScreen()
+        await screen.state({ phase: 1, currentPlayer: 0 })
+        expect(screen.buttons()).toContain('взять карту')
+        await screen.clickIcon('language')
+        expect(localStorage.userLang).toBe('en')
+        expect(screen.buttons()).not.toContain('взять карту')
+        await screen.clickIcon('language')
+        expect(localStorage.userLang).toBe('ua')
+        await screen.clickIcon('language')
+        expect(localStorage.userLang).toBe('ru')
+        expect(screen.buttons()).toContain('взять карту')
+    })
+
+    it('при новом открытии берётся запомненный язык', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('language')
+        screen.close()
+        const again = await openScreen()
+        await again.state({ phase: 1, currentPlayer: 0 })
+        expect(again.buttons()).not.toContain('взять карту')
+        delete localStorage.userLang
+    })
+})
