@@ -55,12 +55,13 @@ for (const players of NUMBERS) {
         for (const id of Object.keys(COUNTS)) assert.equal(actual[id] ?? 0, COUNTS[id][players - 4], id)
     })
 
-    test(`Колода на ${players} игроков: одна «Нечто», а у каждой карты «Заражение» свой номер от 0 до 18`, () => {
+    test(`Колода на ${players} игроков: одна «Нечто», у каждой карты «Заражение» номер от 0 до 18`, () => {
         const cards = deck(players)
         assert.equal(cards.filter(item => item.id === 'nechto').length, 1)
         const numbers = cards.filter(item => item.id === 'zarajenie').map(item => item.zNumber)
         assert.equal(numbers.length, COUNTS.zarajenie[players - 4])
-        assert.equal(new Set(numbers).size, numbers.length)
+        // картинок у «Заражения» 19: пока карт не больше, номера не повторяются
+        assert.equal(new Set(numbers).size, Math.min(numbers.length, 19))
         assert.equal(numbers.every(number => Number.isInteger(number) && number >= 0 && number <= 18), true)
     })
 
@@ -86,9 +87,16 @@ for (const players of NUMBERS) {
     })
 }
 
-test('Колода: 3 и 13 игроков — колода пустая, ошибки нет', () => {
-    assert.deepEqual(deck(3), [])
-    assert.deepEqual(deck(13), [])
+test('Колода: 3 и 13 игроков, не число — ошибка, колода на такое число игроков не рассчитана', () => {
+    assert.throws(() => deck(3), RangeError)
+    assert.throws(() => deck(13), RangeError)
+    assert.throws(() => deck('8'), RangeError)
+})
+
+test('Колода: промокарты по умолчанию выключены', () => {
+    const actual = tally(deck(6))
+    assert.equal(Object.keys(actual).some((id) => PROMO[id]), false)
+    assert.deepEqual(actual, tally(deck(6, OFF, {})))
 })
 
 test('Колода: перемешивание не теряет и не дублирует карты', () => {

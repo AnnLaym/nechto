@@ -2,7 +2,7 @@
     <div
         class="chel"
         :class="{
-            [`slot-color-${state.startSlotColor.value ? state.startSlotColor : slot}`]: true,
+            [`slot-color-${state.startSlotColor[state.playerSlots[slot] ?? ''] ?? slot}`]: true,
             'selected': service.selectedTarget.value === slot && state.phase === 2,
             'sosed': state.cards && state.phase === 2 && state.action === null
                 ? state.cards![service.selectedCard.value!]?.target === 'sosed' && state.normSosed.includes(slot)

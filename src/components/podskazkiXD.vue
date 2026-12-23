@@ -179,7 +179,7 @@
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </div>
-                {{ getPodskazkaName('Показывает карты') }}
+                {{ getPodskazkaName('Показывает руку') }}
             </div>
             <div v-if="state.phase === 2 && state.currentPanika && state.currentPanika.id === 'tsepnayaReaksia'" class="popitka">
                 {{ getPodskazkaName('панику-цепи') }}

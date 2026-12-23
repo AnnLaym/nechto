@@ -87,7 +87,8 @@ const playSound = (sound: keyof typeof sounds) => {
         if (tihieZvuki.includes(sound)) {
             sounds[sound].volume = 0.5
         }
-        sounds[sound].play()
+        // Браузер не даёт звук до первого клика игрока: это его отказ не считается ошибкой.
+        Promise.resolve(sounds[sound].play()).catch(() => {})
     }
 }
 export function proccessSound(prevState: NechtoState, newStat: NechtoState) {
@@ -177,13 +178,14 @@ export function proccessSound(prevState: NechtoState, newStat: NechtoState) {
 
     // TODO: сделать звук на каждое уменьшение карантина?
     if (!offZvuk.value) {
-        for (let i = 0; i <= Object.values(prevState.karantin).length; i++) {
-            if (prevState.karantin[i] !== 2 && newStat.karantin[i] === 2) {
+        // Смотрим на новые записи: прежнего списка может вообще не быть, и тогда проверять нечего.
+        for (const [slot, turns] of Object.entries(newStat.karantin)) {
+            if (turns === 2 && prevState.karantin?.[Number(slot)] !== 2) {
                 playSound('karantinVzuk')
             }
         }
-        for (let i = 0; i <= Object.values(prevState.dveriClient).length; i++) {
-            if (prevState.dveriClient[i] && newStat.dveriClient[i] && prevState.dveriClient[i]['next'] !== newStat.dveriClient[i]['next'] && !prevState.dveriClient[i]['next']) {
+        for (const [slot, door] of Object.entries(newStat.dveriClient)) {
+            if (door?.next && !prevState.dveriClient?.[Number(slot)]?.next) {
                 playSound('zakolotilDverVzuk')
             }
         }

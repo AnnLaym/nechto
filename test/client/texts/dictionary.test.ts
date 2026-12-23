@@ -92,10 +92,7 @@ describe('Тексты подсказок', () => {
         for (const key of HINTS) expectInAllLanguages(key, () => getPodskazkaName(key as never), `подсказка ${key}`)
     })
 
-    it('подсказка о показе карт переведена, а не показывает свой ключ', () => {
-        for (const language of ['en', 'ua']) {
-            userLang.value = language
-            expect(getPodskazkaName('Показывает карты' as never), language).not.toBe('Показывает карты')
-        }
+    it('подсказка о показе руки переведена на все языки', () => {
+        expectInAllLanguages('Показывает руку', () => getPodskazkaName('Показывает руку' as never), 'подсказка Показывает руку')
     })
 })

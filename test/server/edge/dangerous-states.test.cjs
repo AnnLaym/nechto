@@ -27,10 +27,15 @@ test('Край: колода и сброс пусты при взятии кар
 })
 
 test('Край: ошибка внутри обработчика не роняет игру: ошибка ушла в лог платформы, следующие ходы работают', () => {
-    const h = started().fresh({ deck: [], discard: [] })
-    h.draw('p1')
+    const h = started().fresh()
+    // Подпортим состояние прямо в комнате: у текущего игрока пропала рука.
+    const hand = h.game.state.playerHand[h.slot('p1')]
+    h.game.state.playerHand[h.slot('p1')] = undefined
+    h.act('p1', 'grab-card')
     assert.equal(h.errors.length, 1)
     assert.equal(h.consoleErrors.length, 1)
+    // рука на месте — партия продолжается
+    h.game.state.playerHand[h.slot('p1')] = hand
     h.drop('p1', 'topor')
     h.put('p1', 'analiz')
     h.answer('p2', 'analiz')
@@ -38,13 +43,14 @@ test('Край: ошибка внутри обработчика не роняе
     assert.equal(h.common().phase, 1)
 })
 
-test('Край: колода и сброс пусты, а игрок сыграл «Упорство» — без внутренней ошибки', () => {
+test('Край: колода и сброс пусты, а игрок сыграл «Упорство» — брать нечего, карта не играется', () => {
     const h = started().fresh({ hands: { p1: ['uporstvo', 'topor', 'viski', 'analiz'] }, deck: ['podozrenie'] })
     h.toPlay()
     // p1 взял последнюю карту: колода и сброс пусты
+    const before = h.digest()
     h.play('p1', 'uporstvo')
     assert.equal(h.errors.length, 0, `сервер записал ошибку: ${h.errors.join('; ')}`)
-    assert.equal(h.hand('p1').length, 4)
+    assert.equal(h.digest(), before, 'карта осталась в руке, ход продолжается')
 })
 
 test('Край: таймеры хоста должны быть числами из допустимых пределов', () => {
@@ -55,26 +61,17 @@ test('Край: таймеры хоста должны быть числами �
     }
 })
 
-test('Край: после неверных таймеров игру можно доиграть вручную', () => {
-    const h = started()
+test('Край: после попытки задать неверные таймеры партия идёт с прежними таймерами', () => {
+    const h = started().fresh()
     h.act('p1', 'set-timer', NaN, 'x')
-    h.fresh()
-    // таймер, запущенный до смены настроек, ещё срабатывает
-    h.tick(60000)
+    h.act('p1', 'set-timer', 0, -5)
+    h.act('p1', 'set-timer', 70, 10)
+    h.act('p1', 'set-timer', 5, 100)
+    assert.deepEqual([h.game.room.smallTimer, h.game.room.bigTimer], [15, 35])
+    h.tick(15000)
     assert.equal(h.phase(), 2)
-    // новые таймеры не тикают, но ручные ходы проходят
-    h.tick(60000)
-    h.tick(60000)
-    assert.equal(h.phase(), 2)
-    h.act('p1', 'drop-card', 4)
-    h.tick(60000)
-    assert.equal(h.game.room.isObmenReady, false)
-    h.put('p1', 'topor')
-    h.tick(60000)
+    h.tick(35000)
     assert.equal(h.phase(), 3)
-    h.answer('p2', 'analiz')
-    assert.equal(h.phase(), 1)
-    assert.equal(current(h), 'p2')
 })
 
 test('Край: передача хоста несуществующему игроку не должна оставлять комнату без хоста', () => {
@@ -82,7 +79,7 @@ test('Край: передача хоста несуществующему иг�
     h.unchanged('p1', 'give-host', 'ghost')
     h.unchanged('p1', 'give-host', null)
     h.unchanged('p1', 'give-host', undefined)
-    assert.equal(h.common().hostId, 'p1')
+    assert.equal(h.game.room.hostId, 'p1')
 })
 
 test('Край: старт дважды подряд и остановка без игры не ломают комнату', () => {

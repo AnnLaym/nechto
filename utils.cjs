@@ -161,7 +161,16 @@ for (let card in cardsDeck) {
     cardsDeck[card].id = card
 }
 
-const createDeck = (players, startWithNechto, promo, testMode) => {
+// Колоды рассчитаны на 4–12 игроков.
+const MIN_PLAYERS = 4
+const MAX_PLAYERS = 12
+// У «Заражения» 19 разных картинок; когда карт в колоде больше, номер картинки повторяется.
+const INFECTION_PICTURE_COUNT = 19
+
+const createDeck = (players, startWithNechto, promo = {}, testMode) => {
+    if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
+        throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
+    }
     if (testMode) {
         const testDeck = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.podozrenie }))
         const testDeck2 = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.lovecraft }))
@@ -188,13 +197,14 @@ const createDeck = (players, startWithNechto, promo, testMode) => {
         })
     }
     let realdeck = []
-    let zCount = shuffleArray(new Array(19).fill().map((it, ind) => ind))
+    const pictureNumbers = shuffleArray(Array.from({ length: INFECTION_PICTURE_COUNT }, (_, number) => number))
+    let infectionCards = 0
     deck.forEach(el => {
         for (let i = 0; i < el.count; i++) {
             let cardFull = el.cardFull
             if (cardFull.id === cardsDeck.zarajenie.id) {
-                cardFull = { ...cardFull }
-                cardFull.zNumber = zCount.pop()
+                cardFull = { ...cardFull, zNumber: pictureNumbers[infectionCards % INFECTION_PICTURE_COUNT] }
+                infectionCards++
             }
             realdeck.push(cardFull)
         }

@@ -47,7 +47,7 @@ test('«Карантин»: сосед два своих хода не игра�
     h.draw('p2')
     h.unchanged('p2', 'play-card', h.indexOf('p2', 'ognemet'), h.slot('p3'))
     h.drop('p2', 'mimo')
-    assert.equal(turnsLeft(h, 'p2'), 0)
+    assert.equal(turnsLeft(h, 'p2'), undefined, 'карантин снят')
     assert.equal(h.discardIds().includes('karantin'), true)
 
     // карантина больше нет: карту события снова можно сыграть
@@ -81,7 +81,7 @@ test('«Карантин» на себя: действует два следую
     h.turn('p1')
     h.draw('p1')
     h.drop('p1', 'topor')
-    assert.equal(turnsLeft(h, 'p1'), 0)
+    assert.equal(turnsLeft(h, 'p1'), undefined, 'карантин снят')
     assert.equal(h.discardIds().includes('karantin'), true)
 })
 

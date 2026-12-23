@@ -93,7 +93,7 @@ function init(wsServer, path) {
                 playerHand: {},
                 obmenCardIndex: null,
                 showCard: {},
-                uporstvoCards: {},
+                uporstvoCards: [],
                 tsepnayaReaksiaObmenKard: {},
             }
             this.state = state
@@ -162,10 +162,10 @@ function init(wsServer, path) {
                 }
             }
             const startGame = () => {
-                state.playersCount = room.playerSlots.filter((user) => user !== null).length
-                if (state.playersCount > 3) {
+                const playersCount = room.playerSlots.filter((user) => user !== null).length
+                if (playersCount > 3) {
                     room.timed = true
-                    room.playerHand = {}
+                    state.playerHand = {}
                     room.normSosed = null
                     room.normPlayer = null
                     room.normThirdPlayers = null
@@ -205,7 +205,7 @@ function init(wsServer, path) {
                     room.dveri = []
                     room.showAllHand = null
                     room.vremyaPriznaniySlot = null
-                    state.deck = utils.createDeck(state.playersCount, room.startWithNechto, room.promo, testMode)
+                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, testMode)
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)
@@ -263,7 +263,7 @@ function init(wsServer, path) {
                 room.showAllHand = null
                 room.vremyaPriznaniySlot = null
                 room.isObmenReady = false
-                state.uporstvoCards = {}
+                state.uporstvoCards = []
                 if (hasNechto && nechtoZdohlo) {
                     room.winner = 'ebanati'
                 } else if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {
@@ -278,7 +278,7 @@ function init(wsServer, path) {
             }
             const startRound = () => {
                 room.phase = 1
-                state.uporstvoCards = {}
+                state.uporstvoCards = []
                 state.showCard = {}
                 room.target = null
                 room.currentPanika = null
@@ -308,7 +308,8 @@ function init(wsServer, path) {
                 }
                 if (room.karantin[room.currentPlayer] && !flags.selfKarantin) {
                     room.karantin[room.currentPlayer]--
-                    if (room.karantin[room.currentPlayer] === 0) {
+                    if (room.karantin[room.currentPlayer] <= 0) {
+                        delete room.karantin[room.currentPlayer]
                         pushDiscardKarantin()
                     }
                 }
@@ -497,6 +498,10 @@ function init(wsServer, path) {
                         room.dveri.push(prevPLayer)
                     }
                 }
+                if (room.karantin[target]) {
+                    delete room.karantin[target]
+                    pushDiscardKarantin()
+                }
                 if (state.zarajennie.includes(target)) {
                     state.zarajennie.splice(state.zarajennie.indexOf(target), 1)
                     state.umerZarajennim.push(target)
@@ -626,7 +631,7 @@ function init(wsServer, path) {
                     } else if (room.action === utils.cardsDeck.uporstvo.id) {
                         let index = state.uporstvoCards.findIndex(card => card.id === utils.cardsDeck.nechto.id)
                         if (index === -1) {
-                            index = utils.shuffleArray([0, 1, 2])[0]
+                            index = utils.shuffleArray(state.uporstvoCards.map((card, position) => position))[0]
                         }
                         state.playerHand[room.currentPlayer].push(...state.uporstvoCards.splice(index, 1))
                         state.discard.push(...state.uporstvoCards)
@@ -761,10 +766,10 @@ function init(wsServer, path) {
                 state.survivors = []
                 state.umerZarajennim = []
                 state.umerChelovekom = []
-                state.umerSlots = []
             }
             const reshuffle = () => {
-                if (state.deck.length === 0) {
+                // Сброс переходит в колоду, только когда там есть что перекладывать.
+                if (state.deck.length === 0 && state.discard.length > 0) {
                     state.deck = [...state.discard]
                     utils.shuffleArray(state.deck)
                     state.discard = []
@@ -905,13 +910,19 @@ function init(wsServer, path) {
                 state.playerHand[slot2] = ruka1
                 findNewPlayerToMove()
             }
+            // Верхняя карта колоды; если колода пуста, в неё перетасовывается сброс.
+            const takeDeckCard = () => {
+                reshuffle()
+                return state.deck.shift()
+            }
             const grabCard = (bot) => {
                 room.phase = 2
                 room.gameLog.push({ action: 'grab-card', actors: [room.playerSlots[room.currentPlayer]] })
+                let card = takeDeckCard()
                 reshuffle()
-                const card = state.deck.shift()
-                reshuffle()
-                if (card.type === utils.cardTypes.panika.id) {
+                if (!card) {
+                    // Колода и сброс пусты: карта не достаётся, ход продолжается.
+                } else if (card.type === utils.cardTypes.panika.id) {
                     room.currentPanika = card
                     room.allReadyNedeed = card.allReady
                     room.action = card.id
@@ -927,18 +938,23 @@ function init(wsServer, path) {
                 update()
                 updateState()
             }
-            const grabNewCard = (player) => state.playerHand[player].push(dealNewCard(player))
+            const grabNewCard = (player) => {
+                const card = dealNewCard(player)
+                if (card) state.playerHand[player].push(card)
+            }
+            // Добор вне взятия карты: «Паника» не разыгрывается, а уходит в сброс.
             const dealNewCard = (player) => {
                 player = player ?? room.currentPlayer
-                reshuffle()
-                let card = state.deck.shift()
-                reshuffle()
-                while (card.type === utils.cardTypes.panika.id) {
+                let card = takeDeckCard()
+                let skipped = 0
+                const available = state.deck.length + state.discard.length
+                while (card && card.type === utils.cardTypes.panika.id) {
                     state.discard.push(card)
-                    card = state.deck.shift()
-                    reshuffle()
+                    // В колоде и сбросе одни «Паники»: брать нечего.
+                    if (++skipped >= available) return undefined
+                    card = takeDeckCard()
                 }
-                if (card.id === utils.cardsDeck.nechto.id) {
+                if (card && card.id === utils.cardsDeck.nechto.id) {
                     becomeNechto(player)
                 }
                 return card
@@ -992,8 +1008,9 @@ function init(wsServer, path) {
                     return true
                 }
             }
+            // Карту в руке; у игрока без руки, например выбывшего, карты нет.
             const getHandCard = (slot, index) => {
-                return state.playerHand[slot][index]
+                return state.playerHand[slot]?.[index]
             }
             const userJoin = (data) => {
                 const user = data.userId
@@ -1015,9 +1032,10 @@ function init(wsServer, path) {
             const userEvent = (user, event, data) => {
                 this.lastInteraction = new Date()
                 try {
-                    if (this.userEventHandlers[event])
+                    const own = (handlers, name) => Object.prototype.hasOwnProperty.call(handlers, name)
+                    if (own(this.userEventHandlers, event))
                         this.userEventHandlers[event](user, data[0], data[1], data[2], data[3])
-                    else if (this.slotEventHandlers[event] && ~room.playerSlots.indexOf(user))
+                    else if (own(this.slotEventHandlers, event) && room.playerSlots.includes(user))
                         this.slotEventHandlers[event](room.playerSlots.indexOf(user), data[0], data[1], data[2], data[3], data[4])
                 } catch (error) {
                     console.error(error)
@@ -1050,9 +1068,13 @@ function init(wsServer, path) {
                 return state.discard.length > 0
                     ? state.discard[state.discard.length - 1].type === utils.cardTypes.panika.id : null
             }
-            const starieVerevkiPanika = () => {
-                Object.keys(room.karantin).forEach(() => pushDiscardKarantin())
+            // Снять все карантины: в сброс возвращается по карте «Карантин» на каждый действующий карантин.
+            const dropAllQuarantines = () => {
+                Object.values(room.karantin).filter((turns) => turns > 0).forEach(pushDiscardKarantin)
                 room.karantin = {}
+            }
+            const starieVerevkiPanika = () => {
+                dropAllQuarantines()
                 room.currentPanika = null
                 update()
                 updateState()
@@ -1075,8 +1097,7 @@ function init(wsServer, path) {
             const iViEtoNazivaeteVecherinkoyPanika = () => {
                 room.dveri.forEach(() => pushDiscardDver())
                 room.dveri = []
-                Object.keys(room.karantin).forEach(() => pushDiscardKarantin())
-                room.karantin = {}
+                dropAllQuarantines()
                 update()
                 updateState()
 
@@ -1118,28 +1139,27 @@ function init(wsServer, path) {
                 updateState()
             }
             const davaiDrujitPanika = (slot, target, index) => {
-                if (!room.karantin[target]) {
-                    if (slot === room.currentPlayer && !room.isObmenReady) {
-                        if (obmenChekZarajeniy(slot, index, target)) {
-                            room.target = target
-                            state.obmenCardIndex = index
-                            room.isObmenReady = true
-                            room.waitMoveSlot = room.target
-                            startTimer()
-                            update()
-                            updateState()
-                        }
-                    } else if (slot === room.target) {
-                        if (obmenChekZarajeniy(slot, index, target)) {
-                            obmenProcces(index)
-                        }
-                    }
-                } else {
+                if (room.karantin[target]) {
                     room.gameLog.push({
                         action: 'ne-obmen',
                         actors: [room.playerSlots[room.currentPlayer], room.playerSlots[target]],
                     })
                     notEndRound()
+                } else if (slot === room.currentPlayer && !room.isObmenReady) {
+                    // Меняться можно только с другим живым игроком: иначе обмен некому завершить.
+                    if (state.playerHand[target] && target !== slot && obmenChekZarajeniy(slot, index, target)) {
+                        room.target = target
+                        state.obmenCardIndex = index
+                        room.isObmenReady = true
+                        room.waitMoveSlot = room.target
+                        startTimer()
+                        update()
+                        updateState()
+                    }
+                } else if (slot === room.target && room.isObmenReady) {
+                    if (obmenChekZarajeniy(slot, index, target)) {
+                        obmenProcces(index)
+                    }
                 }
             }
             const startTsepnayaReaksia = () => {
@@ -1160,7 +1180,9 @@ function init(wsServer, path) {
                 endRound()
             }
             const tsepnayaReaksiaPanika = (slot, index) => {
-                if (obmenChekZarajeniy(slot, index, getNextPlayer(room.invertDirection, slot))) {
+                // Выбрать карту можно один раз: пока все не готовы, запись остаётся на месте.
+                if (state.playerHand[slot] && state.tsepnayaReaksiaObmenKard[slot] === undefined
+                    && obmenChekZarajeniy(slot, index, getNextPlayer(room.invertDirection, slot))) {
                     state.tsepnayaReaksiaObmenKard[slot] = index
                     room.readyPlayers[slot] = true
                     if (isAllPlayersReady()) {
@@ -1196,35 +1218,29 @@ function init(wsServer, path) {
                 result = utils.shuffleArray(result)
                 zabivchivostPanika(slot, result[0], result[1], result[2])
             }
-            const zabivchivostPanika = (slot, index1, index2, index3, isCringe) => {
-                if (new Set([index1, index2, index3]).size === 3) {
-                    if (!state.zarajennie.includes(slot) || isCringe) {
-                        if (
-                            slot === room.currentPlayer
-                            && [index1, index2, index3].every(
-                                (ind) => [0, 1, 2, 3].includes(ind) && state.playerHand[slot][ind].id !== utils.cardsDeck.nechto.id,
-                            )
-                        ) {
-                            state.discard.push(state.playerHand[slot][index1])
-                            state.discard.push(state.playerHand[slot][index2])
-                            state.discard.push(state.playerHand[slot][index3])
-                            const sortedIndices = [index1, index2, index3].sort((a, b) => a - b)
-                            state.playerHand[slot].splice(sortedIndices[2], 1)
-                            state.playerHand[slot].splice(sortedIndices[1], 1)
-                            state.playerHand[slot].splice(sortedIndices[0], 1)
-                            state.playerHand[slot].push(dealNewCard(slot))
-                            state.playerHand[slot].push(dealNewCard(slot))
-                            state.playerHand[slot].push(dealNewCard(slot))
-                            room.currentPanika = null
-                            update()
-                            updateState()
-                            startObmen()
-                        }
-                    } else {
-                        const result = utils.shuffleArray(indexesHandWithoutZarajenie(state.playerHand[slot]))
-                        zabivchivostPanika(slot, result[0], result[1], result[2], true)
-                    }
+            const zabivchivostPanika = (slot, index1, index2, index3) => {
+                const indexes = [index1, index2, index3]
+                const hand = state.playerHand[slot]
+                if (new Set(indexes).size !== 3 || slot !== room.currentPlayer || !hand) return
+                // Нечто нельзя сбрасывать карту «Нечто»,
+                const forbidden = indexes.some(
+                    (ind) => ![0, 1, 2, 3].includes(ind) || hand[ind].id === utils.cardsDeck.nechto.id,
+                )
+                // а заражённый не может избавиться от последней карты «Заражение».
+                const dropsLastInfection = state.zarajennie.includes(slot) && calcZarajenieCount(slot)
+                    === indexes.filter((ind) => [0, 1, 2, 3].includes(ind) && hand[ind].id === utils.cardsDeck.zarajenie.id).length
+                if (forbidden || dropsLastInfection) return
+                state.discard.push(...indexes.map((ind) => hand[ind]))
+                for (const ind of [...indexes].sort((a, b) => b - a)) {
+                    hand.splice(ind, 1)
                 }
+                for (let i = 0; i < 3; i++) {
+                    grabNewCard(slot)
+                }
+                room.currentPanika = null
+                update()
+                updateState()
+                startObmen()
             }
             const vremyaPriznaniyPanika = () => {
                 room.vremyaPriznaniySlot = room.currentPlayer
@@ -1279,7 +1295,8 @@ function init(wsServer, path) {
                         }
                         const nextPlayer = getNextPlayer(room.invertDirection)
                         const prevPLayer = getNextPlayer(!room.invertDirection)
-                        const gagagaTargetHand = state.playerHand[target]
+                        // Рука цели: так отсекаются и цель без руки, и цель не номером слота.
+                        const gagagaTargetHand = Number.isInteger(target) ? state.playerHand[target] : undefined
                         if (card.target === utils.targets.any.id && target !== room.currentPlayer && target !== null && gagagaTargetHand) {
                             if (!room.karantin[target]) {
                                 if (card.id === utils.cardsDeck.smativayUdochki.id) {
@@ -1425,15 +1442,19 @@ function init(wsServer, path) {
                             }
                         } else {
                             if (card.id === utils.cardsDeck.uporstvo.id) {
-                                room.action = utils.cardsDeck.uporstvo.id
-                                room.target = null
-                                logs()
-                                sigrat()
-                                state.uporstvoCards = [dealNewCard(), dealNewCard(), dealNewCard()]
-                                state.showCard[slot] = state.uporstvoCards
-                                startTimer()
-                                update()
-                                updateState()
+                                // Брать нечего: колода и сброс пусты — карта не играется.
+                                const drawn = [dealNewCard(), dealNewCard(), dealNewCard()].filter(Boolean)
+                                if (drawn.length > 0) {
+                                    room.action = utils.cardsDeck.uporstvo.id
+                                    room.target = null
+                                    logs()
+                                    sigrat()
+                                    state.uporstvoCards = drawn
+                                    state.showCard[slot] = drawn
+                                    startTimer()
+                                    update()
+                                    updateState()
+                                }
                             } else if (card.id === utils.cardsDeck.glyadiPoStoronam.id) {
                                 room.invertDirection = !room.invertDirection
                                 logs()
@@ -1470,7 +1491,8 @@ function init(wsServer, path) {
                     }
                 },
                 'vilojit-kartu-na-obmen': (slot, index) => {
-                    if (slot === room.currentPlayer && [0, 1, 2, 3].includes(index) && obmenChekZarajeniy(slot, index, room.target)) {
+                    // Положить карту на обмен можно только в фазе обмена.
+                    if (room.phase === 3 && slot === room.currentPlayer && [0, 1, 2, 3].includes(index) && obmenChekZarajeniy(slot, index, room.target)) {
                         room.isObmenReady = true
                         state.obmenCardIndex = index
                         room.showAllHand = null
@@ -1483,15 +1505,18 @@ function init(wsServer, path) {
                 },
                 'resolve-action': (slot, index) => {
                     let gagagaTargetHand
-                    const card = getHandCard(slot, index)
+                    // Карту читаем, только когда номер верный: иначе обращение по индексу падает.
+                    const card = [0, 1, 2, 3].includes(index) ? getHandCard(slot, index) : undefined
                     if (room.action !== utils.cardsDeck.uporstvo.id) {
                         gagagaTargetHand = state.playerHand[room.target]
                     }
-                    if ([0, 1, 2, 3].includes(index) && slot === room.target && gagagaTargetHand) {
+                    if (card && slot === room.target && gagagaTargetHand) {
+                        // Новую карту игрок берёт до того, как сыгранная уйдёт в сброс:
+                        // иначе при пустой колоде он тут же вытянет её же обратно.
                         const sigrat = () => {
-                            state.discard.push(card)
                             state.playerHand[room.target].splice(index, 1)
                             grabNewCard(room.target)
+                            state.discard.push(card)
                         }
                         const logsOne = () => {
                             room.gameLog.push({ card: card, actors: [room.playerSlots[room.target]] })
@@ -1564,19 +1589,14 @@ function init(wsServer, path) {
                         }
                     } else if (room.action === utils.cardsDeck.uporstvo.id) {
                         if (slot === room.currentPlayer && [0, 1, 2].includes(index)) {
-                            let nechtoIndex = state.uporstvoCards.findIndex(c => c.id === utils.cardsDeck.nechto.id)
-                            if (nechtoIndex === -1) {
-                                state.playerHand[slot].push(...state.uporstvoCards.splice(index, 1))
-                                state.discard.push(...state.uporstvoCards)
-                            } else if (nechtoIndex === index) {
-                                state.playerHand[slot].push(...state.uporstvoCards.splice(index, 1))
-                                state.discard.push(...state.uporstvoCards)
-                            } else {
-                                return false
-                            }
+                            const nechtoIndex = state.uporstvoCards.findIndex(c => c.id === utils.cardsDeck.nechto.id)
+                            // Если среди взятых карт есть «Нечто», выбрать можно только её.
+                            if (nechtoIndex !== -1 && nechtoIndex !== index) return
+                            if (index >= state.uporstvoCards.length) return
+                            state.playerHand[slot].push(...state.uporstvoCards.splice(index, 1))
+                            state.discard.push(...state.uporstvoCards)
                             room.action = null
                             state.showCard = {}
-                            room.action = null
                             startTimer()
                             update()
                             updateState()
@@ -1594,21 +1614,23 @@ function init(wsServer, path) {
                 'panic-action': (slot, target, index, index1, index2, index3) => {
                     const panika = room.currentPanika
                     if (room.phase === 2 && panika && panika.type === utils.cardTypes.panika.id) {
+                        // «Панику» разыгрывает тот, кто её вытянул; исключения отмечены в ветках.
                         if (panika.id === utils.cardsDeck.iViEtoNazivaeteVecherinkoy.id) {
+                            if (slot !== room.currentPlayer) return
                             iViEtoNazivaeteVecherinkoyPanika()
                             room.currentPanika = null
                             startObmen()
                         } else if (panika.id === utils.cardsDeck.razDva.id) {
-                            razDvaPanika(target)
+                            if (slot === room.currentPlayer) razDvaPanika(target)
                         } else if (panika.id === utils.cardsDeck.ubiraysyaProch.id) {
-                            if (target !== null && state.playerHand[target] && !room.karantin[target] && target !== room.currentPlayer) {
+                            if (slot === room.currentPlayer && Number.isInteger(target) && state.playerHand[target] && !room.karantin[target] && target !== slot) {
                                 room.target = target
                                 ubiraysyaProchPanika(target, slot)
                             }
                         } else if (panika.id === utils.cardsDeck.starieVerevki.id) {
-                            starieVerevkiPanika()
+                            if (slot === room.currentPlayer) starieVerevkiPanika()
                         } else if (panika.id === utils.cardsDeck.tolkoMejduNami.id) {
-                            if (target !== null && getSosedPlayers().includes(target)) {
+                            if (slot === room.currentPlayer && target !== null && getSosedPlayers().includes(target)) {
                                 tolkoMejduNamiPanika(slot, target)
                             }
                         } else if (panika.id === utils.cardsDeck.davaiDrujit.id) {
@@ -1617,9 +1639,11 @@ function init(wsServer, path) {
                             }
                         } else if (panika.id === utils.cardsDeck.vremyaPriznaniy.id) {
                             if (room.vremyaPriznaniySlot === null) {
-                                vremyaPriznaniyPanika()
+                                if (slot === room.currentPlayer) vremyaPriznaniyPanika()
                                 return
                             }
+                            // Карты показывает тот, чей сейчас круг.
+                            if (slot !== room.vremyaPriznaniySlot) return
                             const showHand = [...new Set([index, index1, index2, index3].filter(index => index !== null))].sort((a, b) => a - b)
                             const playerHand = state.playerHand[room.vremyaPriznaniySlot]
                             const zHand = playerHand.map((card, index) => card.id === utils.cardsDeck.zarajenie.id ? index : null).filter(index => index !== null)
@@ -1639,21 +1663,24 @@ function init(wsServer, path) {
                             update()
                             updateState()
                         } else if (panika.id === utils.cardsDeck.tsepnayaReaksia.id) {
-                            if ([0, 1, 2, 3].includes(index) && !state.tsepnayaReaksiaObmenKard[slot])
+                            if ([0, 1, 2, 3].includes(index))
                                 tsepnayaReaksiaPanika(slot, index)
                         } else if (panika.id === utils.cardsDeck.triChetyre.id) {
-                            triChetyrePanika()
+                            if (slot === room.currentPlayer) triChetyrePanika()
                         } else if (panika.id === utils.cardsDeck.uups.id) {
-                            if (!room.showAllHand) {
+                            if (slot === room.currentPlayer && !room.showAllHand) {
                                 uuupsPanika()
                             }
                         } else if (panika.id === utils.cardsDeck.svidanieVSlepuyu.id) {
-                            const card = getHandCard(slot, index)
-                            if (
-                                index !== null && card.id !== utils.cardsDeck.nechto.id &&
-                                (card.id !== utils.cardsDeck.zarajenie.id || !state.zarajennie.includes(slot) || calcZarajenieCount(slot) > 1)
-                            ) {
-                                svidanieVSlepuyuPanika(slot, index)
+                            // Карту читаем, только когда номер верный: иначе обращение по индексу падает.
+                            if (slot === room.currentPlayer && [0, 1, 2, 3].includes(index)) {
+                                const card = getHandCard(slot, index)
+                                if (
+                                    card.id !== utils.cardsDeck.nechto.id &&
+                                    (card.id !== utils.cardsDeck.zarajenie.id || !state.zarajennie.includes(slot) || calcZarajenieCount(slot) > 1)
+                                ) {
+                                    svidanieVSlepuyuPanika(slot, index)
+                                }
                             }
                         } else if (panika.id === utils.cardsDeck.zabivchivost.id) {
                             zabivchivostPanika(slot, index1, index2, index3)
@@ -1686,7 +1713,7 @@ function init(wsServer, path) {
                     }
                 },
                 'players-join': (user, slot) => {
-                    if (!room.teamsLocked && room.playerSlots[slot] === null) {
+                    if (!room.teamsLocked && Number.isInteger(slot) && room.playerSlots[slot] === null) {
                         if (~room.playerSlots.indexOf(user)) {
                             room.playerSlots[room.playerSlots.indexOf(user)] = null
                         }
@@ -1711,7 +1738,8 @@ function init(wsServer, path) {
                     }
                 },
                 'give-host': (user, playerId) => {
-                    if (room.hostId === user && playerId && user !== playerId) {
+                    // Хоста можно передать только тому, кто зашёл в комнату.
+                    if (room.hostId === user && playerId && user !== playerId && playerId in room.playerNames) {
                         room.hostId = playerId
                         this.emit('host-changed', user, playerId)
                         update()
@@ -1746,7 +1774,9 @@ function init(wsServer, path) {
                     }
                 },
                 'set-timer': (user, smallTimer, bigTimer) => {
-                    if (user === room.hostId) {
+                    const inRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
+                    // Пределы те же, что в меню хоста: 5–69 секунд на взятие карты и 10–99 на остальное.
+                    if (user === room.hostId && inRange(smallTimer, 5, 69) && inRange(bigTimer, 10, 99)) {
                         room.smallTimer = smallTimer
                         room.bigTimer = bigTimer
                         update()
@@ -1754,9 +1784,9 @@ function init(wsServer, path) {
                 },
                 'set-promo': (user, lovecraft, necronomicon, dynamite) => {
                     if (user === room.hostId && room.phase === 0) {
-                        room.promo.lovecraft = lovecraft
-                        room.promo.necronomicon = necronomicon
-                        room.promo.dynamite = dynamite
+                        room.promo.lovecraft = Boolean(lovecraft)
+                        room.promo.necronomicon = Boolean(necronomicon)
+                        room.promo.dynamite = Boolean(dynamite)
                         update()
                     }
                 },
@@ -1784,8 +1814,9 @@ function init(wsServer, path) {
         }
 
         setSnapshot(snapshot) {
-            Object.assign(this.room, snapshot.room)
-            Object.assign(this.state, snapshot.state)
+            if (!snapshot) return
+            Object.assign(this.room, snapshot.room || {})
+            Object.assign(this.state, snapshot.state || {})
             this.room.onlinePlayers = new JSONSet()
             this.room.spectators = new JSONSet()
             this.room.onlinePlayers.clear()

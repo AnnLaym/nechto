@@ -6,6 +6,7 @@ const { atPanic } = require('../panic/scenario.cjs')
 
 afterEach(disposeGames)
 
+const started = () => createGame().table(players(4)).start()
 const kill = (h, ...users) => {
     for (const user of users) {
         const slot = h.slot(user)
@@ -142,4 +143,110 @@ describe('«Паника» с выбором места', () => {
             }
         })
     }
+})
+
+describe('«Панику» разыгрывает только тот, кто её вытянул', () => {
+    const COMMANDS = [
+        ['ubiraysyaProch', (h, user) => h.act(user, 'panic-action', h.slot('p3'), null, null, null, null)],
+        ['razDva', (h, user) => h.act(user, 'panic-action', h.slot('p4'), null, null, null, null)],
+        ['tolkoMejduNami', (h, user) => h.act(user, 'panic-action', h.slot('p2'), null, null, null, null)],
+        ['svidanieVSlepuyu', (h, user) => h.act(user, 'panic-action', null, 0, null, null, null)],
+        ...['iViEtoNazivaeteVecherinkoy', 'starieVerevki', 'triChetyre', 'uups', 'vremyaPriznaniy'].map(panic => [panic, (h, user) => h.act(user, 'panic-action')]),
+    ]
+    for (const [panic, command] of COMMANDS) {
+        test(`«${panic}»: чужая команда ничего не делает, а своя — разыгрывает`, () => {
+            const stranger = atPanic(panic)
+            const before = stranger.digest()
+            command(stranger, 'p3')
+            assert.equal(stranger.digest(), before, 'p3 не вытянул эту «Панику»')
+            assert.equal(stranger.errors.length, 0)
+
+            const owner = atPanic(panic)
+            command(owner, 'p1')
+            assert.notEqual(owner.digest(), before, 'команда вытянувшего работает')
+        })
+    }
+})
+
+describe('Мелкие проверки', () => {
+    test('Промокарты: недостающие флаги превращаются в «выключено», а не в пустоту', () => {
+        const h = createGame().table(players(4))
+        h.act('p1', 'set-promo', true)
+        assert.deepEqual({ ...h.game.room.promo }, { lovecraft: true, necronomicon: false, dynamite: false })
+        h.act('p1', 'set-promo', 'yes', 0)
+        assert.deepEqual({ ...h.game.room.promo }, { lovecraft: true, necronomicon: false, dynamite: false })
+    })
+
+    test('Сесть за стол можно только по номеру слота', () => {
+        const h = createGame().table(players(4))
+        h.join('p5')
+        h.unchanged('p5', 'players-join', '4')
+        h.unchanged('p5', 'players-join', 4.5)
+        h.seat('p5', 4)
+        assert.equal(h.common().playerSlots[4], 'p5')
+    })
+
+    test('«Убирайся прочь»: цель строкой отклоняется', () => {
+        const h = atPanic('ubiraysyaProch')
+        h.unchanged('p1', 'panic-action', '2', null, null, null, null)
+        assert.equal(h.slot('p1'), 0)
+    })
+
+    test('Снимок отсутствует или пуст — комната не ломается', () => {
+        const h = createGame().table(players(4)).start()
+        const phase = h.game.room.phase
+        h.game.setSnapshot(null)
+        h.game.setSnapshot({})
+        assert.equal(h.game.room.phase, phase)
+        h.act('p1', 'abort-game')
+        h.act('p1', 'start-game')
+        assert.equal(h.game.room.phase, 1)
+    })
+
+    test('Перетасовка, когда перекладывать нечего, не пишет в журнал', () => {
+        const h = started().fresh({ deck: [], discard: [] })
+        const entries = h.game.room.gameLog.length
+        h.draw('p1')
+        assert.equal(h.game.room.gameLog.filter(entry => entry.action === 'reshuffle').length, 0)
+        assert.ok(h.game.room.gameLog.length >= entries)
+    })
+
+    test('Карантин выбывшего возвращается в сброс', () => {
+        const four = [['zarajenie', 0], ['zarajenie', 1], ['zarajenie', 2], ['zarajenie', 3]]
+        const h = started().fresh({ hands: { p2: four } })
+        h.quarantine('p2', 2)
+        // обмен с сидящим на карантине не состоётся, ход заканчивается — и p2 выбывает
+        h.toExchange()
+        assert.equal(h.game.room.karantin[h.slot('p2')], undefined)
+        assert.equal(h.discardIds().includes('karantin'), true)
+    })
+
+    test('Защитная карта при пустой колоде не возвращается в руку', () => {
+        const h = started().fresh({ hands: { p2: ['netUjSpasibo', 'analiz', 'viski', 'mimo'] }, deck: ['podozrenie'] })
+        h.toExchange()
+        // колода и сброс пусты: взять взамен нечего
+        h.deck([])
+        h.discard([])
+        h.put('p1', 'topor')
+        h.respond('p2', 'netUjSpasibo')
+        assert.equal(h.errors.length, 0)
+        assert.deepEqual(h.hand('p2'), ['analiz', 'viski', 'mimo'])
+        assert.equal(h.discardIds().includes('netUjSpasibo'), true)
+        // «Нет уж спасибо!» — отказ от обмена: ход переходит дальше
+        assert.equal(h.common().phase, 1)
+    })
+
+    test('«Забывчивость»: заражённый не может скинуть последнюю карту «Заражение»', () => {
+        const h = atPanic('zabivchivost', {
+            hands: { p1: [['zarajenie', 0], 'topor', 'viski', 'analiz'] },
+            deck: ['strah', 'mimo', 'karantin'],
+            roles: { infected: ['p1'] },
+        })
+        const before = h.digest()
+        h.panic("p1", { index1: 0, index2: 1, index3: 2 })
+        assert.equal(h.digest(), before)
+        h.panic('p1', { index1: 1, index2: 2, index3: 3 })
+        assert.deepEqual(h.hand('p1').filter(id => id === 'zarajenie').length, 1)
+        assert.equal(h.hand('p1').length, 4)
+    })
 })
