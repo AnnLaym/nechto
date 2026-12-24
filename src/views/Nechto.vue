@@ -15,14 +15,19 @@
                 <input :value="localBigTimer" type="number" min="10" max="99" :title="getButtonLabel('timerToPlay')" @input="onTimerChange('big', $event)" />
             </div>
         </div>
-        <div v-if="promoMenu" class="promo-popup">
+        <div v-if="promoMenu" class="promo-popup" @mouseleave="previewedPromo = null">
+            <!-- Предпросмотр промокарты, на которой стоит курсор: картинка, название, описание и с какого числа игроков она входит в колоду. -->
+            <div v-if="previewedPromo" class="promo-preview">
+                <Card :card="{ type: 'card', id: previewedPromo.id }" preview />
+                <div class="promo-preview-note">{{ getActionLog('players', previewedPromo.fromPlayers) }}</div>
+            </div>
             <div class="promo-list">
                 <button
                     v-for="card in PROMO_CARDS"
                     :key="card.id"
                     class="card-btn"
                     :class="{ active: state.promo[card.id] }"
-                    :title="getActionLog('players', card.fromPlayers)"
+                    @mouseenter="previewedPromo = card"
                     @click="togglePromoCard(card.id)">
                     {{ getCardName(card.id) }}
                 </button>
@@ -33,6 +38,7 @@
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue'
     import BetaBanner from '../components/BetaBanner.vue'
+    import Card from '../components/Card.vue'
     import Hand from '../components/Hand.vue'
     import ScreenFrame from '../components/ScreenFrame.vue'
     import Seating from '../components/Seating.vue'
@@ -140,6 +146,12 @@
         { id: 'necronomicon', fromPlayers: 10 },
         { id: 'dynamite', fromPlayers: 8 },
     ] as const
+    // Промокарта, на которой стоит курсор: для неё показывается предпросмотр.
+    const previewedPromo = ref<(typeof PROMO_CARDS)[number] | null>(null)
+    // Закрытое окно не помнит, на чём стоял курсор.
+    watch(promoMenu, (open) => {
+        if (!open) previewedPromo.value = null
+    })
 
     function togglePromoCard(key: 'lovecraft' | 'necronomicon' | 'dynamite') {
         if (state.value.phase === 0 && state.value.hostId === state.value.userId) {
@@ -203,6 +215,19 @@
     .promo-list {
         display: flex;
         gap: 8px;
+    }
+
+    /* Предпросмотр наведённой промокарты: над рядом кнопок, по центру окна. */
+    .promo-preview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .promo-preview-note {
+        font-size: 14px;
     }
 
     .card-btn {

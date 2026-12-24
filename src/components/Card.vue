@@ -1,5 +1,5 @@
 <template>
-    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge }" @mousedown="pressCard()">
+    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge, preview }" @mousedown="pressCard()">
         <span v-if="vLoge && !zoomed" class="logImya">
             <div class="nameLog">{{ getCardName(card.id).toUpperCase() }}</div>
         </span>
@@ -10,8 +10,8 @@
                 'background-image': `url(${cardPicture(card)})`,
             }">
             <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
-            <div v-if="selected || zoomed" class="podkladka">
-                <div v-if="selected || zoomed" class="opisanie">
+            <div v-if="selected || zoomed || preview" class="podkladka">
+                <div v-if="selected || zoomed || preview" class="opisanie">
                     {{ getCardDescription(card.id) }}
                 </div>
             </div>
@@ -20,30 +20,41 @@
 </template>
 
 <script lang="ts" setup>
-    import { ref } from 'vue'
+    import { onMounted, onUnmounted, ref } from 'vue'
     import { getCardDescription, getCardName } from '../log'
     import { Card, cardPicture } from '../service'
 
-    const zoomed = ref(false)
-    let cardTimer: number
-
-    window.addEventListener('mouseup', () => {
-        zoomed.value = false
-        window.clearTimeout(cardTimer)
-    })
-
-    function pressCard() {
-        cardTimer = window.setTimeout(() => {
-            zoomed.value = true
-        }, 250)
-    }
-
-    defineProps<{
+    // Предпросмотр: карта показывается статично, с описанием — без выбора и без приближения по нажатию.
+    const props = defineProps<{
         card: Card
         selected?: boolean
         stolCard?: boolean
         vLoge?: boolean
+        preview?: boolean
     }>()
+
+    const zoomed = ref(false)
+    let cardTimer: number
+
+    // Отпускание кнопки мыши в любом месте экрана возвращает приближённую карту на место.
+    function releaseCard() {
+        zoomed.value = false
+        window.clearTimeout(cardTimer)
+    }
+    onMounted(() => {
+        window.addEventListener('mouseup', releaseCard)
+    })
+    // Слушатель снимается вместе с картой: иначе каждая убранная с экрана карта оставляла его в окне навсегда.
+    onUnmounted(() => {
+        window.removeEventListener('mouseup', releaseCard)
+    })
+
+    function pressCard() {
+        if (props.preview) return
+        cardTimer = window.setTimeout(() => {
+            zoomed.value = true
+        }, 250)
+    }
 </script>
 
 <style scoped>
@@ -101,9 +112,17 @@
         padding-top: 10px;
     }
 
-    .zoomed .opisanie {
+    /* Описание приближённой карты и предпросмотра — плотным шрифтом, чтобы длинный текст помещался. */
+    .zoomed .opisanie,
+    .preview .opisanie {
         font-family: matToni10 !important;
         font-size: 10px;
+    }
+
+    /* Предпросмотр: карта вдвое крупнее обычной. */
+    .card.preview {
+        zoom: 2;
+        margin: 0px;
     }
 
     .card.selectedCard {

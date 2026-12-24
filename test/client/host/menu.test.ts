@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { closeScreens, openScreen } from '../kit/screen'
 
 // Тесты меняют язык и звук через хранилище браузера: после каждого теста оно чистое, чтобы падение одного не меняло соседние.
@@ -6,6 +6,7 @@ afterEach(() => {
     closeScreens()
     delete localStorage.userLang
     localStorage.removeItem('offZvuk')
+    vi.restoreAllMocks()
 })
 
 type Screen = Awaited<ReturnType<typeof openScreen>>
@@ -178,6 +179,9 @@ describe('Смерть с трёх «Заражений»: меню хоста',
 })
 
 describe('Промокарты: меню хоста', () => {
+    const promoButtons = (screen: Screen) => screen.wrapper.get('.promo-popup').findAll('.card-btn')
+    const previewOf = (screen: Screen) => screen.wrapper.get('.promo-popup .promo-preview')
+
     it('хост в лобби включает и выключает промокарты', async () => {
         const screen = await openScreen('p1')
         await screen.state()
@@ -185,7 +189,8 @@ describe('Промокарты: меню хоста', () => {
         await screen.clickIcon('library_add')
         const menu = screen.wrapper.get('.promo-popup')
         expect(menu.findAll('.card-btn').map((button) => button.text())).toEqual(PROMO)
-        for (const button of menu.findAll('.card-btn')) expect(button.attributes('title').length).toBeGreaterThan(3)
+        // С какого числа игроков входит карта, сказано в предпросмотре: второй подсказки у кнопки быть не должно.
+        for (const button of menu.findAll('.card-btn')) expect(button.attributes('title')).toBeUndefined()
         await menu.findAll('.card-btn')[0].trigger('click')
         expect(screen.sent('set-promo')).toEqual([[true, false, false]])
         expect(menu.findAll('.card-btn')[0].classes()).toContain('active')
@@ -195,17 +200,95 @@ describe('Промокарты: меню хоста', () => {
         expect(screen.sent('set-promo')[2]).toEqual([false, false, true])
     })
 
+    it('при наведении на промокарту появляется предпросмотр: картинка, название и описание', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('library_add')
+        expect(screen.wrapper.find('.promo-preview').exists()).toBe(false)
+        await promoButtons(screen)[0].trigger('mouseenter')
+        const preview = previewOf(screen)
+        expect(preview.get('.kartinka').attributes('style')).toContain('cards/lovecraft.png')
+        expect(preview.get('.name').text()).toBe('ЛАВКРАФТ')
+        expect(preview.get('.opisanie').text()).toBe('Посмотрите карты на руке любого выбранного игрока')
+        expect(preview.get('.promo-preview-note').text()).toBe('От 6 игроков')
+        // Курсор ушёл с окна — предпросмотр исчезает.
+        await screen.wrapper.get('.promo-popup').trigger('mouseleave')
+        expect(screen.wrapper.find('.promo-preview').exists()).toBe(false)
+    })
+
+    it('предпросмотр показывает ту карту, на которой стоит курсор', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('library_add')
+        const expected: [string, string, string, string][] = [
+            ['necronomicon', 'НЕКРОНОМИКОН', 'Исключите игрока по вашему выбору из игры', 'От 10 игроков'],
+            ['dynamite', 'ДИНАМИТ', "Выберите второго игрока слева или справа и исключите его из игры. Удалите все карты 'Заколоченная дверь' между вами", 'От 8 игроков'],
+        ]
+        for (const [index, [id, name, description, note]] of expected.entries()) {
+            await promoButtons(screen)[index + 1].trigger('mouseenter')
+            const preview = previewOf(screen)
+            expect(preview.get('.kartinka').attributes('style')).toContain(`cards/${id}.png`)
+            expect(preview.get('.name').text()).toBe(name)
+            expect(preview.get('.opisanie').text()).toBe(description)
+            expect(preview.get('.promo-preview-note').text()).toBe(note)
+        }
+    })
+
+    it('описание в предпросмотре — на языке интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        // Смена языка — кнопка меню, она закрывает окно промокарт: открываем его заново.
+        await screen.clickIcon('language')
+        await screen.clickIcon('library_add')
+        await promoButtons(screen)[0].trigger('mouseenter')
+        const preview = previewOf(screen)
+        expect([preview.get('.name').text(), preview.get('.opisanie').text(), preview.get('.promo-preview-note').text()]).toEqual([
+            'LOVECRAFT',
+            'The player of your choice must show you all of the cards in his hand',
+            'From 6 players',
+        ])
+    })
+
+    it('карта в предпросмотре не приближается по нажатию, слушатель кнопки мыши снимается вместе с ней', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('library_add')
+        await promoButtons(screen)[0].trigger('mouseenter')
+        const card = screen.wrapper.get('.promo-preview .card')
+        await card.trigger('mousedown')
+        // Удержание дольше четверти секунды приближает обычную карту.
+        await new Promise((resolve) => setTimeout(resolve, 350))
+        expect(card.classes()).not.toContain('zoomed')
+        const removed = vi.spyOn(window, 'removeEventListener')
+        await screen.wrapper.get('.promo-popup').trigger('mouseleave')
+        expect(removed.mock.calls.filter(([type]) => type === 'mouseup')).toHaveLength(1)
+    })
+
+    it('закрытое окно не помнит наведённую карту', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('library_add')
+        await promoButtons(screen)[1].trigger('mouseenter')
+        expect(screen.wrapper.find('.promo-preview').exists()).toBe(true)
+        await screen.clickIcon('library_add')
+        await screen.clickIcon('library_add')
+        expect(screen.wrapper.find('.promo-preview').exists()).toBe(false)
+    })
+
     it('не-хост промокарты не включает, во время партии — тоже', async () => {
         const other = await openScreen('p2')
         await other.state({ hostId: 'p1' })
         await other.clickIcon('library_add')
-        await other.wrapper.get('.promo-popup').findAll('.card-btn')[0].trigger('click')
+        // Предпросмотр видят все: он ничего не меняет в комнате.
+        await promoButtons(other)[0].trigger('mouseenter')
+        expect(other.wrapper.find('.promo-preview').exists()).toBe(true)
+        await promoButtons(other)[0].trigger('click')
         expect(other.sent('set-promo')).toHaveLength(0)
 
         const host = await openScreen('p1')
         await host.state({ phase: 1 })
         await host.clickIcon('library_add')
-        await host.wrapper.get('.promo-popup').findAll('.card-btn')[0].trigger('click')
+        await promoButtons(host)[0].trigger('click')
         expect(host.sent('set-promo')).toHaveLength(0)
     })
 
