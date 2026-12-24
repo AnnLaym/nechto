@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, utils } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -91,4 +91,16 @@ test('Снимок: режим «смерть с трёх «Заражений»
     const old = snapshotOf(original)
     delete old.room.deathFromThreeInfections
     assert.equal(restoredFrom(old, { deathFromThreeInfections: false }).game.room.deathFromThreeInfections, false)
+})
+
+test('Снимок: список картинок «Заражения» восстанавливается вместе с комнатой; в старом снимке его нет — игрокам уходят картинки из папки', () => {
+    const original = createGame().table(players(4)).start()
+    assert.deepEqual(restoredFrom(snapshotOf(original)).game.room.infectionPictures, original.game.room.infectionPictures)
+
+    const old = snapshotOf(original)
+    delete old.room.infectionPictures
+    const h = restoredFrom(old)
+    for (const user of players(4)) h.join(user)
+    h.sync()
+    assert.deepEqual(h.common().infectionPictures, utils.infectionPictures())
 })

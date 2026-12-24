@@ -7,7 +7,7 @@
             v-if="!vLoge || (vLoge && zoomed)"
             class="kartinka"
             :style="{
-                'background-image': `url(${cardPicture(card)})`,
+                'background-image': `url(${cardPicture(card, state.infectionPictures)})`,
             }">
             <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
             <div v-if="selected || zoomed || preview" class="podkladka">
@@ -22,7 +22,7 @@
 <script lang="ts" setup>
     import { onMounted, onUnmounted, ref } from 'vue'
     import { getCardDescription, getCardName } from '../log'
-    import { Card, cardPicture } from '../service'
+    import { Card, cardPicture, useNechtoState } from '../service'
 
     // Предпросмотр: карта показывается статично, с описанием — без выбора и без приближения по нажатию.
     const props = defineProps<{
@@ -32,6 +32,8 @@
         vLoge?: boolean
         preview?: boolean
     }>()
+
+    const state = useNechtoState()
 
     const zoomed = ref(false)
     let cardTimer: number

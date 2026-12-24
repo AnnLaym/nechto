@@ -18,20 +18,21 @@ export interface Card {
     endTurn?: boolean
     allReady?: boolean
     id: string
-    // Номер картинки «Заражения». В партиях, сохранённых до сокращения набора картинок, может быть больше существующих.
+    // Номер картинки «Заражения» — файл z<номер>.png. Номер ставит сервер из файлов папки карт.
     zNumber?: number
     target?: 'sosed' | 'any' | 'selfOrSosed'
 }
 
-// Разных картинок «Заражения» столько же, сколько файлов z0… в public/cards (см. INFECTION_PICTURE_COUNT в utils.cjs).
-const INFECTION_PICTURE_COUNT = 8
-
 // Адрес картинки карты: у событий и «Паники» файл назван по id, у «Заражения» — по номеру картинки.
-export function cardPicture(card: Card) {
+// pictures — номера картинок, имеющиеся на сервере (NechtoState.infectionPictures). Номера в этом списке нет —
+// партия сохранена, когда файл был другим: берётся запасная картинка из списка, своя для каждого номера.
+export function cardPicture(card: Card, pictures: readonly number[] = []) {
     if (card.type === 'panika') return '/nechto/cards/panika.png'
     if (card.id !== 'zarajenie') return `/nechto/cards/${card.id}.png`
-    const number = card.zNumber ?? 0
-    return `/nechto/cards/z${number >= 0 && number < INFECTION_PICTURE_COUNT ? number : 0}.png`
+    const asked = card.zNumber ?? 0
+    const number = Number.isInteger(asked) && asked >= 0 ? asked : 0
+    const spare = pictures.length > 0 && !pictures.includes(number) ? pictures[number % pictures.length] : number
+    return `/nechto/cards/z${spare}.png`
 }
 
 export interface NechtoState {
@@ -102,6 +103,8 @@ export interface NechtoState {
     actionCard: Card | null
     bot: boolean | null
     paused: boolean
+    // Номера картинок «Заражения» (файлы z<номер>.png), имеющиеся на сервере; в состоянии старого сервера нет.
+    infectionPictures?: number[]
 }
 
 declare const window: ReactAppWindow<NechtoState>

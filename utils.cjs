@@ -1,3 +1,6 @@
+const fs = require('node:fs')
+const path = require('node:path')
+
 const cardTypes = {
     panika: {},
     card: {},
@@ -164,8 +167,40 @@ for (let card in cardsDeck) {
 // Колоды рассчитаны на 4–12 игроков.
 const MIN_PLAYERS = 4
 const MAX_PLAYERS = 12
-// У «Заражения» 8 разных картинок — файлы z0…z7 в public/cards; когда карт в колоде больше, номер картинки повторяется.
-const INFECTION_PICTURE_COUNT = 8
+// Картинки «Заражения» — файлы z<число>.png в папке карт. Новый файл (например, z999.png) попадает в пул сам
+// при следующей сборке колоды, правка кода не нужна.
+// Игрокам папку отдаёт сервер из dist/cards, куда её копирует сборка; без сборки (нет dist) читается public/cards.
+const PICTURE_FOLDERS = ['dist/cards', 'public/cards'].map(folder => path.join(__dirname, folder))
+const PICTURE_NAME = /^z(0|[1-9]\d*)\.png$/
+
+// Номера картинок «Заражения» из папки, по возрастанию. Папку можно указать свою — для проверки.
+const infectionPictures = (folder) => {
+    const read = place => fs.readdirSync(place)
+        .flatMap(name => {
+            const match = PICTURE_NAME.exec(name)
+            return match && Number.isSafeInteger(Number(match[1])) ? [Number(match[1])] : []
+        })
+        .sort((a, b) => a - b)
+    for (const place of folder ? [folder] : PICTURE_FOLDERS) {
+        if (fs.existsSync(place)) return read(place)
+    }
+    return []
+}
+
+// Номера картинок для карт «Заражение» в колоде. Картинки идут по кругу в случайном порядке: пока не кончились
+// уникальные, повтора нет; следующий круг перемешивается заново и не начинается с картинки, закрывавшей прошлый.
+const pictureSequence = (pictures, count) => {
+    const sequence = []
+    while (sequence.length < count && pictures.length > 0) {
+        const round = shuffleArray([...pictures])
+        // Круг начался с той же картинки, какой кончился прошлый: первая картинка круга меняется местами с последней.
+        if (round.length > 1 && round[0] === sequence[sequence.length - 1]) {
+            [round[0], round[round.length - 1]] = [round[round.length - 1], round[0]]
+        }
+        sequence.push(...round)
+    }
+    return sequence.slice(0, count)
+}
 
 // Тестовая колода: 24 немые карты вперемешку, затем «Анализ», «Нечто» и четыре «Заражения».
 // От числа игроков и промокарт не зависит: в стартовые руки уходят только немые карты.
@@ -182,22 +217,22 @@ const createTestDeck = () => [
 
 // Колода на данное число игроков, в тестовом режиме — тестовая. Первые `игроки × 4` карт уходят в стартовые руки:
 // там только карты событий, включённые промокарты и при «старте с Нечто» карта «Нечто».
-// «Заражение» и «Паника» лежат после стартовых рук.
-const createDeck = (players, startWithNechto, promo = {}, testMode = false) => {
+// «Заражение» и «Паника» лежат после стартовых рук. pictures — номера картинок «Заражения» (см. infectionPictures).
+const createDeck = (players, startWithNechto, promo = {}, testMode = false, pictures = infectionPictures()) => {
     if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
         throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
     }
     if (testMode) return createTestDeck()
     const startingHandsSize = players * 4
 
-    // Все карты колоды в количестве по числу игроков; у каждого «Заражения» свой номер картинки.
-    const pictureNumbers = shuffleArray(Array.from({ length: INFECTION_PICTURE_COUNT }, (_, number) => number))
+    // Все карты колоды в количестве по числу игроков; у каждого «Заражения» картинка из круга.
+    const pictureNumbers = pictureSequence(pictures, cardsDeck.zarajenie.count[players])
     const cards = []
     let infectionsDealt = 0
     for (const definition of Object.values(cardsDeck)) {
         for (let copy = 0; copy < definition.count[players]; copy++) {
             if (definition.id === cardsDeck.zarajenie.id) {
-                cards.push({ ...definition, zNumber: pictureNumbers[infectionsDealt % INFECTION_PICTURE_COUNT] })
+                cards.push({ ...definition, zNumber: pictureNumbers[infectionsDealt] })
                 infectionsDealt++
             } else {
                 cards.push(definition)
@@ -244,5 +279,7 @@ module.exports = {
     cardTypes,
     targets,
     createDeck,
+    infectionPictures,
+    pictureSequence,
     shuffleArray,
 }

@@ -50,6 +50,8 @@ function init(wsServer, path) {
                     necronomicon: false,
                     dynamite: false,
                 },
+                // Номера картинок «Заражения» этой партии — файлы z<номер>.png в папке карт; список обновляется на старте партии.
+                infectionPictures: utils.infectionPictures(),
                 action: null,
                 karantin: {},
                 time: 20,
@@ -190,7 +192,9 @@ function init(wsServer, path) {
                     room.dveri = []
                     room.showAllHand = null
                     room.vremyaPriznaniySlot = null
-                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true)
+                    // Картинки «Заражения» берутся из папки карт на старте партии: файл, добавленный между партиями, попадает в колоду сам.
+                    room.infectionPictures = utils.infectionPictures()
+                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true, room.infectionPictures)
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)

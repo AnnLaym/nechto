@@ -19,12 +19,19 @@ describe('Рука игрока', () => {
         expect(screen.wrapper.findAll('.ruka .card .name').map((name) => name.text())).toEqual(['ОГНЕМЁТ', 'ТОПОР', 'ЗАРАЖЕНИЕ', 'УУПС'])
     })
 
-    it('партия, сохранённая со старым номером картинки «Заражения», показывает запасную картинку', async () => {
+    it('картинка «Заражения» — файл z<номер>.png с номером, который поставил сервер: номер может быть любым (z999)', async () => {
         const screen = await openScreen()
-        await screen.state(myTurn)
-        // до сокращения набора картинок номера были до 18: таких файлов больше нет
-        await screen.own({ cards: [card('zarajenie', { zNumber: 15 }), card('zarajenie', { zNumber: 7 })] })
-        expect(screen.handIds()).toEqual(['z0', 'z7'])
+        await screen.state({ ...myTurn, infectionPictures: [0, 999] })
+        await screen.own({ cards: [card('zarajenie', { zNumber: 999 })] })
+        expect(screen.handIds()).toEqual(['z999'])
+    })
+
+    it('партия, сохранённая с номером картинки, которой в папке больше нет, показывает запасную картинку из списка сервера', async () => {
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, infectionPictures: [0, 1, 2, 3, 4, 5, 6, 7] })
+        // до сокращения набора картинок номера были до 18: таких файлов больше нет; запасная для каждого номера своя
+        await screen.own({ cards: [card('zarajenie', { zNumber: 15 }), card('zarajenie', { zNumber: 8 }), card('zarajenie', { zNumber: 7 })] })
+        expect(screen.handIds()).toEqual(['z7', 'z0', 'z7'])
     })
 
     it('карты, показанные на столе, в руку не попадают', async () => {

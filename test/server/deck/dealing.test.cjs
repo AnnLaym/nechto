@@ -64,6 +64,19 @@ test('Раздача: старт без «Нечто» в руках — кар�
     assert.equal(h.game.state.nechto, null)
 })
 
+test('Картинки «Заражения»: игрокам уходит список картинок из папки, номера карт партии — из этого списка', () => {
+    const pictures = utils.infectionPictures()
+    const h = createGame().table(players(12)).start()
+    assert.deepEqual(h.common().infectionPictures, pictures)
+    // на 12 игроков «Заражений» 20 — картинок меньше, каждая встречается несколько раз
+    const numbers = [...h.alive().flatMap(user => h.handCards(user)), ...h.game.state.deck]
+        .filter(item => item.id === 'zarajenie')
+        .map(item => item.zNumber)
+    assert.equal(numbers.length, 20)
+    assert.equal(numbers.every(number => pictures.includes(number)), true)
+    assert.equal(new Set(numbers).size, Math.min(numbers.length, pictures.length))
+})
+
 test('Раздача: зритель не получает карт', () => {
     const h = createGame().table(players(4))
     h.watch('p5')
