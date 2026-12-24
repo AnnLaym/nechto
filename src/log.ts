@@ -884,18 +884,193 @@ const buttonLabels = {
             en: 'Death from four Infected cards',
         },
     },
-    'switchHint': {
+    'roomSettings': {
         title: {
-            ru: 'Нажмите, чтобы сменить',
-            ua: 'Натисніть, щоб змінити',
-            en: 'Click to switch',
+            ru: 'Настройки комнаты',
+            ua: 'Налаштування кімнати',
+            en: 'Room settings',
         },
     },
-    'hostOnlyHint': {
+    'switchLanguage': {
         title: {
-            ru: 'Режим меняет хост между партиями',
-            ua: 'Режим змінює хост між партіями',
-            en: 'Only the host can switch it, between games',
+            ru: 'Сменить язык',
+            ua: 'Змінити мову',
+            en: 'Switch language',
+        },
+    },
+    'lockSeats': {
+        title: {
+            ru: 'Закрепить места',
+            ua: 'Закріпити місця',
+            en: 'Lock seats',
+        },
+    },
+    'unlockSeats': {
+        title: {
+            ru: 'Открепить места',
+            ua: 'Відкріпити місця',
+            en: 'Unlock seats',
+        },
+    },
+    'startGame': {
+        title: {
+            ru: 'Начать партию',
+            ua: 'Почати партію',
+            en: 'Start game',
+        },
+    },
+    'abortGame': {
+        title: {
+            ru: 'Остановить партию',
+            ua: 'Зупинити партію',
+            en: 'Stop game',
+        },
+    },
+    'startWithNechtoOn': {
+        title: {
+            ru: 'Старт с Нечто: вкл',
+            ua: 'Старт з Щось: увімк',
+            en: 'Start with the Thing: on',
+        },
+    },
+    'startWithNechtoOff': {
+        title: {
+            ru: 'Старт с Нечто: выкл',
+            ua: 'Старт з Щось: вимк',
+            en: 'Start with the Thing: off',
+        },
+    },
+    'muteSound': {
+        title: {
+            ru: 'Выключить звук',
+            ua: 'Вимкнути звук',
+            en: 'Mute',
+        },
+    },
+    'unmuteSound': {
+        title: {
+            ru: 'Включить звук',
+            ua: 'Увімкнути звук',
+            en: 'Unmute',
+        },
+    },
+    'shufflePlayers': {
+        title: {
+            ru: 'Перемешать игроков',
+            ua: 'Перемішати гравців',
+            en: 'Shuffle players',
+        },
+    },
+    'pauseGame': {
+        title: {
+            ru: 'Пауза',
+            ua: 'Пауза',
+            en: 'Pause',
+        },
+    },
+    'resumeGame': {
+        title: {
+            ru: 'Продолжить',
+            ua: 'Продовжити',
+            en: 'Resume',
+        },
+    },
+    'turnTimers': {
+        title: {
+            ru: 'Таймеры хода',
+            ua: 'Таймери ходу',
+            en: 'Turn timers',
+        },
+    },
+    'timerToDraw': {
+        title: {
+            ru: 'Секунд на взятие карты',
+            ua: 'Секунд на взяття карти',
+            en: 'Seconds to draw a card',
+        },
+    },
+    'timerToPlay': {
+        title: {
+            ru: 'Секунд на розыгрыш карты',
+            ua: 'Секунд на розіграш карти',
+            en: 'Seconds to play a card',
+        },
+    },
+    'promoCards': {
+        title: {
+            ru: 'Промокарты',
+            ua: 'Промокарти',
+            en: 'Promo cards',
+        },
+    },
+    'deck': {
+        title: {
+            ru: 'Колода',
+            ua: 'Колода',
+            en: 'Deck',
+        },
+    },
+    'discard': {
+        title: {
+            ru: 'Сброс',
+            ua: 'Скидання',
+            en: 'Discard',
+        },
+    },
+    'removePlayer': {
+        title: {
+            ru: 'Удалить игрока',
+            ua: 'Видалити гравця',
+            en: 'Remove player',
+        },
+    },
+    'giveHost': {
+        title: {
+            ru: 'Передать хоста',
+            ua: 'Передати хоста',
+            en: 'Give host',
+        },
+    },
+    'gameHost': {
+        title: {
+            ru: 'Хост',
+            ua: 'Хост',
+            en: 'Host',
+        },
+    },
+    'changeName': {
+        title: {
+            ru: 'Сменить ник',
+            ua: 'Змінити нік',
+            en: 'Change name',
+        },
+    },
+    'newName': {
+        title: {
+            ru: 'Новый ник',
+            ua: 'Новий нік',
+            en: 'New name',
+        },
+    },
+    'collapseLog': {
+        title: {
+            ru: 'Свернуть журнал',
+            ua: 'Згорнути журнал',
+            en: 'Collapse log',
+        },
+    },
+    'expandLog': {
+        title: {
+            ru: 'Развернуть журнал',
+            ua: 'Розгорнути журнал',
+            en: 'Expand log',
+        },
+    },
+    'joinSpectators': {
+        title: {
+            ru: 'Сесть в зрители',
+            ua: 'Сісти до глядачів',
+            en: 'Join spectators',
         },
     },
 } satisfies Record<string, ButtonMetaData>

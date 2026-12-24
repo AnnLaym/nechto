@@ -73,12 +73,12 @@ describe('Сквозные: функции хоста через экран', ()
         const p1 = table.screens.p1
         const p2 = table.screens.p2
         await sitDown(table)
-        expect(p2.wrapper.findAll('i[title="Give Host"]')).toHaveLength(0)
-        await p1.wrapper.get('i[title="Give Host"]').trigger('click')
+        expect(p2.wrapper.findAll('i[title="Передать хоста"]')).toHaveLength(0)
+        await p1.wrapper.get('i[title="Передать хоста"]').trigger('click')
         expect(table.game.room.hostId).toBe('p2')
         // теперь p2 видит кнопки управления местами, а p1 — нет
-        expect(p2.wrapper.findAll('i[title="Remove"]')).toHaveLength(4)
-        expect(p1.wrapper.findAll('i[title="Remove"]')).toHaveLength(0)
+        expect(p2.wrapper.findAll('i[title="Удалить игрока"]')).toHaveLength(4)
+        expect(p1.wrapper.findAll('i[title="Удалить игрока"]')).toHaveLength(0)
         await p2.clickIcon('play_arrow')
         expect(table.view('p1').phase).toBe(1)
     })
@@ -106,10 +106,10 @@ describe('Сквозные: функции хоста через экран', ()
         const icon = (user: string) => on.screens[user].wrapper.get('img.button-icon[src*="infection_death"]')
         await icon('p1').trigger('click')
         expect(on.game.room.deathFromThreeInfections).toBe(true)
-        // режим виден всем; подсказка говорит, что меняет его только хост
+        // режим виден всем с одним и тем же названием
         expect(icon('p1').attributes('src')).toContain('infection_death_3.svg')
         expect(icon('p2').attributes('src')).toContain('infection_death_3.svg')
-        expect(icon('p2').attributes('title')).toBe('Смерть с трёх «Заражений». Режим меняет хост между партиями')
+        expect(icon('p2').attributes('title')).toBe('Смерть с трёх «Заражений»')
 
         await threeInfectionsTurn(on)
         expect(on.hand('p2')).toHaveLength(0)

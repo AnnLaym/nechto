@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { closeScreens, openScreen, players } from '../kit/screen'
 
-afterEach(closeScreens)
+// Тесты меняют язык через хранилище браузера: после каждого теста оно чистое, чтобы падение одного не меняло соседние.
+afterEach(() => {
+    closeScreens()
+    delete localStorage.userLang
+})
 
 const locked = (count = 4) => ({
     teamsLocked: true,
@@ -63,8 +67,11 @@ describe('Места за столом', () => {
         const list = screen.wrapper.get('.section')
         expect(list.text()).toContain('зрители:')
         expect(list.text()).toContain('зритель')
+        // при закреплённом столе клик по списку ничего не делает — подсказки нет
+        expect(list.get('.speki').attributes('title')).toBeUndefined()
         await screen.state({ teamsLocked: false })
-        await screen.wrapper.get('.section .speki').trigger('click')
+        expect(list.get('.speki').attributes('title')).toBe('Сесть в зрители')
+        await list.get('.speki').trigger('click')
         expect(screen.sent('spectators-join')).toEqual([[]])
     })
 })
@@ -94,10 +101,22 @@ describe('Управление хоста на местах', () => {
         const screen = await openScreen('p1')
         await screen.state(locked())
         const seatOf = (name: string) => screen.seatOf(name)
-        await seatOf('p3').find('i[title="Remove"]').trigger('click')
+        await seatOf('p3').find('i[title="Удалить игрока"]').trigger('click')
         expect(screen.sent('remove-player')).toEqual([['p3']])
-        await seatOf('p4').find('i[title="Give Host"]').trigger('click')
+        await seatOf('p4').find('i[title="Передать хоста"]').trigger('click')
         expect(screen.sent('give-host')).toEqual([['p4']])
+    })
+
+    it('значки на местах подписаны на языке интерфейса', async () => {
+        const screen = await openScreen('p1')
+        await screen.state(locked())
+        const hints = (name: string) =>
+            screen.seatOf(name).findAll('i.settings-button').map((icon) => `${icon.text()} → ${icon.attributes('title') ?? 'нет подсказки'}`)
+        expect(hints('p1')).toEqual(['delete_forever → Удалить игрока', 'star → Хост', 'edit → Сменить ник'])
+        expect(hints('p2')).toEqual(['delete_forever → Удалить игрока', 'military_tech → Передать хоста'])
+        await screen.clickIcon('language')
+        expect(hints('p1')).toEqual(['delete_forever → Remove player', 'star → Host', 'edit → Change name'])
+        expect(hints('p2')).toEqual(['delete_forever → Remove player', 'military_tech → Give host'])
     })
 
     it('смена имени: спросит имя и пошлёт команду', async () => {
@@ -107,7 +126,8 @@ describe('Управление хоста на местах', () => {
         const seat = screen.seatOf('p1')
         await seat.find('i.settings-button:not(.host-button)').trigger('click')
         expect(prompt.mock.calls).toHaveLength(1)
-        const [_options, onDone] = prompt.mock.calls[0] as [unknown, (result: object) => void]
+        const [options, onDone] = prompt.mock.calls[0] as [{ content: string }, (result: object) => void]
+        expect(options.content).toBe('Новый ник')
         onDone({ proceed: true, input_value: '  Новое имя ' })
         expect(screen.sent('change-name')).toEqual([['Новое имя']])
         expect(localStorage.userName).toBe('Новое имя')

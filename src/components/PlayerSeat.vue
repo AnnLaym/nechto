@@ -42,18 +42,18 @@
                     </span>
                     <div class="host-cntrols">
                         <span v-if="state.hostId === state.userId && state.playerSlots[slot] !== null" @click="service.removePlayer(state.playerSlots[slot])">
-                            <i class="material-icons host-button settings-button" title="Remove">delete_forever</i>
+                            <i class="material-icons host-button settings-button" :title="getButtonLabel('removePlayer')">delete_forever</i>
                         </span>
                         <span
                             v-if="state.hostId === state.userId && slot !== state.userSlot && state.playerSlots[slot] !== null"
                             @click="service.giveHost(state.playerSlots[slot]!)">
-                            <i class="material-icons host-button settings-button" title="Give Host">military_tech</i>
+                            <i class="material-icons host-button settings-button" :title="getButtonLabel('giveHost')">military_tech</i>
                         </span>
                         <span v-if="state.playerSlots[slot] === state.hostId">
-                            <i class="material-icons host-button settings-button" title="Game Host">star</i>
+                            <i class="material-icons host-button settings-button" :title="getButtonLabel('gameHost')">star</i>
                         </span>
                         <span v-if="slot === state.userSlot" @click="handleClickChangeName()">
-                            <i class="material-icons settings-button">edit</i>
+                            <i class="material-icons settings-button" :title="getButtonLabel('changeName')">edit</i>
                         </span>
                     </div>
                 </div>
@@ -90,7 +90,7 @@
     function handleClickChangeName() {
         ;(window as any).popup.prompt(
             {
-                content: 'New name',
+                content: getButtonLabel('newName'),
                 value: playerName(state.value.userId),
             },
             (evt: any) => {

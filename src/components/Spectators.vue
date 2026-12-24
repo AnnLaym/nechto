@@ -1,7 +1,11 @@
 <template>
     <div class="section">
         <!-- Пока стол не закреплён, клик по списку сажает игрока в зрители; при закреплённом столе список только показывается -->
-        <div v-if="!state.teamsLocked || state.spectators.length" class="speki" @click="join()">
+        <div
+            v-if="!state.teamsLocked || state.spectators.length"
+            class="speki"
+            :title="state.teamsLocked ? undefined : getButtonLabel('joinSpectators')"
+            @click="join()">
             <span class="spek">{{ getButtonLabel('spectators') }}</span>
             <span v-for="spectator in state.spectators" :key="spectator" class="spek">{{ playerName(spectator) }}</span>
         </div>

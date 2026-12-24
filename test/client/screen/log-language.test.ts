@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { card, closeScreens, openScreen } from '../kit/screen'
 
-afterEach(closeScreens)
+// Тесты меняют язык через хранилище браузера: после каждого теста оно чистое, чтобы падение одного не меняло соседние.
+afterEach(() => {
+    closeScreens()
+    delete localStorage.userLang
+})
 
 describe('Журнал игры', () => {
     it('записи действий и карт появляются с именами игроков и их цветом', async () => {
@@ -43,10 +47,21 @@ describe('Журнал игры', () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ action: 'grab-card', actors: ['p2'] }] })
         expect(screen.wrapper.find('.bodyLog').exists()).toBe(true)
+        expect(screen.wrapper.get('.toggleLog').attributes('title')).toBe('Свернуть журнал')
         await screen.wrapper.get('.toggleLog').trigger('click')
         expect(screen.wrapper.find('.bodyLog').exists()).toBe(false)
+        expect(screen.wrapper.get('.toggleLog').attributes('title')).toBe('Развернуть журнал')
         await screen.wrapper.get('.toggleLog').trigger('click')
         expect(screen.wrapper.find('.bodyLog').exists()).toBe(true)
+    })
+
+    it('подсказка кнопки журнала переводится вместе с языком интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('language')
+        expect(screen.wrapper.get('.toggleLog').attributes('title')).toBe('Collapse log')
+        await screen.clickIcon('language')
+        expect(screen.wrapper.get('.toggleLog').attributes('title')).toBe('Згорнути журнал')
     })
 })
 
@@ -73,6 +88,5 @@ describe('Язык интерфейса', () => {
         const again = await openScreen()
         await again.state({ phase: 1, currentPlayer: 0 })
         expect(again.buttons()).not.toContain('взять карту')
-        delete localStorage.userLang
     })
 })

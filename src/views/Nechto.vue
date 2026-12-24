@@ -9,10 +9,10 @@
         <HostMenu :buttons="buttons" />
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
-                <i class="material-icons timer-icon">timer</i>
-                <input :value="localSmallTimer" type="number" min="5" max="99" @input="onTimerChange('small', $event)" />
-                <i class="material-icons timer-icon">hourglass_full</i>
-                <input :value="localBigTimer" type="number" min="10" max="99" @input="onTimerChange('big', $event)" />
+                <i class="material-icons timer-icon" :title="getButtonLabel('timerToDraw')">timer</i>
+                <input :value="localSmallTimer" type="number" min="5" max="99" :title="getButtonLabel('timerToDraw')" @input="onTimerChange('small', $event)" />
+                <i class="material-icons timer-icon" :title="getButtonLabel('timerToPlay')">hourglass_full</i>
+                <input :value="localBigTimer" type="number" min="10" max="99" :title="getButtonLabel('timerToPlay')" @input="onTimerChange('big', $event)" />
             </div>
         </div>
         <div v-if="promoMenu" class="promo-popup">
@@ -81,32 +81,41 @@
             service.toggleDeathFromThree()
         }
     }
-    const deathModeTitle = computed(() => {
-        const mode = state.value.deathFromThreeInfections ? 'deathFromThree' : 'deathFromFour'
-        const canSwitch = state.value.phase === 0 && state.value.hostId === state.value.userId
-        return `${getButtonLabel(mode)}. ${getButtonLabel(canSwitch ? 'switchHint' : 'hostOnlyHint')}`
-    })
 
+    // Подсказка каждой кнопки говорит, что делает нажатие; у правил партии («старт с Нечто», режим смерти) — их текущее состояние.
     const buttons = computed<HostMenuButton[]>(() => [
-        { icon: 'store', onClick: run(() => service.setRoomMode()) },
-        { icon: 'language', onClick: run(cycleLanguage) },
-        { icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open', onClick: run(() => service.toggleLock()) },
-        { icon: 'play_arrow', onClick: run(() => service.startGame()) },
-        { icon: 'stop_circle', onClick: run(() => service.abortGame()) },
+        { icon: 'store', title: getButtonLabel('roomSettings'), onClick: run(() => service.setRoomMode()) },
+        { icon: 'language', title: getButtonLabel('switchLanguage'), onClick: run(cycleLanguage) },
+        {
+            icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open',
+            title: getButtonLabel(state.value.teamsLocked ? 'unlockSeats' : 'lockSeats'),
+            onClick: run(() => service.toggleLock()),
+        },
+        { icon: 'play_arrow', title: getButtonLabel('startGame'), onClick: run(() => service.startGame()) },
+        { icon: 'stop_circle', title: getButtonLabel('abortGame'), onClick: run(() => service.abortGame()) },
         {
             icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
+            title: getButtonLabel(state.value.startWithNechto ? 'startWithNechtoOn' : 'startWithNechtoOff'),
             onClick: run(() => service.startWithNechto()),
         },
         {
             icon: state.value.deathFromThreeInfections ? '/nechto/icons/infection_death_3.svg' : '/nechto/icons/infection_death_4.svg',
-            title: deathModeTitle.value,
+            title: getButtonLabel(state.value.deathFromThreeInfections ? 'deathFromThree' : 'deathFromFour'),
             onClick: run(toggleDeathFromThree),
         },
-        { icon: soundOff.value ? 'volume_off' : 'volume_up', onClick: run(toggleSound) },
-        { icon: 'shuffle', onClick: run(() => service.shufflePlayers()) },
-        { icon: 'pause_circle_filled', onClick: run(() => service.pauseGame()) },
-        { icon: 'timer', onClick: togglePopup('timer') },
-        { icon: 'library_add', onClick: togglePopup('promo') },
+        {
+            icon: soundOff.value ? 'volume_off' : 'volume_up',
+            title: getButtonLabel(soundOff.value ? 'unmuteSound' : 'muteSound'),
+            onClick: run(toggleSound),
+        },
+        { icon: 'shuffle', title: getButtonLabel('shufflePlayers'), onClick: run(() => service.shufflePlayers()) },
+        {
+            icon: 'pause_circle_filled',
+            title: getButtonLabel(state.value.paused ? 'resumeGame' : 'pauseGame'),
+            onClick: run(() => service.pauseGame()),
+        },
+        { icon: 'timer', title: getButtonLabel('turnTimers'), onClick: togglePopup('timer') },
+        { icon: 'library_add', title: getButtonLabel('promoCards'), onClick: togglePopup('promo') },
     ])
 
     // Пределы те же, что на сервере: 5–69 секунд на взятие карты и 10–99 на остальное.

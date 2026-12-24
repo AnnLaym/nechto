@@ -7,7 +7,7 @@
                         :style="{ backgroundImage: state.isNextCardPanika ? PANIC_PICTURE : CARD_BACK }"
                         class="deka"
                         @click="state.phase !== 0 && (showCardList = !showCardList)">
-                        <div class="deka-count" title="Deck">{{ state.deckSize }}</div>
+                        <div class="deka-count" :title="getButtonLabel('deck')">{{ state.deckSize }}</div>
                     </div>
                     <div v-if="showCardList && state.phase !== 0" class="card-list-popup" @click="showCardList = false">
                         <ul>
@@ -22,7 +22,7 @@
                     </div>
                 </div>
                 <div :style="{ backgroundImage: state.isPrevCardPanika ? PANIC_PICTURE : CARD_BACK }" class="deka">
-                    <div class="deka-count" title="Discard">{{ state.discardSize }}</div>
+                    <div class="deka-count" :title="getButtonLabel('discard')">{{ state.discardSize }}</div>
                 </div>
             </div>
         </div>
@@ -305,7 +305,13 @@
 
     const showCardList = ref(false)
 
-    const allCards = computed(() => state.value.deckList)
+    // «Заражения» и «Нечто» — первыми: окно списка вмещает около десяти строк, а прокрутки в нём не видно.
+    // Остальные карты идут в том порядке, в каком их присылает сервер.
+    const isKeyCard = (cardObj: Record<string, number>) => 'zarajenie' in cardObj || 'nechto' in cardObj
+    const allCards = computed(() => {
+        const list = state.value.deckList ?? []
+        return [...list.filter(isKeyCard), ...list.filter((cardObj) => !isKeyCard(cardObj))]
+    })
 
     function chooseShownCard(index: number) {
         service.resolveAction(index)

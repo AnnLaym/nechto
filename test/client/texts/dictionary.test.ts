@@ -64,8 +64,37 @@ describe('Тексты кнопок', () => {
         'youLost',
         'deathFromThree',
         'deathFromFour',
-        'switchHint',
-        'hostOnlyHint',
+        // нижнее меню
+        'roomSettings',
+        'switchLanguage',
+        'lockSeats',
+        'unlockSeats',
+        'startGame',
+        'abortGame',
+        'startWithNechtoOn',
+        'startWithNechtoOff',
+        'muteSound',
+        'unmuteSound',
+        'shufflePlayers',
+        'pauseGame',
+        'resumeGame',
+        'turnTimers',
+        'timerToDraw',
+        'timerToPlay',
+        'promoCards',
+        // стол
+        'deck',
+        'discard',
+        // место игрока
+        'removePlayer',
+        'giveHost',
+        'gameHost',
+        'changeName',
+        'newName',
+        // журнал и зрители
+        'collapseLog',
+        'expandLog',
+        'joinSpectators',
     ]
     it('у каждой кнопки есть название на трёх языках', () => {
         for (const key of BUTTONS) expectInAllLanguages(key, () => getButtonLabel(key as never), `кнопка ${key}`)

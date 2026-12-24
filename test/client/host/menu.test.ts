@@ -1,12 +1,99 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { closeScreens, openScreen } from '../kit/screen'
 
-afterEach(closeScreens)
+// Тесты меняют язык и звук через хранилище браузера: после каждого теста оно чистое, чтобы падение одного не меняло соседние.
+afterEach(() => {
+    closeScreens()
+    delete localStorage.userLang
+    localStorage.removeItem('offZvuk')
+})
 
 type Screen = Awaited<ReturnType<typeof openScreen>>
 // Значки кнопок нижнего меню.
 const menuIcons = (screen: Screen) => screen.wrapper.findAll('.wrap i.material-icons.button').map((icon) => icon.text())
+// Все кнопки нижнего меню по порядку: значок или имя картинки и подсказка при наведении.
+const menuHints = (screen: Screen) =>
+    screen.wrapper
+        .findAll('.wrap i.material-icons.button, .wrap img.button-icon')
+        .map((node) => `${node.element.tagName === 'IMG' ? node.attributes('src')?.split('/').pop() : node.text()} → ${node.attributes('title') ?? 'нет подсказки'}`)
 const PROMO = ['Лавкрафт', 'Некрономикон', 'Динамит']
+
+describe('Подсказки нижнего меню', () => {
+    it('у каждой кнопки есть короткая подсказка о том, что она делает', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        expect(menuHints(screen)).toEqual([
+            'store → Настройки комнаты',
+            'language → Сменить язык',
+            'lock_open → Закрепить места',
+            'play_arrow → Начать партию',
+            'stop_circle → Остановить партию',
+            'nechto_home.svg → Старт с Нечто: вкл',
+            'infection_death_4.svg → Смерть с четырёх «Заражений»',
+            'volume_up → Выключить звук',
+            'shuffle → Перемешать игроков',
+            'pause_circle_filled → Пауза',
+            'timer → Таймеры хода',
+            'library_add → Промокарты',
+        ])
+    })
+
+    it('подсказки переключателей следят за состоянием комнаты и звука', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('volume_up')
+        await screen.state({ teamsLocked: true, startWithNechto: false, deathFromThreeInfections: true, paused: true })
+        expect(menuHints(screen)).toEqual([
+            'store → Настройки комнаты',
+            'language → Сменить язык',
+            'lock_outline → Открепить места',
+            'play_arrow → Начать партию',
+            'stop_circle → Остановить партию',
+            'nechto_home_off.svg → Старт с Нечто: выкл',
+            'infection_death_3.svg → Смерть с трёх «Заражений»',
+            'volume_off → Включить звук',
+            'shuffle → Перемешать игроков',
+            'pause_circle_filled → Продолжить',
+            'timer → Таймеры хода',
+            'library_add → Промокарты',
+        ])
+    })
+
+    it('подсказки переводятся вместе с языком интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('language')
+        expect(menuHints(screen)).toEqual([
+            'store → Room settings',
+            'language → Switch language',
+            'lock_open → Lock seats',
+            'play_arrow → Start game',
+            'stop_circle → Stop game',
+            'nechto_home.svg → Start with the Thing: on',
+            'infection_death_4.svg → Death from four Infected cards',
+            'volume_up → Mute',
+            'shuffle → Shuffle players',
+            'pause_circle_filled → Pause',
+            'timer → Turn timers',
+            'library_add → Promo cards',
+        ])
+        await screen.clickIcon('language')
+        expect(menuHints(screen)).toEqual([
+            'store → Налаштування кімнати',
+            'language → Змінити мову',
+            'lock_open → Закріпити місця',
+            'play_arrow → Почати партію',
+            'stop_circle → Зупинити партію',
+            'nechto_home.svg → Старт з Щось: увімк',
+            'infection_death_4.svg → Смерть від чотирьох «Заражень»',
+            'volume_up → Вимкнути звук',
+            'shuffle → Перемішати гравців',
+            'pause_circle_filled → Пауза',
+            'timer → Таймери ходу',
+            'library_add → Промокарти',
+        ])
+    })
+})
 
 describe('Нижнее меню', () => {
     it('кнопки меню и их команды', async () => {
@@ -54,7 +141,6 @@ describe('Нижнее меню', () => {
         await screen.clickIcon('volume_off')
         expect(menuIcons(screen)).toContain('volume_up')
         expect(localStorage.getItem('offZvuk')).toBe('false')
-        localStorage.removeItem('offZvuk')
     })
 })
 
@@ -65,19 +151,20 @@ describe('Смерть с трёх «Заражений»: меню хоста',
         const screen = await openScreen('p1')
         await screen.state()
         expect(modeIcon(screen).attributes('src')).toContain('infection_death_4.svg')
-        expect(modeIcon(screen).attributes('title')).toBe('Смерть с четырёх «Заражений». Нажмите, чтобы сменить')
+        // Подсказка — только название режима: кто и когда может его менять, видно по остальным кнопкам хоста.
+        expect(modeIcon(screen).attributes('title')).toBe('Смерть с четырёх «Заражений»')
         await modeIcon(screen).trigger('click')
         expect(screen.sent('toggle-death-from-three')).toEqual([[]])
         await screen.state({ deathFromThreeInfections: true })
         expect(modeIcon(screen).attributes('src')).toContain('infection_death_3.svg')
-        expect(modeIcon(screen).attributes('title')).toBe('Смерть с трёх «Заражений». Нажмите, чтобы сменить')
+        expect(modeIcon(screen).attributes('title')).toBe('Смерть с трёх «Заражений»')
     })
 
     it('не-хост видит режим, но не переключает; во время партии не переключает и хост', async () => {
         const other = await openScreen('p2')
         await other.state({ hostId: 'p1' })
         expect(modeIcon(other).attributes('src')).toContain('infection_death_4.svg')
-        expect(modeIcon(other).attributes('title')).toBe('Смерть с четырёх «Заражений». Режим меняет хост между партиями')
+        expect(modeIcon(other).attributes('title')).toBe('Смерть с четырёх «Заражений»')
         await modeIcon(other).trigger('click')
         expect(other.sent('toggle-death-from-three')).toHaveLength(0)
 
@@ -129,7 +216,6 @@ describe('Промокарты: меню хоста', () => {
         expect(screen.wrapper.find('.promo-popup').exists()).toBe(true)
         await screen.clickIcon('language')
         expect(screen.wrapper.find('.promo-popup').exists()).toBe(false)
-        delete localStorage.userLang
     })
 })
 
@@ -152,6 +238,18 @@ describe('Таймеры: меню хоста', () => {
         expect(screen.sent('set-timer')[3]).toEqual([15, 99])
         await inputs(screen)[1].setValue('40')
         expect(screen.sent('set-timer')[4]).toEqual([15, 40])
+    })
+
+    it('оба поля таймеров подписаны: на взятие карты и на розыгрыш', async () => {
+        const screen = await openScreen('p1')
+        await screen.state()
+        await screen.clickIcon('timer')
+        const labels = () => screen.wrapper.get('.timer-popup').findAll('[title]').map((node) => node.attributes('title'))
+        expect(labels()).toEqual(['Секунд на взятие карты', 'Секунд на взятие карты', 'Секунд на розыгрыш карты', 'Секунд на розыгрыш карты'])
+        // смена языка — тоже кнопка меню, она закрывает окно: открываем его заново
+        await screen.clickIcon('language')
+        await screen.clickIcon('timer')
+        expect(labels()).toEqual(['Seconds to draw a card', 'Seconds to draw a card', 'Seconds to play a card', 'Seconds to play a card'])
     })
 
     it('не-хост таймеры не шлёт, окно таймеров закрывается другой кнопкой', async () => {

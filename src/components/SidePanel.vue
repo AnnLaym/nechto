@@ -1,7 +1,7 @@
 <template>
     <div class="corner" :style="{ height: isLogCollapsed ? '168px' : '450px' }">
         <TurnHint />
-        <button class="toggleLog" @click="isLogCollapsed = !isLogCollapsed">
+        <button class="toggleLog" :title="getButtonLabel(isLogCollapsed ? 'expandLog' : 'collapseLog')" @click="isLogCollapsed = !isLogCollapsed">
             {{ isLogCollapsed ? '▲' : '▼' }}
         </button>
         <Log v-if="!isLogCollapsed" />
@@ -10,6 +10,7 @@
 
 <script lang="ts" setup>
     import { ref } from 'vue'
+    import { getButtonLabel } from '../log'
     import Log from './Log.vue'
     import TurnHint from './TurnHint.vue'
 
