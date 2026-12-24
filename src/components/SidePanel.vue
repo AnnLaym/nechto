@@ -1,6 +1,6 @@
 <template>
     <div class="corner" :style="{ height: isLogCollapsed ? '168px' : '450px' }">
-        <PodskazkiXD />
+        <TurnHint />
         <button class="toggleLog" @click="isLogCollapsed = !isLogCollapsed">
             {{ isLogCollapsed ? '▲' : '▼' }}
         </button>
@@ -11,7 +11,7 @@
 <script lang="ts" setup>
     import { ref } from 'vue'
     import Log from './Log.vue'
-    import PodskazkiXD from './podskazkiXD.vue'
+    import TurnHint from './TurnHint.vue'
 
     const isLogCollapsed = ref(false)
 </script>

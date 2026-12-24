@@ -1,5 +1,5 @@
 <template>
-    <ZarajenieNadpis />
+    <InfectionNotice />
     <div class="ruka">
         <template v-for="(card, index) in state.cards" :key="index">
             <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
@@ -18,9 +18,8 @@
 
 <script lang="ts" setup>
     import { useNechtoService, useNechtoState } from '../service'
-    import { proccessSoundClient } from '../sound'
     import Card from './Card.vue'
-    import ZarajenieNadpis from './ZarajenieNadpis.vue'
+    import InfectionNotice from './InfectionNotice.vue'
 
     const service = useNechtoService()
     const state = useNechtoState()
@@ -69,7 +68,6 @@
                 }
             }
         }
-        proccessSoundClient()
     }
 </script>
 

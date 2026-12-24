@@ -1,7 +1,7 @@
 <template>
     <div class="fixed bottom-0 right-0 wrap bg-panel p-2 surface-card flex flex-column gap-2 hui">
         <div class="flex gap-2 justify-content-end">
-            <div v-for="(button, index) of bottomButtons" :key="index" class="hidden-part flex gap-2">
+            <div v-for="(button, index) of buttons" :key="index" class="hidden-part flex gap-2">
                 <template v-if="button.icon.endsWith('.svg')">
                     <img :src="button.icon" class="button-icon" @click="button.onClick" />
                 </template>
@@ -15,11 +15,11 @@
 </template>
 
 <script lang="ts" setup>
-    import { DashMenuButton } from './dash-menu'
+    import { HostMenuButton } from './host-menu'
     import MaterialIcon from './MaterialIcon.vue'
 
     defineProps<{
-        bottomButtons?: DashMenuButton[]
+        buttons?: HostMenuButton[]
     }>()
 </script>
 

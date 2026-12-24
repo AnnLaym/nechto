@@ -1,24 +1,24 @@
 import { CardId, userLang } from './service'
 
 export function getCardName(cardId: CardId) {
-    return cardsData[cardId]?.title[userLang.value] ?? cardId
+    return cardTexts[cardId]?.title[userLang.value] ?? cardId
 }
 export function getCardDescription(cardId: CardId) {
-    return cardsData[cardId]?.desciption[userLang.value] ?? ''
+    return cardTexts[cardId]?.description[userLang.value] ?? ''
 }
-export function getKnopkaName(knopkaId: keyof typeof knopki) {
-    return knopki[knopkaId]?.title[userLang.value]
+export function getButtonLabel(knopkaId: keyof typeof buttonLabels) {
+    return buttonLabels[knopkaId]?.title[userLang.value]
 }
 export function getCardLog(cardId: CardId) {
-    return cardsData[cardId]?.log[userLang.value] ?? cardId
+    return cardTexts[cardId]?.log[userLang.value] ?? cardId
 }
-export function getActionLog(action: keyof typeof actionsData, count?: number) {
-    const template = actionsData[action]?.log[userLang.value] ?? action
+export function getActionLog(action: keyof typeof actionTexts, count?: number) {
+    const template = actionTexts[action]?.log[userLang.value] ?? action
     if (count === undefined || count === null) return template
     return template.replace('{count}', count.toString())
 }
-export function getPodskazkaName(podskazka: keyof typeof podskazkaData) {
-    return podskazkaData[podskazka]?.log[userLang.value] ?? podskazka
+export function getHintText(podskazka: keyof typeof hintTexts) {
+    return hintTexts[podskazka]?.log[userLang.value] ?? podskazka
 }
 
 type PartialRecord<K extends keyof any, T> = {
@@ -27,15 +27,15 @@ type PartialRecord<K extends keyof any, T> = {
 interface CardMetaData {
     log: PartialRecord<string, string>
     title: PartialRecord<string, string>
-    desciption: PartialRecord<string, string>
+    description: PartialRecord<string, string>
 }
 interface ActionMetaData {
     log: PartialRecord<string, string>
 }
-interface KnopkaMetaData {
+interface ButtonMetaData {
     title: PartialRecord<any, any>
 }
-const cardsData: PartialRecord<CardId, CardMetaData> = {
+const cardTexts: PartialRecord<CardId, CardMetaData> = {
     ognemet: {
         log: {
             ru: 'сжигает',
@@ -47,7 +47,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Вогнемет',
             en: 'Flamethrower',
         },
-        desciption: {
+        description: {
             ru: 'Соседний игрок выбывает из игры',
             ua: 'Сусідній гравець вибуває з гри',
             en: 'Neighboring player is out of the game',
@@ -64,7 +64,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Аналіз',
             en: 'Analysis',
         },
-        desciption: {
+        description: {
             ru: 'Посмотрите карты на руке соседнего игрока',
             ua: 'Подивіться карти в руці сусіднього гравця',
             en: "Look at the cards in the next player's hand",
@@ -81,7 +81,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Сокира',
             en: 'Axe',
         },
-        desciption: {
+        description: {
             ru: "Сбросьте сыграную на вас или на соседнего игрока карту 'Карантин', или выложенную между вами карту 'Заколоченная дверь'",
             ua: "Скиньте зіграну на вас або на сусіднього гравця карту 'Карантин' або викладену між вами карту 'Забиті двері'",
             en: "Discard a 'Quarantine' card played on you or an adjacent player, or a 'Boarded Door' card placed between you",
@@ -98,7 +98,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Підозра',
             en: 'Suspicion',
         },
-        desciption: {
+        description: {
             ru: 'Посмотрите одну случайную карту на руке соседнего игрока',
             ua: 'Подивіться одну випадкову картку в руці сусіднього гравця',
             en: "Look at one random card in an adjacent player's hand",
@@ -115,7 +115,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Віскі',
             en: 'Whiskey',
         },
-        desciption: {
+        description: {
             ru: 'Покажите все свои карты остальным игрокам. Эту карту можно играть только на себя',
             ua: 'Покажіть усі свої карти іншим гравцям. Цю карту можна грати лише на себе',
             en: 'Show all your cards to other players. This card can only be played on yourself',
@@ -132,7 +132,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Завзятість',
             en: 'Resolute',
         },
-        desciption: {
+        description: {
             ru: 'Возьмите 3 карты событий, оставьте на руке 1 и сбросьте остальные. Затем сыграйте или сбросьте карту',
             ua: 'Візьміть 3 карти подій, залиште в руці 1 і скиньте решту. Потім зіграйте або скиньте картку',
             en: 'Draw 3 event cards, keep 1 in hand and discard the 2 remaining. Then play or discard a card',
@@ -149,7 +149,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Дивись на всі боки!',
             en: 'Watch your back',
         },
-        desciption: {
+        description: {
             ru: 'Очередность хода передается в обратную сторону. Меняется порядок хода игроков и направление обмена картой с соседом',
             ua: 'Черговість ходу передається у зворотній бік. Змінюється порядок ходу гравців та напрямок обміну картою з сусідом',
             en: "The turn order is reversed. The order of the players' turn and the direction of the exchange of a card with a neighbor are changed",
@@ -166,7 +166,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Міняємось місцями',
             en: 'Change places!',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь местами с соседним игроком, если он не на карантине и не за заколоченной дверью',
             ua: 'Поміняйтеся місцями з сусіднім гравцем, якщо він не на карантині та не за забитими дверима',
             en: 'Swap places with a nearby player if they are not in quarantine or behind a boarded up door',
@@ -183,7 +183,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Краще біжи!',
             en: "You'd better run!",
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь местами с любым игроком по вашему выбору, если он не на карантине. Все заколоченные двери игнорируйте',
             ua: 'Поміняйтеся місцями з будь-яким гравцем на ваш вибір, якщо він не на карантині. Усі забиті двері ігноруйте',
             en: 'Swap places with any player of your choice, as long as they are not in quarantine. Ignore all boarded up doors',
@@ -200,7 +200,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Спокуса',
             en: 'Seduction',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь 1 картой с любым игроком по вашему выбору, если он не на карантине. Ваш ход заканчивается',
             ua: 'Поміняйтеся 1 картою з будь-яким гравцем на ваш вибір, якщо він не на карантині. Ваш хід закінчується',
             en: 'Trade 1 card with any player of your choice, unless they are in quarantine. Your turn ends',
@@ -217,7 +217,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Жах',
             en: 'Scary',
         },
-        desciption: {
+        description: {
             ru: 'Откажитесь от обмена и осмотрите карту, от которой отказались. Возьмите 1 карту событий',
             ua: 'Відмовтеся від обміну та огляньте карту, від якої відмовилися. Візьміть 1 карту подій',
             en: 'Refuse the exchange and inspect the card that was refused. Draw 1 card',
@@ -234,7 +234,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Мені і тут непогано',
             en: "I'm comfortable",
         },
-        desciption: {
+        description: {
             ru: "Отмените эффект карты 'Меняемся местами!' или 'Сматывай удочки', если стали ее целью. Возьмите 1 карту события",
             ua: "Скасуйте ефект карти 'Міняємось місцями!' або 'Краще біжи!', якщо стали її метою. Візьміть 1 карту події",
             en: "Cancel the 'Change places!' card effect or 'You'd better run!' if that's her target. Draw 1 event card",
@@ -251,7 +251,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Вибачте ні!',
             en: 'No thanks!',
         },
-        desciption: {
+        description: {
             ru: 'Откажитесь от обмена картами. Возьмите 1 карту событий',
             ua: 'Відмовтеся від обміну картами. Візьміть 1 карту подій',
             en: 'Stop exchanging cards. Draw 1 card',
@@ -268,7 +268,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Не влучив!',
             en: 'Missed!',
         },
-        desciption: {
+        description: {
             ru: "Откажитесь от обмена картами. Вместо вас картами меняется следующий за вами игрок. Возьмите 1 карту события. (Нечто не может играть 'Мимо!' при обмене с зараженным)",
             ua: "Відмовтеся від обміну картами. Замість вас картами обмінюється наступний за вами гравець. Візьміть 1 карту події. (Щось не може грати 'Не влучив!' при обміні з зараженим)",
             en: "Stop exchanging cards. Instead of you, the next player behind you changes cards. Draw 1 card. (Thing cannot play 'Missed!' when exchanging with an infected person)",
@@ -285,7 +285,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Ніякого шашлику!',
             en: 'No barbecue!',
         },
-        desciption: {
+        description: {
             ru: "Отмените эффект карты 'Огнемет', если вы стали ее целью. Возьмите 1 карту события. ",
             ua: "Скасуйте ефект карти 'Вогнемет', якщо ви стали її метою. Візьміть 1 карту події",
             en: "Cancel the effect of 'Flamethrower' if you are targeted by it. Draw 1 card",
@@ -302,7 +302,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Карантин',
             en: 'Quarantine',
         },
-        desciption: {
+        description: {
             ru: 'Сыграйте эту карту на себя или соседнего игрока. Следующие 2 своих хода игрок на карантине не может меняться картами, играть карты событий или становится целью таких карт',
             ua: 'Зіграйте цю карту на себе або сусіднього гравця. Наступні 2 своїх ходи гравець на карантині не може обмінюватися картами, грати карти подій або стає цілью таких карт',
             en: 'Play this card on yourself or an adjacent player. For the next 2 of their turns, the quarantined player cannot swap cards, play event cards, or become the target of such cards',
@@ -319,7 +319,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Забиті двері',
             en: 'Barred door',
         },
-        desciption: {
+        description: {
             ru: 'Положите эту карту между собой и соседним игроком. Между вами не может совершаться никаких действий и обменов',
             ua: 'Покладіть цю карту між собою та сусіднім гравцем. Між вами не може відбуватися жодних дій та обмінів',
             en: 'Place this card between you and an adjacent player. No actions or exchanges can take place between you',
@@ -336,7 +336,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'І це ви звете вечіркою?',
             en: 'So this is the party?',
         },
-        desciption: {
+        description: {
             ru: "Все сыгранные карты 'Карантин' и 'Заколоченная дверь' сбрасываются. Затем начиная с Вас и по часовой стрелке все игроки парами меянются местами.",
             ua: "Усі зіграні карти 'Карантин' і 'Забиті двері' скидаються. Потім, починаючи з Вас і за годинниковою стрілкою, всі гравці парами міняються місцями.",
             en: "All played 'quarantine' and 'barred door' cards are discarded. Then, starting with you and clockwise, all players switch places in pairs.",
@@ -353,7 +353,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Раз, два',
             en: 'One, two..',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь местами с третьим игроком слева или справа (по вашему выбору). Если игрок на карантине - смена мест не происходит',
             ua: 'Поміняйтеся з третім гравцем ліворуч або праворуч (на ваш вибір). Якщо гравець на карантині – зміна місць не відбувається',
             en: 'Swap with the third player on the left or right (your choice). If a player is in quarantine, there is no change of seats',
@@ -370,7 +370,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Забирайся геть',
             en: 'Get out!',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь местами с любым игроком (по вашему выбору), если он не на карантине',
             ua: 'Поміняйтеся місцями з будь-яким гравцем (на ваш вибір), якщо він не на карантині',
             en: 'Swap places with any player (of your choice) if they are not quarantined',
@@ -387,7 +387,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Старі мотузки',
             en: 'Rotten ropes',
         },
-        desciption: {
+        description: {
             ru: "Все сыгранные карты 'Карантин' сбрасываются",
             ua: "Усі зіграні карти 'Карантин' скидаються",
             en: "All played 'Quarantine' cards are discarded",
@@ -404,7 +404,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Тільки між нами',
             en: 'Just between us..',
         },
-        desciption: {
+        description: {
             ru: 'Покажите карты на руке соседнему игроку по вашему выбору',
             ua: 'Покажіть карти в руці сусідньому гравцю на ваш вибір',
             en: 'Show the cards in your hand to an adjacent player of your choice',
@@ -421,7 +421,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Нумо дружити',
             en: 'Can`t we be friends?',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйтесь 1 картой с любым игроком (по вашему выбору), если он не на карантине',
             ua: 'Поміняйтеся 1 карткою з будь-яким гравцем (на ваш вибір), якщо він не на карантині',
             en: 'Swap 1 card with any player (of your choice) if he is not in quarantine',
@@ -438,7 +438,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Час відвертостей',
             en: 'Revelations',
         },
-        desciption: {
+        description: {
             ru: "Начиная с вас и по порядку, каждый игрок либо показывает, либо не показывает все карты на руке остальным игрокам. Время признаний заканчивается, когда кто-то из игроков показывает карту 'Заражение', при этом нет необходимости показывать остальные карты на руке",
             ua: "Починаючи з вас і по порядку, кожен гравець або показує, або не показує всі карти на руці іншим гравцям. Час зізнань закінчується, коли хтось із гравців показує карту 'Зараження', при цьому немає необхідності показувати інші карти на руці",
             en: "Starting with you and in order, each player either shows or does not show all the cards in his hand to the rest of the players. The time for confessions ends when one of the players shows the 'Infection' card, and there is no need to show the rest of the cards in his hand",
@@ -455,7 +455,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Ланцюгова реакція',
             en: 'Round and round',
         },
-        desciption: {
+        description: {
             ru: "Каждый игрок одновременно с остальными отдает 1 карту следующему по порядку хода игроку, игнорируя все сыгранные карты 'Карантин' и 'Заколоченная дверь'. Нечто может заразить передав 'Заражение'. От обмена отказаться невозможно. Ваш ход заканчивается.",
             ua: "Кожен гравець одночасно з рештою віддає 1 карту наступному по порядку гравцю, ігноруючи всі зіграні карти 'Карантин' та 'Забиті двері'. Щось може заразити передавши 'Зараження'. Від обміну відмовитись неможливо. Ваш хід закінчується.",
             en: "Each player, at the same time as the others, gives 1 card to the next player in turn order, ignoring all played 'Quarantine' and 'Boarded Door' cards. Something can infect by transmitting 'Infection'. It is impossible to refuse the exchange. Your turn ends.",
@@ -472,7 +472,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Три, чотири',
             en: 'Three, four',
         },
-        desciption: {
+        description: {
             ru: "Все карты 'Заколоченная дверь' сбрасываются",
             ua: "Всі карти 'Забиті двері' скидаються",
             en: "All 'Barred Door' cards are discarded",
@@ -489,7 +489,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Уупс',
             en: 'Ooops!',
         },
-        desciption: {
+        description: {
             ru: 'Покажите все карты на руке другим игрокам',
             ua: 'Покажіть усі карти в руці іншим гравцям',
             en: 'Show all cards in your hand to other players',
@@ -506,7 +506,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Побачення на осліп',
             en: 'Blind date',
         },
-        desciption: {
+        description: {
             ru: 'Поменяйте одну карту из руки на карту из общей колоды. Ваш ход заканчивается',
             ua: 'Поміняйте одну карту з руки на карту з загальної колоди. Ваш хід закінчується',
             en: 'Swap one card from your hand to a card from the general deck. Your turn ends',
@@ -523,7 +523,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Забудьку- ватість',
             en: 'Forgetful',
         },
-        desciption: {
+        description: {
             ru: 'Сбросьте 3 карты из руки и возьмите 3 новые карты',
             ua: 'Скиньте 3 карти з руки та візьміть 3 нові карти',
             en: 'Discard 3 cards from your hand and draw 3 new cards',
@@ -540,7 +540,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Зараження',
             en: 'Infected',
         },
-        desciption: {
+        description: {
             ru: 'Получив эту карту от другого игрока, вы становитесь зараженным и обязаны держать ее на руке до конца игры',
             ua: "Отримавши цю карту від іншого гравця, ви стаєте зараженим та зобов'язані тримати її в руці до кінця гри",
             en: 'When you receive this card from another player, you become infected and must keep it in your hand for the rest of the game',
@@ -557,7 +557,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Щось',
             en: 'Thing',
         },
-        desciption: {
+        description: {
             ru: 'Теперь Вы Нечто',
             ua: 'Тепер Ви Щось',
             en: 'Now you are Thing',
@@ -574,7 +574,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Лавкрафт',
             en: 'Lovecraft',
         },
-        desciption: {
+        description: {
             ru: 'Посмотрите карты на руке любого выбранного игрока',
             ua: 'Подивіться карти на руці будь-якого обраного гравця',
             en: 'The player of your choice must show you all of the cards in his hand',
@@ -591,7 +591,7 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Некрономікон',
             en: 'Necronomicon',
         },
-        desciption: {
+        description: {
             ru: 'Исключите игрока по вашему выбору из игры',
             ua: 'Виключіть гравця за вашим вибором з гри',
             en: 'Eliminate the player of your choice from the game',
@@ -608,14 +608,14 @@ const cardsData: PartialRecord<CardId, CardMetaData> = {
             ua: 'Динаміт',
             en: 'Dynamite',
         },
-        desciption: {
+        description: {
             ru: "Выберите второго игрока слева или справа и исключите его из игры. Удалите все карты 'Заколоченная дверь' между вами",
             ua: "Виберіть другого гравця ліворуч або праворуч і виключіть його з гри. Видаліть всі карти 'Забиті двері' між вами",
             en: "Choose the second player to your left or your right and eliminate him from the game. Remove all the 'Barred Doors' between you",
         },
     },
 }
-const actionsData: Record<string, ActionMetaData> = {
+const actionTexts: Record<string, ActionMetaData> = {
     'bez-nechto': {
         log: {
             ru: 'в колоде',
@@ -722,64 +722,64 @@ const actionsData: Record<string, ActionMetaData> = {
         },
     },
 }
-const knopki = {
-    'sigrat': {
+const buttonLabels = {
+    'play': {
         title: {
             ru: 'сыграть',
             ua: 'зіграти',
             en: 'play',
         },
     },
-    'tiPobedil': {
+    'youWon': {
         title: {
             ru: 'Ты победил!',
             ua: 'Ти переміг!',
             en: 'You won!',
         },
     },
-    'tiProigral': {
+    'youLost': {
         title: {
             ru: 'Ты проиграл!',
             ua: 'Ти програв!',
             en: 'You lost!',
         },
     },
-    'zarajen': {
+    'infectedNotice': {
         title: {
             ru: 'Вас заразили. Вы теперь играете за команду Нечто. Нажмите, что бы скрыть подсказку',
             ua: 'Вас заразили. Ви тепер граєте за команду Щось. Натисніть, щоб приховати підказку',
             en: 'You have been infected. You now play for the Thing team. Click to hide the hint',
         },
     },
-    'polojitKartuNaObmen': {
+    'offerCard': {
         title: {
             ru: 'положить карту на обмен',
             ua: 'покласти карту на обмін',
             en: 'put card in exchange',
         },
     },
-    'vzyatKartu': {
+    'drawCard': {
         title: {
             ru: 'взять карту',
             ua: 'тягнути карту',
             en: 'grab card',
         },
     },
-    'sigratCartu': {
+    'playCard': {
         title: {
             ru: 'сыграть',
             ua: 'зіграти',
             en: 'play card',
         },
     },
-    'skinutCartu': {
+    'discardCard': {
         title: {
             ru: 'скинуть',
             ua: 'скинути',
             en: 'discard',
         },
     },
-    'goPanika': {
+    'playPanic': {
         title: {
             ru: 'сыграть панику',
             ua: 'зіграти паніку',
@@ -793,14 +793,14 @@ const knopki = {
             en: 'ok',
         },
     },
-    'sest': {
+    'sitDown': {
         title: {
             ru: 'сесть',
             ua: 'сісти',
             en: 'join',
         },
     },
-    'spektators': {
+    'spectators': {
         title: {
             ru: 'зрители:',
             ua: 'глядачі:',
@@ -828,14 +828,14 @@ const knopki = {
             en: 'show cards',
         },
     },
-    'phashka': {
+    'bannerLine1': {
         title: {
             ru: 'Бета-версия игры Нечто',
             ua: 'Бета-версія гри "Щось" (Нечто)',
             en: '"stay away" (Nechto) Beta',
         },
     },
-    'plahskaTwo': {
+    'bannerLine2': {
         title: {
             ru: 'discord: sharji',
             ua: 'discord: sharji',
@@ -856,15 +856,15 @@ const knopki = {
             en: 'Thing lost!',
         },
     },
-    'карты': {
+    'cards': {
         title: {
             ru: 'Карты',
             ua: 'Карти',
             en: 'Cards',
         },
     },
-} satisfies Record<string, KnopkaMetaData>
-const podskazkaData: Record<string, ActionMetaData> = {
+} satisfies Record<string, ButtonMetaData>
+const hintTexts: Record<string, ActionMetaData> = {
     'Выбирает карту для обмена': {
         log: {
             ru: 'выбирает карту для обмена',

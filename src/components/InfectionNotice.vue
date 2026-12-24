@@ -1,18 +1,18 @@
 <template>
-    <div v-if="state.zarajennie?.includes(state.userSlot!) && !skrito" class="texto" @click="skritZarajenie()">
-        {{ getKnopkaName('zarajen') }}
+    <div v-if="state.zarajennie?.includes(state.userSlot!) && !dismissed" class="texto" @click="dismiss()">
+        {{ getButtonLabel('infectedNotice') }}
     </div>
 </template>
 <script lang="ts" setup>
     import { ref } from 'vue'
-    import { getKnopkaName } from '../log'
+    import { getButtonLabel } from '../log'
     import { useNechtoState } from '../service'
 
     const state = useNechtoState()
-    const skrito = ref(false)
+    const dismissed = ref(false)
 
-    function skritZarajenie() {
-        skrito.value = true
+    function dismiss() {
+        dismissed.value = true
     }
 </script>
 

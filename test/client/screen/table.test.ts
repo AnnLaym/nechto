@@ -16,7 +16,7 @@ describe('Стол: колода и сброс', () => {
         await screen.state({ phase: 1, isNextCardPanika: true })
         expect(screen.wrapper.findAll('.deka')[0].attributes('style')).toContain('panika.png')
         await screen.state({ phase: 1, isNextCardPanika: false })
-        expect(screen.wrapper.findAll('.deka')[0].attributes('style')).toContain('cards/4.png')
+        expect(screen.wrapper.findAll('.deka')[0].attributes('style')).toContain('cards/cardBack.png')
     })
 
     it('значок «Паника» на сбросе, только когда последняя карта была «Паникой»', async () => {
@@ -24,7 +24,7 @@ describe('Стол: колода и сброс', () => {
         await screen.state({ phase: 1, isPrevCardPanika: true })
         expect(screen.wrapper.findAll('.deka')[1].attributes('style')).toContain('panika.png')
         await screen.state({ phase: 1, isPrevCardPanika: null })
-        expect(screen.wrapper.findAll('.deka')[1].attributes('style')).toContain('cards/4.png')
+        expect(screen.wrapper.findAll('.deka')[1].attributes('style')).toContain('cards/cardBack.png')
     })
 
     it('клик по колоде открывает список карт партии и закрывает его', async () => {

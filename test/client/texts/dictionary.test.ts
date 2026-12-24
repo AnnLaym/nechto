@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getCardDescription, getCardLog, getCardName, getKnopkaName, getPodskazkaName } from '../../../src/log'
+import { getCardDescription, getCardLog, getCardName, getButtonLabel, getHintText } from '../../../src/log'
 import { userLang } from '../../../src/service'
 
 const require = createRequire(import.meta.url)
@@ -42,29 +42,29 @@ describe('Тексты карт', () => {
 
 describe('Тексты кнопок', () => {
     const BUTTONS = [
-        'sigrat',
-        'polojitKartuNaObmen',
-        'vzyatKartu',
-        'sigratCartu',
-        'skinutCartu',
-        'goPanika',
+        'play',
+        'offerCard',
+        'drawCard',
+        'playCard',
+        'discardCard',
+        'playPanic',
         'ok',
-        'sest',
-        'spektators',
+        'sitDown',
+        'spectators',
         'panika',
         'pass',
         'showCards',
-        'phashka',
-        'plahskaTwo',
+        'bannerLine1',
+        'bannerLine2',
         'win',
         'win-ebanati',
-        'карты',
-        'zarajen',
-        'tiPobedil',
-        'tiProigral',
+        'cards',
+        'infectedNotice',
+        'youWon',
+        'youLost',
     ]
     it('у каждой кнопки есть название на трёх языках', () => {
-        for (const key of BUTTONS) expectInAllLanguages(key, () => getKnopkaName(key as never), `кнопка ${key}`)
+        for (const key of BUTTONS) expectInAllLanguages(key, () => getButtonLabel(key as never), `кнопка ${key}`)
     })
 })
 
@@ -88,10 +88,10 @@ describe('Тексты подсказок', () => {
         'панику-цепи',
     ]
     it('у каждой подсказки есть текст на трёх языках', () => {
-        for (const key of HINTS) expectInAllLanguages(key, () => getPodskazkaName(key as never), `подсказка ${key}`)
+        for (const key of HINTS) expectInAllLanguages(key, () => getHintText(key as never), `подсказка ${key}`)
     })
 
     it('подсказка о показе руки переведена на все языки', () => {
-        expectInAllLanguages('Показывает руку', () => getPodskazkaName('Показывает руку' as never), 'подсказка Показывает руку')
+        expectInAllLanguages('Показывает руку', () => getHintText('Показывает руку' as never), 'подсказка Показывает руку')
     })
 })

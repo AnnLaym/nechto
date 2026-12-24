@@ -26,7 +26,7 @@ async function soundsBetween(before: object, after: object, ownBefore: object = 
 
 describe('Звуки на события игры', () => {
     it('начало моего хода', async () => {
-        expect(await soundsBetween({ currentPlayer: 1 }, { currentPlayer: 0 })).toEqual(['startHoda.mp3'])
+        expect(await soundsBetween({ currentPlayer: 1 }, { currentPlayer: 0 })).toEqual(['startRound.mp3'])
     })
 
     it('чужой ход — без звука', async () => {
@@ -34,7 +34,7 @@ describe('Звуки на события игры', () => {
     })
 
     it('старт партии: с «Нечто» в руках и без', async () => {
-        expect(await soundsBetween({ phase: 0, currentPlayer: null }, { phase: 1, startWithNechto: true })).toContain('start-with-nechto.mp3')
+        expect(await soundsBetween({ phase: 0, currentPlayer: null }, { phase: 1, startWithNechto: true })).toContain('startWithNechto.mp3')
         expect(await soundsBetween({ phase: 0, currentPlayer: null }, { phase: 1, startWithNechto: false })).toContain('startGame.mp3')
     })
 
@@ -48,11 +48,11 @@ describe('Звуки на события игры', () => {
 
     it('игроки пересели', async () => {
         const moved = ['p2', 'p1', 'p3', 'p4', ...Array(8).fill(null)]
-        expect(await soundsBetween({ phase: 2, currentPlayer: 3 }, { playerSlots: moved })).toEqual(['svapMesta.mp3'])
+        expect(await soundsBetween({ phase: 2, currentPlayer: 3 }, { playerSlots: moved })).toEqual(['swapSeats.mp3'])
     })
 
     it('в журнале новая запись с «Топором»', async () => {
-        expect(await soundsBetween({}, { gameLog: [{ card: card('topor'), actors: ['p1', 'p2'] }] })).toEqual(expect.arrayContaining(['click.mp3', 'axe.mp3']))
+        expect(await soundsBetween({}, { gameLog: [{ card: card('topor'), actors: ['p1', 'p2'] }] })).toEqual(expect.arrayContaining(['click.mp3', 'topor.mp3']))
     })
 
     it('меня заразили', async () => {
@@ -85,7 +85,7 @@ describe('Звуки на события игры', () => {
 
     it('победа Нечто', async () => {
         const gameLog = Array.from({ length: 8 }, () => ({ action: 'grab-card' }))
-        expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechto_win.mp3')
+        expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
     })
 
     it('выключенный звук не играет', async () => {

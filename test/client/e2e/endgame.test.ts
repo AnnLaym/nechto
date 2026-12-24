@@ -44,12 +44,12 @@ describe('Сквозные: конец партии', () => {
         expect(p1.text).toContain('Нечто проиграло!')
         expect(p1.text).toContain('Ты победил!')
         expect(p2.text).toContain('Ты проиграл!')
-        expect(marks(table, 'p1', 'p1')).toEqual(['/nechto/img/chel2.png'])
+        expect(marks(table, 'p1', 'p1')).toEqual(['/nechto/img/survivor.png'])
         // Нечто остаётся помечен своим значком: в списки итогов он не попадает
-        expect(marks(table, 'p1', 'p2')).toEqual(['/nechto/img/nechto2.png'])
-        expect(marks(table, 'p1', 'p3')).toEqual(['/nechto/img/umer(2).png'])
+        expect(marks(table, 'p1', 'p2')).toEqual(['/nechto/img/nechto.png'])
+        expect(marks(table, 'p1', 'p3')).toEqual(['/nechto/img/dead.png'])
         // роли раскрыты всем: p4 видит, кто был Нечто
-        expect(marks(table, 'p4', 'p2')).toEqual(['/nechto/img/nechto2.png'])
+        expect(marks(table, 'p4', 'p2')).toEqual(['/nechto/img/nechto.png'])
         expect(p1.buttons()).not.toContain('взять карту')
     })
 })

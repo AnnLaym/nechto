@@ -1,6 +1,6 @@
 import { Ref, ref, watch } from 'vue'
 import { ReactAppWindow } from './react-common'
-import { proccessSound } from './sound'
+import { playStateSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
 
@@ -103,14 +103,14 @@ export interface NechtoState {
 }
 
 declare const window: ReactAppWindow<NechtoState>
-export const reactCommonRoom = () => window.commonRoom
+export const commonRoom = () => window.commonRoom
 export function useNechtoService() {
     if (!nechtoService) nechtoService = createNechtoService()
     return nechtoService
 }
 export type UserLang = 'ua' | 'ru' | 'en'
 export const userLang: Ref<UserLang> = ref(localStorage.userLang || 'ru')
-export function toggleLanguage1() {
+export function cycleLanguage() {
     switch (userLang.value) {
         case 'ua':
             userLang.value = 'ru'
@@ -135,16 +135,16 @@ export function createNechtoService() {
         playCard: (index: number, target?: null | Slot) => socket.emit('play-card', index, target),
         grabCard: () => socket.emit('grab-card'),
         resolveObmen: (index: number) => socket.emit('resolve-obmen', index),
-        vilojitCartuNaObmen: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
+        offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
-        resolvePassActin: () => socket.emit('resolve-pass-action'),
+        resolvePassAction: () => socket.emit('resolve-pass-action'),
         panicAction: (index: number | null, target?: Slot | null, index1?: number | null, index2?: number | null, index3?: number | null) =>
             socket.emit('panic-action', target, index, index1, index2, index3),
         startGame: () => socket.emit('start-game'),
         abortGame: () => socket.emit('abort-game'),
         playersJoin: (target: Slot) => socket.emit('players-join', target),
         spectatorsJoin: () => socket.emit('spectators-join'),
-        removePLayer: (target: User | null) => socket.emit('remove-player', target),
+        removePlayer: (target: User | null) => socket.emit('remove-player', target),
         giveHost: (target: User) => socket.emit('give-host', target),
         setRoomMode: () => socket.emit('set-room-mode', false),
         startWithNechto: () => socket.emit('start-with-nechto'),
@@ -165,11 +165,11 @@ const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as N
 let stateMaintained = false
 let nechtoService: ReturnType<typeof createNechtoService> | undefined
 const saved = localStorage.getItem('offZvuk')
-export const offZvuk = ref(saved !== null ? saved === 'true' : false)
+export const soundOff = ref(saved !== null ? saved === 'true' : false)
 
-export function offnutZvuk() {
-    offZvuk.value = !offZvuk.value
-    localStorage.setItem('offZvuk', offZvuk.value ? 'true' : 'false')
+export function toggleSound() {
+    soundOff.value = !soundOff.value
+    localStorage.setItem('offZvuk', soundOff.value ? 'true' : 'false')
 }
 
 function maintainState() {
@@ -180,7 +180,7 @@ function maintainState() {
                 ...nechtoState.value,
                 ...state,
                 userId: window.gameApp.userId,
-                userSlot: getUserSLot(state),
+                userSlot: getUserSlot(state),
             }
         })
         window.socket.of(GAME_CHANNEL).on('player-state', (state: NechtoState) => {
@@ -246,12 +246,12 @@ function maintainState() {
                     nechtoService.selectedTarget.value = null
                 }
             }
-            proccessSound(prevState, state)
+            playStateSounds(prevState, state)
         })
     }
 }
 
-function getUserSLot(state: NechtoState) {
+function getUserSlot(state: NechtoState) {
     const slot = state.playerSlots.indexOf(window.gameApp.userId)
     return slot === -1 ? null : slot
 }

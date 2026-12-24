@@ -13,7 +13,7 @@
                     (state.phase === 2 && (state.action === 'analiz' || state.action === 'viski' || state.action === 'lovecraft')) ||
                     (state.phase === 2 && state.currentPanika?.id === 'davaiDrujit' && !state.isObmenReady)
                 "
-                :src="reactCommonRoom().getPlayerAvatarURL(state.playerSlots[state.currentPlayer!]!) || ' /nechto/cards/avatar1.png'"
+                :src="commonRoom().getPlayerAvatarURL(state.playerSlots[state.currentPlayer!]!) || '/nechto/img/defaultAvatar.png'"
                 class="otdelnii" />
             <img
                 v-if="
@@ -24,7 +24,7 @@
                     state.action === 'strah' ||
                     (state.phase === 2 && (state.action === 'ognemet' || state.action === 'necronomicon' || state.action === 'dynamite'))
                 "
-                :src="reactCommonRoom().getPlayerAvatarURL(state.playerSlots[state.target!]!) || ' /nechto/cards/avatar1.png'"
+                :src="commonRoom().getPlayerAvatarURL(state.playerSlots[state.target!]!) || '/nechto/img/defaultAvatar.png'"
                 class="otdelnii" />
         </div>
         <div class="text">
@@ -41,11 +41,11 @@
                 <span>
                     <span>
                         &nbsp;
-                        {{ getPodskazkaName('Выбирает карту для обмена') }}
+                        {{ getHintText('Выбирает карту для обмена') }}
                         &nbsp;
                     </span>
                     <span>
-                        {{ getPodskazkaName('с') }}
+                        {{ getHintText('с') }}
                         &nbsp;
                     </span>
                 </span>
@@ -62,9 +62,9 @@
                 <span class="nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </span>
-                <span>{{ getPodskazkaName('Выбирает карту для обмена') }}</span>
+                <span>{{ getHintText('Выбирает карту для обмена') }}</span>
                 <span class="obmen1">
-                    <span>{{ getPodskazkaName('c') }}</span>
+                    <span>{{ getHintText('c') }}</span>
                     <span class="nick">
                         {{ state.playerNames[state.playerSlots[state.target!]!] }}
                     </span>
@@ -77,8 +77,8 @@
                 "
                 class="popitka">
                 <span class="nick">{{ state.playerNames[state.playerSlots[state.target!]!] }}</span>
-                {{ getPodskazkaName('Выбирает карту для обмена') }}
-                {{ getPodskazkaName('c') }}
+                {{ getHintText('Выбирает карту для обмена') }}
+                {{ getHintText('c') }}
                 <span class="nick">{{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}</span>
             </span>
             <span v-if="state.phase === 1" class="popitka">
@@ -86,49 +86,49 @@
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </span>
                 &nbsp;
-                {{ getPodskazkaName('взять карту') }}
+                {{ getHintText('взять карту') }}
             </span>
             <span v-if="state.action === 'strah'" class="popitka">
                 <span class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.target!]!] }}
                 </span>
                 &nbsp;
-                {{ getPodskazkaName('смотрит карту') }}
+                {{ getHintText('смотрит карту') }}
             </span>
             <span v-if="state.phase === 2 && state.action === null && !state.karantin[state.currentPlayer!]" class="popitka">
                 <span class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </span>
                 &nbsp;
-                {{ getPodskazkaName('играть') }}
+                {{ getHintText('играть') }}
             </span>
             <span v-if="state.phase === 2 && state.action === null && state.karantin[state.currentPlayer!]" class="popitka">
                 <span class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </span>
                 &nbsp;
-                {{ getPodskazkaName('сбросить') }}
+                {{ getHintText('сбросить') }}
             </span>
             <span v-if="state.phase === 2 && (state.action === 'menyaemsyaMestami' || state.action === 'smativayUdochki')" class="popitka">
                 <span class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.target!]!] }}
                 </span>
                 &nbsp;
-                {{ getPodskazkaName('свап местом') }}
+                {{ getHintText('свап местом') }}
             </span>
             <div v-if="state.phase === 2 && state.action === 'uporstvo'" class="popitka">
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </div>
                 &nbsp;
-                {{ getPodskazkaName('упорство') }}
+                {{ getHintText('упорство') }}
             </div>
             <div v-if="state.phase === 2 && (state.action === 'analiz' || state.action === 'podozrenie' || state.action === 'lovecraft')" class="popitka">
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </div>
                 &nbsp;
-                {{ getPodskazkaName('просмотр карты') }}
+                {{ getHintText('просмотр карты') }}
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.target!]!] }}
                 </div>
@@ -138,14 +138,14 @@
                     {{ state.playerNames[state.playerSlots[state.target!]!] }}
                 </div>
                 &nbsp;
-                {{ getPodskazkaName('сгореть') }}
+                {{ getHintText('сгореть') }}
             </div>
             <div v-if="state.phase === 2 && (state.action === 'necronomicon' || state.action === 'dynamite')" class="popitka">
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.target!]!] }}
                 </div>
                 &nbsp;
-                {{ getPodskazkaName('здохнуть') }}
+                {{ getHintText('здохнуть') }}
             </div>
             <div
                 v-if="
@@ -163,7 +163,7 @@
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </div>
                 &nbsp;
-                {{ getPodskazkaName('панику') }}
+                {{ getHintText('панику') }}
             </div>
             <div v-if="state.phase === 2 && state.currentPanika?.id === 'vremyaPriznaniy'" class="popitka">
                 <div class="current hueer nick">
@@ -173,16 +173,16 @@
                             : state.playerNames[state.playerSlots[state.currentPlayer!]!]
                     }}
                 </div>
-                {{ getPodskazkaName('панику') }}
+                {{ getHintText('панику') }}
             </div>
             <div v-if="(state.currentPanika?.id === 'uups' && state.showAllHand !== null) || state.action === 'viski'">
                 <div class="current hueer nick">
                     {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
                 </div>
-                {{ getPodskazkaName('Показывает руку') }}
+                {{ getHintText('Показывает руку') }}
             </div>
             <div v-if="state.phase === 2 && state.currentPanika && state.currentPanika.id === 'tsepnayaReaksia'" class="popitka">
-                {{ getPodskazkaName('панику-цепи') }}
+                {{ getHintText('панику-цепи') }}
             </div>
             <div
                 v-if="
@@ -192,7 +192,7 @@
                         .filter((it) => it === true).length < 4
                 "
                 class="popitka">
-                {{ getPodskazkaName('для начала') }}
+                {{ getHintText('для начала') }}
             </div>
             <div
                 v-if="
@@ -202,7 +202,7 @@
                         .filter((it) => it === true).length > 3
                 "
                 class="popitka">
-                {{ getPodskazkaName('хост начать') }}
+                {{ getHintText('хост начать') }}
                 <span v-if="state.startWithNechto">{{ getActionLog('s-nechto') }}</span>
                 <span v-else>{{ getActionLog('bez-nechto') }}</span>
             </div>
@@ -211,8 +211,8 @@
 </template>
 
 <script lang="ts" setup>
-    import { getActionLog, getPodskazkaName } from '../log'
-    import { reactCommonRoom, useNechtoState } from '../service'
+    import { getActionLog, getHintText } from '../log'
+    import { commonRoom, useNechtoState } from '../service'
 
     const state = useNechtoState()
 </script>

@@ -30,7 +30,7 @@ describe('Сквозные: карты через экран', () => {
         const p1 = table.screens.p1
         const p2 = table.screens.p2
         const p3 = table.screens.p3
-        expect(marks(p1, 'p1')).toEqual(['/nechto/img/nechto2.png'])
+        expect(marks(p1, 'p1')).toEqual(['/nechto/img/nechto.png'])
         expect(marks(p2, 'p2')).toEqual([])
 
         await p1.clickButton('взять карту')
@@ -42,9 +42,9 @@ describe('Сквозные: карты через экран', () => {
         await p2.clickHand('karantin')
         await p2.clickButton('положить карту на обмен')
 
-        expect(marks(p2, 'p2')).toEqual(['/nechto/img/zarazilsya.png'])
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/infected.png'])
         expect(p2.text).toContain('Вас заразили')
-        expect(marks(p1, 'p2')).toEqual(['/nechto/img/zarazilsya.png'])
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/infected.png'])
         expect(marks(p3, 'p2')).toEqual([])
         expect(p1.handIds()).toContain('karantin')
         expect(p2.handIds()).toContain('z1')
@@ -82,7 +82,7 @@ describe('Сквозные: карты через экран', () => {
         await p1.clickButton('сыграть')
         await table.tick(35000)
         expect(table.hand('p2')).toEqual([])
-        expect(marks(p1, 'p2')).toEqual(['/nechto/img/umer(2).png'])
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/dead.png'])
         expect(table.view('p1').phase).toBe(3)
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
     }, 60000)

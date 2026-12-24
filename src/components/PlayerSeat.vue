@@ -22,7 +22,7 @@
         <div v-if="state.currentPlayer === slot" class="backgroundJ" />
         <div class="roditel">
             <div v-if="state.playerSlots[slot] === null && !state.teamsLocked" class="mini-roditel" @click="service.playersJoin(slot)">
-                {{ getKnopkaName('sest') }}
+                {{ getButtonLabel('sitDown') }}
             </div>
             <div v-else>
                 <div
@@ -41,7 +41,7 @@
                         </span>
                     </span>
                     <div class="host-cntrols">
-                        <span v-if="state.hostId === state.userId && state.playerSlots[slot] !== null" @click="service.removePLayer(state.playerSlots[slot])">
+                        <span v-if="state.hostId === state.userId && state.playerSlots[slot] !== null" @click="service.removePlayer(state.playerSlots[slot])">
                             <i class="material-icons host-button settings-button" title="Remove">delete_forever</i>
                         </span>
                         <span
@@ -59,17 +59,16 @@
                 </div>
             </div>
         </div>
-        <avatarSpace :slot="slot" />
+        <PlayerAvatar :slot="slot" />
         <div v-if="state.dveriClient[slot]?.next" :class="position" class="dver svoya" />
         <div v-if="state.dveriClient[slot]?.prev" :class="position" class="dver chujaya" />
     </div>
 </template>
 
 <script lang="ts" setup>
-    import { getKnopkaName } from '../log'
+    import { getButtonLabel } from '../log'
     import { Slot, useNechtoService, useNechtoState } from '../service'
-    import { proccessSoundClient } from '../sound'
-    import avatarSpace from './avatarSpace.vue'
+    import PlayerAvatar from './PlayerAvatar.vue'
 
     const service = useNechtoService()
     const state = useNechtoState()
@@ -85,7 +84,6 @@
                 state.value.currentPanika?.id === 'davaiDrujit')
         ) {
             service.selectedTarget.value = service.selectedTarget.value !== index ? index : null
-            proccessSoundClient()
         }
     }
 

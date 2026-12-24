@@ -1,19 +1,19 @@
 <template>
     <div class="slotMain">
         <div class="topovie" :class="{ full: activeSlots.top.length > 3 }">
-            <Cheliks v-for="slot in activeSlots.top" :key="slot" :slot="slot" position="top" />
+            <PlayerSeat v-for="slot in activeSlots.top" :key="slot" :slot="slot" position="top" />
         </div>
         <div class="stolStolaStola">
             <div v-for="slot in activeSlots.left" :key="slot" class="seredina">
-                <Cheliks :slot="slot" position="left" />
+                <PlayerSeat :slot="slot" position="left" />
             </div>
-            <StolStola class="stol" />
+            <Table class="stol" />
             <div v-for="slot in activeSlots.right" :key="slot" class="seredina">
-                <Cheliks :slot="slot" position="right" />
+                <PlayerSeat :slot="slot" position="right" />
             </div>
         </div>
         <div class="nijnie" :class="{ full: activeSlots.bottom.length > 3 }">
-            <Cheliks v-for="slot in activeSlots.bottom" :key="slot" :slot="slot" position="bottom" />
+            <PlayerSeat v-for="slot in activeSlots.bottom" :key="slot" :slot="slot" position="bottom" />
         </div>
     </div>
 </template>
@@ -21,8 +21,8 @@
 <script lang="ts" setup>
     import { computed } from 'vue'
     import { useNechtoState } from '../service'
-    import Cheliks from './Cheliks.vue'
-    import StolStola from './StolStola.vue'
+    import PlayerSeat from './PlayerSeat.vue'
+    import Table from './Table.vue'
 
     const state = useNechtoState()
 

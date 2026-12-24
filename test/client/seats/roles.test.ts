@@ -13,11 +13,11 @@ const started = {
     survivors: [0, 1, 2, 3],
 }
 const PICTURE = {
-    nechto: '/nechto/img/nechto2.png',
-    infected: '/nechto/img/zarazilsya.png',
-    dead: '/nechto/img/umer(2).png',
-    survivor: '/nechto/img/chel2.png',
-    deadInfected: '/nechto/img/zarazilsyaNoUmer.png',
+    nechto: '/nechto/img/nechto.png',
+    infected: '/nechto/img/infected.png',
+    dead: '/nechto/img/dead.png',
+    survivor: '/nechto/img/survivor.png',
+    deadInfected: '/nechto/img/deadInfected.png',
 }
 // Какой значок роли лежит на месте игрока.
 const mark = (screen: Awaited<ReturnType<typeof openScreen>>, name: string) =>

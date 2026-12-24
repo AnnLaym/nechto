@@ -1,11 +1,11 @@
 <template>
     <div class="root-plashki">
-        <div class="plashka">{{ getKnopkaName('phashka') }}</div>
-        <div class="plashka">{{ getKnopkaName('plahskaTwo') }}</div>
+        <div class="plashka">{{ getButtonLabel('bannerLine1') }}</div>
+        <div class="plashka">{{ getButtonLabel('bannerLine2') }}</div>
     </div>
 </template>
 <script lang="ts" setup>
-    import { getKnopkaName } from '../log'
+    import { getButtonLabel } from '../log'
 </script>
 
 <style scoped>

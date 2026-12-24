@@ -23,20 +23,20 @@
                     <i class="material-icons">person</i>
                 </div>
             </div>
-            <img :src="reactCommonRoom().getPlayerAvatarURL(state.playerSlots[slot]!) || '/nechto/cards/avatar1.png'" class="otdelnii" />
-            <img v-if="state.nechto === slot" :src="'/nechto/img/nechto2.png'" class="umer" />
-            <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/zarazilsya.png'" class="umer" />
-            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/umer(2).png'" class="umer" />
-            <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/chel2.png'" class="umer" />
-            <img v-if="state.umerZarajennim?.includes(slot) && state.phase === 0" :src="'/nechto/img/zarazilsyaNoUmer.png'" class="umer" />
-            <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/umer(2).png'" class="umer" />
+            <img :src="commonRoom().getPlayerAvatarURL(state.playerSlots[slot]!) || '/nechto/img/defaultAvatar.png'" class="otdelnii" />
+            <img v-if="state.nechto === slot" :src="'/nechto/img/nechto.png'" class="umer" />
+            <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="umer" />
+            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/dead.png'" class="umer" />
+            <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="umer" />
+            <img v-if="state.umerZarajennim?.includes(slot) && state.phase === 0" :src="'/nechto/img/deadInfected.png'" class="umer" />
+            <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="umer" />
         </div>
     </div>
 </template>
 
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
-    import { reactCommonRoom, Slot, useNechtoState } from '../service'
+    import { commonRoom, Slot, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const UPDATE_INTERVAL = 50
@@ -94,7 +94,7 @@
     }
 
     .karantin {
-        background-image: url(./img/sep.png);
+        background-image: url(./img/quarantine.png);
         position: absolute;
         height: 100%;
         width: 100%;

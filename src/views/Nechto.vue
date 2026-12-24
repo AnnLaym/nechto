@@ -1,12 +1,12 @@
 <template>
     <div v-if="state.inited" class="bigMain">
-        <PhoneXd />
-        <Plashka />
-        <SPECTATORSI />
-        <Stol />
-        <Pravii_corner />
+        <ScreenFrame />
+        <BetaBanner />
+        <Spectators />
+        <Seating />
+        <SidePanel />
         <Hand />
-        <DashMenu :bottom-buttons="bottomButtons" />
+        <HostMenu :buttons="buttons" />
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
                 <i class="material-icons timer-icon">timer</i>
@@ -32,16 +32,16 @@
 </template>
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue'
-    import { DashMenuButton } from '../components/common/dash-menu'
-    import DashMenu from '../components/common/DashMenu.vue'
+    import BetaBanner from '../components/BetaBanner.vue'
     import Hand from '../components/Hand.vue'
-    import PhoneXd from '../components/phoneXd.vue'
-    import Plashka from '../components/plashka.vue'
-    import Pravii_corner from '../components/pravii_corner.vue'
-    import SPECTATORSI from '../components/SPECTATORSI.vue'
-    import Stol from '../components/Stol.vue'
+    import ScreenFrame from '../components/ScreenFrame.vue'
+    import Seating from '../components/Seating.vue'
+    import SidePanel from '../components/SidePanel.vue'
+    import Spectators from '../components/Spectators.vue'
+    import HostMenu from '../components/common/HostMenu.vue'
+    import { HostMenuButton } from '../components/common/host-menu'
     import { getActionLog, getCardName } from '../log'
-    import { offnutZvuk, offZvuk, toggleLanguage1, useNechtoService, useNechtoState } from '../service'
+    import { toggleSound, soundOff, cycleLanguage, useNechtoService, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const service = useNechtoService()
@@ -58,7 +58,7 @@
         },
     )
 
-    const bottomButtons = computed<DashMenuButton[]>(() => {
+    const buttons = computed<HostMenuButton[]>(() => {
         return [
             {
                 icon: 'store',
@@ -71,7 +71,7 @@
                 icon: 'language',
                 onClick: () => {
                     closePopups()
-                    toggleLanguage1()
+                    cycleLanguage()
                 },
             },
             {
@@ -103,10 +103,10 @@
                 },
             },
             {
-                icon: offZvuk.value ? 'volume_off' : 'volume_up',
+                icon: soundOff.value ? 'volume_off' : 'volume_up',
                 onClick: () => {
                     closePopups()
-                    offnutZvuk()
+                    toggleSound()
                 },
             },
             {

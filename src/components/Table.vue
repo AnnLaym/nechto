@@ -1,11 +1,11 @@
 <template>
-    <div class="stol" :style="!state.invertDirection ? 'background-image: url(/nechto/img/stolTrue.png)' : 'background-image: url(/nechto/img/stolFalse.png)'">
+    <div class="stol" :style="!state.invertDirection ? 'background-image: url(/nechto/img/tableClockwise.png)' : 'background-image: url(/nechto/img/tableCounterclockwise.png)'">
         <div class="top">
             <div class="deki">
                 <div class="deka-wrapper" style="position: relative; display: inline-block">
                     <div
                         :style="{
-                            'background-image': state.isNextCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/4.png)`,
+                            'background-image': state.isNextCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/cardBack.png)`,
                         }"
                         class="deka"
                         @click="state.phase !== 0 && (showCardList = !showCardList)">
@@ -25,7 +25,7 @@
                 </div>
                 <div
                     :style="{
-                        'background-image': state.isPrevCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/4.png)`,
+                        'background-image': state.isPrevCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/cardBack.png)`,
                     }"
                     class="deka">
                     <div class="deka-count" title="Discard">{{ state.discardSize }}</div>
@@ -34,21 +34,21 @@
         </div>
         <div class="knopkee">
             <div v-if="state.winner === 'ebanati'" class="win">
-                {{ getKnopkaName('win-ebanati') }}
+                {{ getButtonLabel('win-ebanati') }}
                 <div v-if="state.nechto === state.userSlot || state.zarajennie?.includes(state.userSlot!) || state.umerZarajennim?.includes(state.userSlot!)" class="win">
-                    {{ getKnopkaName('tiProigral') }}
+                    {{ getButtonLabel('youLost') }}
                 </div>
                 <div v-else class="win">
-                    {{ getKnopkaName('tiPobedil') }}
+                    {{ getButtonLabel('youWon') }}
                 </div>
             </div>
             <div v-if="state.winner === 'nechto and team'" class="win">
-                {{ getKnopkaName('win') }}
+                {{ getButtonLabel('win') }}
                 <div v-if="state.nechto === state.userSlot || state.zarajennie?.includes(state.userSlot!) || state.umerZarajennim?.includes(state.userSlot!)" class="win">
-                    {{ getKnopkaName('tiPobedil') }}
+                    {{ getButtonLabel('youWon') }}
                 </div>
                 <div v-else class="win">
-                    {{ getKnopkaName('tiProigral') }}
+                    {{ getButtonLabel('youLost') }}
                 </div>
             </div>
             <div v-if="service.selectedCard.value! >= 0 && state.action !== 'soblazn'" class="knopkee hui">
@@ -64,7 +64,7 @@
                     "
                     class="knopka"
                     @click="playCardClick()">
-                    {{ getKnopkaName('sigratCartu') }}
+                    {{ getButtonLabel('playCard') }}
                 </div>
                 <div
                     v-if="
@@ -82,11 +82,11 @@
                     "
                     class="knopka"
                     @click="dropCardClick()">
-                    {{ getKnopkaName('skinutCartu') }}
+                    {{ getButtonLabel('discardCard') }}
                 </div>
             </div>
             <div v-if="state.phase === 1 && state.currentPlayer === state.userSlot" class="knopka" @click="service.grabCard()">
-                {{ getKnopkaName('vzyatKartu') }}
+                {{ getButtonLabel('drawCard') }}
             </div>
             <div
                 v-if="
@@ -100,12 +100,12 @@
                         state.target === state.userSlot &&
                         !state.isObmenReady &&
                         state.action !== 'strah' &&
-                        ((state.action === 'ognemet' && chekSgorelaJopaIliNet) ||
-                            ((state.action === 'menyaemsyaMestami' || state.action === 'smativayUdochki') && passPriSmeneTaburetok)))
+                        ((state.action === 'ognemet' && hasFireExtinguisher) ||
+                            ((state.action === 'menyaemsyaMestami' || state.action === 'smativayUdochki') && hasRefusal)))
                 "
                 class="knopka"
                 @click="service.resolveAction(service.selectedCard.value)">
-                {{ getKnopkaName('sigrat') }}
+                {{ getButtonLabel('play') }}
             </div>
             <div
                 v-if="
@@ -117,25 +117,25 @@
                 "
                 class="knopka"
                 @click="service.resolveAction(service.selectedCard.value)">
-                {{ getKnopkaName('sigrat') }}
+                {{ getButtonLabel('play') }}
             </div>
             <div
-                v-if="state.phase === 3 && state.target === state.userSlot && state.isObmenReady && state.action !== 'strah' && chekhandForPlayNeObmen"
+                v-if="state.phase === 3 && state.target === state.userSlot && state.isObmenReady && state.action !== 'strah' && hasDefenceCard"
                 class="knopka"
                 @click="service.resolveAction(service.selectedCard.value)">
-                {{ getKnopkaName('sigrat') }}
+                {{ getButtonLabel('play') }}
             </div>
             <div
                 v-if="state.action === 'soblazn' && state.currentPlayer === state.userSlot && !state.isObmenReady"
                 class="knopka"
                 @click="service.resolveAction(service.selectedCard.value!)">
-                {{ getKnopkaName('polojitKartuNaObmen') }}
+                {{ getButtonLabel('offerCard') }}
             </div>
             <div
                 v-if="state.action === 'soblazn' && state.target === state.userSlot && state.isObmenReady"
                 class="knopka"
                 @click="service.soblaznResolve(service.selectedCard.value!)">
-                {{ getKnopkaName('polojitKartuNaObmen') }}
+                {{ getButtonLabel('offerCard') }}
             </div>
             <div
                 v-if="
@@ -148,41 +148,41 @@
                         state.action === 'smativayUdochki')
                 "
                 class="knopka"
-                @click="service.resolvePassActin()">
-                {{ getKnopkaName('pass') }}
+                @click="service.resolvePassAction()">
+                {{ getButtonLabel('pass') }}
             </div>
             <div
                 v-if="state.userSlot === state.vremyaPriznaniySlot && state.currentPanika?.id === 'vremyaPriznaniy' && state.showAllHand === null"
                 class="knopka"
-                @click="service.resolvePassActin()">
-                {{ getKnopkaName('pass') }}
+                @click="service.resolvePassAction()">
+                {{ getButtonLabel('pass') }}
             </div>
             <div
                 v-if="state.userSlot === state.vremyaPriznaniySlot && state.currentPanika?.id === 'vremyaPriznaniy' && state.showAllHand === null"
                 class="knopka"
-                @click="VremyaPriznaniyClick()">
-                {{ getKnopkaName('showCards') }}
+                @click="showCardsInConfessions()">
+                {{ getButtonLabel('showCards') }}
             </div>
             <div
                 v-if="state.phase === 3 && state.currentPlayer === state.userSlot && !state.isObmenReady"
                 class="knopka"
-                @click="service.vilojitCartuNaObmen(service.selectedCard.value)">
-                {{ getKnopkaName('polojitKartuNaObmen') }}
+                @click="service.offerCard(service.selectedCard.value)">
+                {{ getButtonLabel('offerCard') }}
             </div>
             <div
                 v-if="state.phase === 3 && state.target === state.userSlot && state.isObmenReady && state.action !== 'strah'"
                 class="knopka"
                 @click="service.resolveObmen(service.selectedCard.value!)">
-                {{ getKnopkaName('polojitKartuNaObmen') }}
+                {{ getButtonLabel('offerCard') }}
             </div>
             <div
                 v-if="state.phase === 2 && state.userSlot === state.target && state.currentPanika?.id === 'davaiDrujit' && state.isObmenReady && state.action !== 'strah'"
                 class="knopka"
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
-                {{ getKnopkaName('polojitKartuNaObmen') }}
+                {{ getButtonLabel('offerCard') }}
             </div>
-            <div v-if="showKnopka" class="knopka" @click="service.resolvePassActin()">
-                <div>{{ getKnopkaName('ok') }}</div>
+            <div v-if="showOk" class="knopka" @click="service.resolvePassAction()">
+                <div>{{ getButtonLabel('ok') }}</div>
             </div>
             <div
                 v-if="
@@ -197,10 +197,10 @@
                 "
                 class="knopka"
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
-                {{ getKnopkaName(`goPanika`) }}
+                {{ getButtonLabel(`playPanic`) }}
             </div>
-            <div v-if="state.currentPanika && state.userSlot === state.currentPlayer && state.currentPanika?.id === 'zabivchivost'" class="knopka" @click="ZabivchivostClick()">
-                {{ getKnopkaName(`goPanika`) }}
+            <div v-if="state.currentPanika && state.userSlot === state.currentPlayer && state.currentPanika?.id === 'zabivchivost'" class="knopka" @click="dropInForgetfulness()">
+                {{ getButtonLabel(`playPanic`) }}
             </div>
             <div
                 v-if="
@@ -209,19 +209,19 @@
                 "
                 class="knopka"
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
-                {{ getKnopkaName(`goPanika`) }}
+                {{ getButtonLabel(`playPanic`) }}
             </div>
             <div
                 v-if="state.currentPanika && state.currentPanika?.id === 'tolkoMejduNami' && state.userSlot === state.currentPlayer && state.target === null"
                 class="knopka"
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
-                {{ getKnopkaName(`goPanika`) }}
+                {{ getButtonLabel(`playPanic`) }}
             </div>
             <div
                 v-if="state.currentPanika && state.userSlot === state.currentPlayer && state.currentPanika?.id === 'davaiDrujit' && state.isObmenReady === false"
                 class="knopka"
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
-                {{ getKnopkaName(`goPanika`) }}
+                {{ getButtonLabel(`playPanic`) }}
             </div>
         </div>
         <div
@@ -237,7 +237,7 @@
             <div v-if="state.chekCards?.length" class="uporstvo">
                 <div class="uporstvo1">
                     <span>
-                        {{ getKnopkaName('карты') }}
+                        {{ getButtonLabel('cards') }}
                     </span>
                     <span v-if="state.currentPanika?.id === 'tolkoMejduNami' || state.action === 'podozrenie' || state.action === 'analiz' || state.action === 'lovecraft'">
                         {{ state.playerNames[state.playerSlots[state.target!]!] }}
@@ -247,7 +247,7 @@
                     </span>
                 </div>
                 <div v-if="state.chekCards?.length" class="uporstvo1">
-                    <div v-for="(card, index) in state.chekCards" :key="index" class="cursorsk" @click="uporstvoClick(index)">
+                    <div v-for="(card, index) in state.chekCards" :key="index" class="cursorsk" @click="chooseShownCard(index)">
                         <Card :card="card" :stol-card="true" />
                     </div>
                 </div>
@@ -255,7 +255,7 @@
             <div v-if="state.showAllHand?.length !== undefined" class="uporstvo">
                 <div class="uporstvo1">
                     <span v-if="state.showAllHand?.length !== undefined">
-                        {{ getKnopkaName('карты') }}
+                        {{ getButtonLabel('cards') }}
                     </span>
                     <span v-if="state.showAllHand?.length !== undefined">
                         {{
@@ -281,7 +281,7 @@
                 <div
                     class="uporstvo1 pizda"
                     :style="{
-                        'background-image': `url(/nechto/cards/4.png)`,
+                        'background-image': `url(/nechto/cards/cardBack.png)`,
                     }" />
             </div>
             <div v-if="state.action === 'uporstvo' && state.userSlot !== state.currentPlayer" class="uporstvo1">
@@ -289,7 +289,7 @@
                     v-for="position in [0, 1, 2]" :key="position"
                     class="uporstvo1 pizda"
                     :style="{
-                        'background-image': `url(/nechto/cards/4.png)`,
+                        'background-image': `url(/nechto/cards/cardBack.png)`,
                     }" />
             </div>
             <div
@@ -302,7 +302,7 @@
                     v-for="position in [0, 1, 2, 3]" :key="position"
                     class="uporstvo1 pizda"
                     :style="{
-                        'background-image': `url(/nechto/cards/4.png)`,
+                        'background-image': `url(/nechto/cards/cardBack.png)`,
                     }" />
             </div>
         </div>
@@ -311,7 +311,7 @@
 
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
-    import { getCardName, getKnopkaName } from '../log'
+    import { getCardName, getButtonLabel } from '../log'
     import { useNechtoService, useNechtoState } from '../service'
     import Card from './Card.vue'
 
@@ -322,11 +322,11 @@
 
     const allCards = computed(() => state.value.deckList)
 
-    function uporstvoClick(index: number) {
+    function chooseShownCard(index: number) {
         service.resolveAction(index)
     }
 
-    function VremyaPriznaniyClick() {
+    function showCardsInConfessions() {
         service.panicAction(service.selectedCard.value, null, service.selectedZabivchivost1.value, service.selectedZabivchivost2.value, service.selectedZabivchivost3.value)
         service.selectedCard.value = null
         service.selectedZabivchivost1.value = null
@@ -334,7 +334,7 @@
         service.selectedZabivchivost3.value = null
     }
 
-    function ZabivchivostClick() {
+    function dropInForgetfulness() {
         service.panicAction(null, null, service.selectedZabivchivost1.value, service.selectedZabivchivost2.value, service.selectedZabivchivost3.value)
         service.selectedZabivchivost1.value = null
         service.selectedZabivchivost2.value = null
@@ -349,14 +349,14 @@
         if (service.selectedCard.value !== null) service.dropCard(service.selectedCard.value)
     }
 
-    const chekhandForPlayNeObmen = computed(() => state.value.cards?.some((card) => card.id === 'mimo' || card.id === 'netUjSpasibo' || card.id === 'strah'))
-    const chekSgorelaJopaIliNet = computed(() => state.value.cards?.some((card) => card.id === 'nikakogoShahlika'))
-    const passPriSmeneTaburetok = computed(() => state.value.cards?.some((card) => card.id === 'mneIZdesNePloha'))
+    const hasDefenceCard = computed(() => state.value.cards?.some((card) => card.id === 'mimo' || card.id === 'netUjSpasibo' || card.id === 'strah'))
+    const hasFireExtinguisher = computed(() => state.value.cards?.some((card) => card.id === 'nikakogoShahlika'))
+    const hasRefusal = computed(() => state.value.cards?.some((card) => card.id === 'mneIZdesNePloha'))
 
-    const showKnopka = ref(false)
+    const showOk = ref(false)
     // Кнопка «ок» появляется с задержкой в секунду, чтобы просмотр не закрыли случайным нажатием.
     // Если показ закончился раньше, отложенный показ отменяется.
-    const shouldShowKnopka = computed(
+    const shouldShowOk = computed(
         () =>
             Boolean(
                 (state.value.userSlot === state.value.currentPlayer &&
@@ -368,10 +368,10 @@
             ),
     )
     let okTimer: number | undefined
-    watch(shouldShowKnopka, (visible) => {
+    watch(shouldShowOk, (visible) => {
         window.clearTimeout(okTimer)
-        showKnopka.value = false
-        if (visible) okTimer = window.setTimeout(() => (showKnopka.value = true), 1000)
+        showOk.value = false
+        if (visible) okTimer = window.setTimeout(() => (showOk.value = true), 1000)
     })
 
     watch(

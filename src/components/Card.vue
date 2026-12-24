@@ -1,5 +1,5 @@
 <template>
-    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge }" @mousedown="mouseDaun()">
+    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge }" @mousedown="pressCard()">
         <span v-if="vLoge && !zoomed" class="logImya">
             <div class="nameLog">{{ getCardName(card.id).toUpperCase() }}</div>
         </span>
@@ -32,7 +32,7 @@
         window.clearTimeout(cardTimer)
     })
 
-    function mouseDaun() {
+    function pressCard() {
         cardTimer = window.setTimeout(() => {
             zoomed.value = true
         }, 250)

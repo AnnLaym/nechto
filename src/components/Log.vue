@@ -1,6 +1,6 @@
 <template>
     <div ref="bodyLog" class="bodyLog" @scroll="handleScroll()">
-        <div v-if="trogal" class="startScroll" @click="startScroll()">лог на паузе</div>
+        <div v-if="scrolledUp" class="startScroll" @click="resumeScroll()">лог на паузе</div>
         <div v-for="(message, index) in state.gameLog" :key="index" class="message">
             <span v-if="message.action && !message.panika" class="messageCard">
                 <span
@@ -46,7 +46,7 @@
                 </span>
             </span>
             <span v-if="message.card && message.panika" class="messageCard panika" :style="{ color: '#C71585' }">
-                {{ getKnopkaName('panika') }}&nbsp;
+                {{ getButtonLabel('panika') }}&nbsp;
                 <Card :v-loge="true" :card="message.card" />
             </span>
             <span v-if="message.smetKrinj" class="messageCard">
@@ -67,22 +67,22 @@
 <!--TODO: зависает при масштабе 80%-->
 <script lang="ts" setup>
     import { computed, nextTick, ref, watch } from 'vue'
-    import { getActionLog, getCardLog, getKnopkaName } from '../log'
+    import { getActionLog, getCardLog, getButtonLabel } from '../log'
     import { useNechtoState } from '../service'
     import Card from './Card.vue'
 
     const bodyLog = ref<HTMLElement>()
-    const trogal = ref(false)
-    const neTrogal = computed(() => !trogal.value)
+    const scrolledUp = ref(false)
+    const atBottom = computed(() => !scrolledUp.value)
     let lastScroll = 0
     const state = useNechtoState()
-    const startScroll = () => {
+    const resumeScroll = () => {
         scrollBottom()
-        trogal.value = false
+        scrolledUp.value = false
     }
     const handleScroll = () => {
         if (bodyLog.value!.scrollTop < lastScroll && bodyLog.value!.scrollTop > 0) {
-            trogal.value = true
+            scrolledUp.value = true
         }
         lastScroll = bodyLog.value!.scrollTop
     }
@@ -90,7 +90,7 @@
         bodyLog.value!.scrollTop = bodyLog.value!.scrollHeight
     }
     watch(state, async () => {
-        if (neTrogal.value && bodyLog.value) {
+        if (atBottom.value && bodyLog.value) {
             await nextTick()
             scrollBottom()
         }
