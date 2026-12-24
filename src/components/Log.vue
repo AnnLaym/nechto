@@ -128,8 +128,6 @@
 
     .podskazkaLoga {
         font-size: 16px;
-        text-shadow: 0 0 3px black;
-        color: #cecac1;
         cursor: pointer;
     }
 

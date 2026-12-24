@@ -124,7 +124,10 @@
         margin: 0px;
     }
 
+    /* Название карты в записи журнала: без фона и тени карты, как остальные слова записи. */
     .card.vLoge:not(.zoomed) {
+        background: none;
+        box-shadow: none;
         padding: 0px;
         width: auto;
         margin: 0px;
