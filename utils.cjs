@@ -167,13 +167,27 @@ const MAX_PLAYERS = 12
 // У «Заражения» 8 разных картинок — файлы z0…z7 в public/cards; когда карт в колоде больше, номер картинки повторяется.
 const INFECTION_PICTURE_COUNT = 8
 
-// Колода на данное число игроков. Первые `игроки × 4` карт уходят в стартовые руки:
+// Тестовая колода: 24 немые карты вперемешку, затем «Анализ», «Нечто» и четыре «Заражения».
+// От числа игроков и промокарт не зависит: в стартовые руки уходят только немые карты.
+const createTestDeck = () => [
+    ...shuffleArray([
+        ...Array(8).fill(cardsDeck.podozrenie),
+        ...Array(8).fill(cardsDeck.lovecraft),
+        ...Array(8).fill(cardsDeck.necronomicon),
+    ]),
+    cardsDeck.analiz,
+    cardsDeck.nechto,
+    ...[0, 1, 2, 3].map(number => ({ ...cardsDeck.zarajenie, zNumber: number })),
+]
+
+// Колода на данное число игроков, в тестовом режиме — тестовая. Первые `игроки × 4` карт уходят в стартовые руки:
 // там только карты событий, включённые промокарты и при «старте с Нечто» карта «Нечто».
 // «Заражение» и «Паника» лежат после стартовых рук.
-const createDeck = (players, startWithNechto, promo = {}) => {
+const createDeck = (players, startWithNechto, promo = {}, testMode = false) => {
     if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
         throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
     }
+    if (testMode) return createTestDeck()
     const startingHandsSize = players * 4
 
     // Все карты колоды в количестве по числу игроков; у каждого «Заражения» свой номер картинки.

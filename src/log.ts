@@ -707,6 +707,13 @@ const actionTexts: Record<string, ActionMetaData> = {
             en: 'dies of cringe',
         },
     },
+    'test-mode': {
+        log: {
+            ru: 'Тест-мод включен',
+            ua: 'Тест-мод включений',
+            en: 'Test-mod is enabled',
+        },
+    },
     'pizdets': {
         log: {
             ru: 'Невозможное действие',

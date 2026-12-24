@@ -3,8 +3,11 @@ const utils = require('./utils.cjs')
 // Настройки модуля.
 // deathFromThreeInfections — режим новых комнат: true — смерть с трёх карт «Заражение» в руке,
 // false — с четырёх, как в исходной игре. Дальше режим комнаты переключает хост.
+// testMode — тестовый режим: true — в каждой новой комнате уже сидят боты «кеки», а игрок,
+// у которого в нике есть «test», ходит не спеша и видит все роли; остальные ходят сами за 0,4 секунды.
 const settings = {
     deathFromThreeInfections: false,
+    testMode: false,
 }
 
 function init(wsServer, path) {
@@ -24,6 +27,8 @@ function init(wsServer, path) {
                 quarantineOnSelf: false,
                 confessionsFinished: false,
             }
+            // Игроки тестового режима — у кого в нике есть «test». Список собирается на старте партии.
+            let testUserId = []
             // room — публичное состояние: целиком уходит игрокам и в снимок комнаты.
             const room = {
                 ...this.room,
@@ -70,6 +75,14 @@ function init(wsServer, path) {
                 winner: null,
             }
             this.room = room
+            // Тестовый режим: боты «кеки» садятся за стол вместе с созданием комнаты.
+            if (settings.testMode === true) {
+                [0, 2, 4, 6].forEach(slot => {
+                    room.playerSlots[slot] = `kek${slot}`
+                    room.playerNames[`kek${slot}`] = `kek${slot}`
+                    room.karantin[slot] = 10
+                })
+            }
             this.lastInteraction = new Date()
             // state — приватное: карты, роли и сброс. Игрокам уходят только разрешённые им части.
             const state = {
@@ -104,6 +117,13 @@ function init(wsServer, path) {
             }
 
             const startTimer = () => {
+                // Тестовый режим: время даётся тому, чьего действия ждут.
+                if (settings.testMode === true) {
+                    const isTestTurn = testUserId.includes(room.playerSlots[room.waitMoveSlot])
+                        || testUserId.includes(room.playerSlots[room.vremyaPriznaniySlot])
+                    room.smallTimer = isTestTurn ? 10 : 0.4
+                    room.bigTimer = isTestTurn ? 15 : 0.4
+                }
                 // Короткий таймер — у действий, где игрок только смотрит карты.
                 const isShortTimer = room.action === utils.cardsDeck.strah.id
                     || room.action === utils.cardsDeck.viski.id
@@ -137,8 +157,11 @@ function init(wsServer, path) {
                     room.teamsLocked = true
                     state.tsepnayaReaksiaObmenKard = {}
                     room.currentPanika = null
-                    shufflePlayerSlots()
-                    room.karantin = {}
+                    // Тестовый режим: рассадка и карантин «кеков» остаются как были.
+                    if (settings.testMode !== true) {
+                        shufflePlayerSlots()
+                        room.karantin = {}
+                    }
                     room.currentPlayer = utils.shuffleArray(room.playerSlots.map((_, slot) => slot).filter(slot => room.playerSlots[slot]))[0]
                     room.invertDirection = (Math.floor(Math.random() * 10) + 1) % 2 !== 0
                     room.gameLog = []
@@ -167,7 +190,7 @@ function init(wsServer, path) {
                     room.dveri = []
                     room.showAllHand = null
                     room.vremyaPriznaniySlot = null
-                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo)
+                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true)
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)
@@ -178,6 +201,15 @@ function init(wsServer, path) {
                     room.playerSlots.forEach((player, slot) => {
                         room.startSlotColor[player] = slot
                     })
+                    if (settings.testMode === true) {
+                        // Партия отмечена в журнале; первым ходит игрок тестового режима, вошедший раньше других.
+                        room.gameLog.push({ action: 'test-mode' })
+                        testUserId = Object.keys(room.playerNames).filter(user => room.playerNames[user].includes('test'))
+                        const firstTestPlayer = testUserId.find(user => room.playerSlots.includes(user))
+                        if (firstTestPlayer) {
+                            room.currentPlayer = room.playerSlots.indexOf(firstTestPlayer)
+                        }
+                    }
                     if (room.startWithNechto) {
                         Object.keys(state.playerHand).map(Number).forEach(slot => {
                             state.playerHand[slot].forEach(card => {
@@ -339,6 +371,17 @@ function init(wsServer, path) {
                     return
                 }
                 const slot = room.playerSlots.indexOf(user)
+                // Тестовый режим: игрок с «test» в нике видит все роли.
+                if (settings.testMode === true && testUserId.includes(user)) {
+                    userRegistry.send(user, 'player-state', {
+                        nechto: state.nechto,
+                        zarajennie: state.zarajennie,
+                        umerZarajennim: state.umerZarajennim,
+                        cards: state.playerHand[slot],
+                        chekCards: state.showCard[slot] ?? null,
+                    })
+                    return
+                }
                 const isNechto = state.nechto === slot
                 const isInfected = state.zarajennie.includes(slot)
                 // Нечто знает всех заражённых, заражённый — только себя, человек — никого.
