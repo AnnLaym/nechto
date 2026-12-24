@@ -95,7 +95,9 @@
     }
 
     .kartinka {
+        /* Картинка заполняет карту целиком; не совпадая по пропорциям, обрезается с двух сторон поровну, а не с одного края. */
         background-size: cover;
+        background-position: center;
         flex: 1;
         user-select: none;
     }
