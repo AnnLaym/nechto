@@ -11,7 +11,7 @@
     "postinstall": "npm run build",
     "test": "npm run test:server && npm run test:client",
     "test:server": "node --test \"test/server/**/*.test.cjs\"",
-    "test:client": "vitest run test/client/screen test/client/seats test/client/hand test/client/host test/client/sound test/client/texts",
+    "test:client": "vitest run test/client/screen test/client/seats test/client/hand test/client/host test/client/sound test/client/texts test/client/styles",
     "test:e2e": "vitest run e2e",
     "format": "eslint . --fix"
   },
