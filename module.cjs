@@ -15,6 +15,8 @@ function init(wsServer, path) {
         channel = 'citadels',
         //testMode = process.argv[2] === "debug";
         testMode = false
+    // Столько карт «Заражение» в руке выбивает игрока, который не является Нечто.
+    const LETHAL_INFECTIONS = 3
 
     app.use('/nechto', wsServer.static(`${__dirname}/dist`))
     registry.handleAppPage(path, `${__dirname}/dist/index.html`, `${__dirname}/dist/manifest.json`, '/nechto/')
@@ -26,7 +28,6 @@ function init(wsServer, path) {
             const flags = {
                 selfKarantin: false,
                 vremyaPriznaniyEnd: false,
-                deadWhenCringe3: false,
             }
             let testUserId = []
             const room = {
@@ -303,9 +304,6 @@ function init(wsServer, path) {
                 Object.keys(state.playerHand).map(Number).forEach(player => {
                     processKrinj(player)
                 })
-                if (flags.deadWhenCringe3 && state.playerHand[room.currentPlayer]) {
-                    processKrinj(room.currentPlayer, 3)
-                }
                 if (room.karantin[room.currentPlayer] && !flags.selfKarantin) {
                     room.karantin[room.currentPlayer]--
                     if (room.karantin[room.currentPlayer] <= 0) {
@@ -423,7 +421,10 @@ function init(wsServer, path) {
             const updateState = () => [...room.onlinePlayers].forEach(user => updatePlayerState(user))
             const startObmen = () => {
                 checkEndGame()
-                if (!(calcZarajenieCount(room.currentPlayer) >= 4) && state.phase !== 0) {
+                // Партия только что закончилась: обмена не будет.
+                if (room.phase === 0) return
+                // У ходящего уже смертельное число «Заражений»: обмена не будет, в конце хода он выбывает.
+                if (!hasLethalInfections(room.currentPlayer)) {
                     room.phase = 3
                     room.target = getNextPlayer()
                     room.action = null
@@ -476,10 +477,10 @@ function init(wsServer, path) {
                     }
                 }
             }
-            // status
-            const processKrinj = (slot, maxZ) => {
-                maxZ = maxZ ?? 4
-                if (calcZarajenieCount(slot) >= maxZ && state.nechto !== slot) {
+            // В руке смертельное число «Заражений». Нечто это не касается.
+            const hasLethalInfections = (slot) => state.nechto !== slot && calcZarajenieCount(slot) >= LETHAL_INFECTIONS
+            const processKrinj = (slot) => {
+                if (hasLethalInfections(slot)) {
                     room.gameLog.push({ smetKrinj: 'smetKrinj', actors: [room.playerSlots[slot]] })
                     playerKill(slot)
                 }

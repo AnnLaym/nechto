@@ -1,5 +1,5 @@
 'use strict'
-const { test, afterEach } = require('node:test')
+const { test, describe, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { createGame, disposeGames, players } = require('../../kit/game.cjs')
 
@@ -45,21 +45,65 @@ test('Выбывание: дверь на месте выбывшего оста
     assert.equal(h.common().dveriClient[h.slot('p3')].prev, true)
 })
 
-test('Выбывание: человек с 4 картами «Заражение» выбывает, Нечто с 4 картами — нет', () => {
-    const four = [['zarajenie', 0], ['zarajenie', 1], ['zarajenie', 2], ['zarajenie', 3]]
-    // Ход в обратную сторону: p1 меняется с p4, а p2 с четырьмя «Заражениями» в обмене не участвует.
-    const play = (roles) => {
-        const h = started().fresh({ hands: { p2: four }, roles, direction: 'ccw' })
+describe('Выбывание от «Заражения»', () => {
+    const z = (number) => ['zarajenie', number]
+    // Ход в обратную сторону: p1 меняется с p4, а p2 с «Заражениями» в обмене не участвует.
+    const play = (roles, hand) => {
+        const h = started().fresh({ hands: { p2: hand }, roles, direction: 'ccw' })
         h.toExchange()
         h.put('p1', 'topor')
         h.act(h.nextOf('p1'), 'resolve-obmen', 0)
         return h
     }
-    const human = play({})
-    assert.equal(human.isAlive('p2'), false)
-    assert.deepEqual(human.game.state.umerChelovekom, [human.slot('p2')])
-    const nechto = play({ nechto: 'p2' })
-    assert.equal(nechto.isAlive('p2'), true)
+
+    test('три карты «Заражение» в руке убивают всех, кроме Нечто; две не убивают', () => {
+        assert.equal(play({}, [z(0), z(1)]).isAlive('p2'), true, 'две карты не смертельны')
+
+        const human = play({}, [z(0), z(1), z(2)])
+        assert.equal(human.isAlive('p2'), false)
+        assert.deepEqual(human.game.state.umerChelovekom, [human.slot('p2')])
+
+        const nechto = play({ nechto: 'p2' }, [z(0), z(1), z(2), z(3)])
+        assert.equal(nechto.isAlive('p2'), true, 'Нечто не выбывает')
+    })
+
+    test('игрок, набравший три «Заражения» в свой ход, пропускает обмен и выбывает в конце хода', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), 'topor', 'viski'], p2: ['analiz', 'strah', 'mimo', 'karantin'] }, deck: [z(2)] })
+        h.toPlay()
+        assert.equal(h.isAlive('p1'), true, 'три карты в руке во время розыгрыша ещё не убивают')
+        h.drop('p1', 'topor')
+        assert.equal(h.isAlive('p1'), false)
+        assert.deepEqual(h.hand('p2'), ['analiz', 'strah', 'mimo', 'karantin'], 'обмена не было')
+        assert.equal(h.common().phase, 1)
+        assert.equal(h.userAt(h.common().currentPlayer), 'p2')
+    })
+
+    test('заражённый, получивший от Нечто третью карту «Заражение», выбывает как заражённый', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), 'topor', 'viski'], p2: [z(0), 'analiz', 'strah', 'mimo'] }, roles: { nechto: 'p1', infected: ['p2'] } })
+        h.toExchange()
+        h.put('p1', 'zarajenie')
+        h.answer('p2', 'analiz')
+        assert.equal(h.isAlive('p2'), true, 'две карты не убивают')
+
+        h.turn('p1')
+        h.give('p1', [z(2), z(3), 'topor', 'viski'])
+        h.toExchange()
+        h.put('p1', 'zarajenie')
+        h.answer('p2', 'strah')
+        assert.equal(h.isAlive('p2'), false)
+        assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p2')])
+        assert.equal(h.common().phase, 1, 'партия продолжается')
+    })
+
+    test('Нечто с тремя «Заражениями» в руке не выбывает и не теряет обмен', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), z(2), 'topor'] }, roles: { nechto: 'p1' } })
+        const neighbour = h.nextOf('p1')
+        h.toExchange()
+        h.put('p1', 'zarajenie')
+        h.answer(neighbour, 'analiz')
+        assert.equal(h.isAlive('p1'), true)
+        assert.equal(h.isInfected(neighbour), true, 'обмен прошёл: сосед получил «Заражение» от Нечто')
+    })
 })
 
 test('Победа Нечто: последний незаражённый заразился — игра окончена', () => {
