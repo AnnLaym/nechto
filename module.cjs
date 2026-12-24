@@ -398,7 +398,11 @@ function init(wsServer, path) {
                     }
                     state.playerHand[room.currentPlayer][state.obmenCardIndex] = secondCard
                     state.playerHand[room.target][index] = firstCard
-                    if (room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id) {
+                    // После «Давай дружить» идёт обычный обмен. Взявший смертельное число «Заражений» до него не доживает.
+                    const hasSecondExchange = room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id
+                        && !hasLethalInfections(room.currentPlayer)
+                        && !hasLethalInfections(room.target)
+                    if (hasSecondExchange) {
                         restartExchange()
                     } else {
                         endRound()
