@@ -167,56 +167,50 @@ const MAX_PLAYERS = 12
 // У «Заражения» 8 разных картинок — файлы z0…z7 в public/cards; когда карт в колоде больше, номер картинки повторяется.
 const INFECTION_PICTURE_COUNT = 8
 
+// Колода на данное число игроков. Первые `игроки × 4` карт уходят в стартовые руки:
+// там только карты событий, включённые промокарты и при «старте с Нечто» карта «Нечто».
+// «Заражение» и «Паника» лежат после стартовых рук.
 const createDeck = (players, startWithNechto, promo = {}) => {
     if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
         throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
     }
-    let deck = [], playersCardWillbe = players * 4 - 1, result = []
-    for (let card in cardsDeck) {
-        const cardCount = cardsDeck[card].count[players]
-        deck.push({
-            card: card,
-            cardFull: cardsDeck[card],
-            count: cardCount,
-            type: cardsDeck[card].type,
-        })
-    }
-    let realdeck = []
+    const startingHandsSize = players * 4
+
+    // Все карты колоды в количестве по числу игроков; у каждого «Заражения» свой номер картинки.
     const pictureNumbers = shuffleArray(Array.from({ length: INFECTION_PICTURE_COUNT }, (_, number) => number))
-    let infectionCards = 0
-    deck.forEach(el => {
-        for (let i = 0; i < el.count; i++) {
-            let cardFull = el.cardFull
-            if (cardFull.id === cardsDeck.zarajenie.id) {
-                cardFull = { ...cardFull, zNumber: pictureNumbers[infectionCards % INFECTION_PICTURE_COUNT] }
-                infectionCards++
+    const cards = []
+    let infectionsDealt = 0
+    for (const definition of Object.values(cardsDeck)) {
+        for (let copy = 0; copy < definition.count[players]; copy++) {
+            if (definition.id === cardsDeck.zarajenie.id) {
+                cards.push({ ...definition, zNumber: pictureNumbers[infectionsDealt % INFECTION_PICTURE_COUNT] })
+                infectionsDealt++
+            } else {
+                cards.push(definition)
             }
-            realdeck.push(cardFull)
         }
-    })
-    const newDeck = realdeck.filter(card => card.id !== cardsDeck.zarajenie.id && card.type === cardTypes.card.id && card.id !== cardsDeck.nechto.id && card.promo !== true)
-    const panikDeck = realdeck.filter(card => card.type === cardTypes.panika.id)
-    const zarajenieDeck = realdeck.filter(card => card.id === cardsDeck.zarajenie.id)
-    const nechtoDeck = realdeck.filter(card => card.id === cardsDeck.nechto.id)
-    const promoDeck = realdeck.filter(card => card.promo && promo[card.id])
-    let shuffledDeck = shuffleArray([...newDeck, ...promoDeck])
-    if (startWithNechto) {
-        let shuffleArrayNechto = [...shuffledDeck].splice(0, playersCardWillbe)
-        shuffleArrayNechto.push(...nechtoDeck)
-        shuffleArray(shuffleArrayNechto)
-        let shuffleOstatok = shuffleArray(shuffledDeck.splice(playersCardWillbe, shuffledDeck.length - 1))
-        let ostatokDeck = shuffleArray([...shuffleOstatok, ...zarajenieDeck, ...panikDeck])
-        result = [...shuffleArrayNechto, ...ostatokDeck]
-    } else {
-        let firstdeckgo = [...shuffledDeck].splice(0, playersCardWillbe + 1)
-        let shufledFirsDeck = shuffleArray(firstdeckgo)
-        let ostatokDeck = shuffledDeck.splice(playersCardWillbe + 1, shuffledDeck.length - 1)
-        ostatokDeck.push(...nechtoDeck)
-        let shuffleDeki = shuffleArray([...ostatokDeck, ...panikDeck, ...zarajenieDeck])
-        result = [...shufledFirsDeck, ...shuffleDeki]
     }
 
-    return result
+    const isEvent = (card) => card.type === cardTypes.card.id && card.id !== cardsDeck.zarajenie.id && card.id !== cardsDeck.nechto.id && !card.promo
+    const events = shuffleArray([
+        ...cards.filter(isEvent),
+        ...cards.filter((card) => card.promo && promo[card.id]),
+    ])
+    const panics = cards.filter((card) => card.type === cardTypes.panika.id)
+    const infections = cards.filter((card) => card.id === cardsDeck.zarajenie.id)
+    const nechtoCards = cards.filter((card) => card.id === cardsDeck.nechto.id)
+
+    if (startWithNechto) {
+        // В стартовых руках «Нечто» занимает место одной карты событий.
+        const starting = shuffleArray([...events.slice(0, startingHandsSize - 1), ...nechtoCards])
+        const rest = shuffleArray(events.slice(startingHandsSize - 1))
+        return [...starting, ...shuffleArray([...rest, ...infections, ...panics])]
+    }
+
+    const starting = shuffleArray(events.slice(0, startingHandsSize))
+    const rest = events.slice(startingHandsSize)
+    rest.push(...nechtoCards)
+    return [...starting, ...shuffleArray([...rest, ...panics, ...infections])]
 }
 
 function shuffleArray(array) {

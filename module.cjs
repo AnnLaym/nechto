@@ -14,10 +14,12 @@ function init(wsServer, path) {
             // Ключ citadels — так игра записана в реестре платформы, у самого модуля другой записи нет.
             super(hostId, hostData, userRegistry, registry.games.citadels.id, path)
             let interval
+            // Флаги текущего хода: «Карантин» сыгран на себя, круг «Времени признаний» пройден до конца.
             const flags = {
-                selfKarantin: false,
-                vremyaPriznaniyEnd: false,
+                quarantineOnSelf: false,
+                confessionsFinished: false,
             }
+            // room — публичное состояние: целиком уходит игрокам и в снимок комнаты.
             const room = {
                 ...this.room,
                 inited: true,
@@ -62,6 +64,7 @@ function init(wsServer, path) {
             }
             this.room = room
             this.lastInteraction = new Date()
+            // state — приватное: карты, роли и сброс. Игрокам уходят только разрешённые им части.
             const state = {
                 nechto: null,
                 zarajennie: [],
@@ -78,7 +81,6 @@ function init(wsServer, path) {
             }
             this.state = state
 
-            // initiate
             const startTimer = () => {
                 const needTimer = room.action === utils.cardsDeck.strah.id
                     || room.action === utils.cardsDeck.viski.id
@@ -111,8 +113,8 @@ function init(wsServer, path) {
                         }
                     }, 100)
                     room.fullTimer = room.time
-                    update()
-                    updateState()
+                    sendCommonState()
+                    sendPersonalStates()
                 } else if (needTimer) {
                     room.time = room.smallTimer * 1000
                     let time = new Date()
@@ -124,8 +126,8 @@ function init(wsServer, path) {
                             resolvePassAction()
                         }
                     }, 100)
-                    update()
-                    updateState()
+                    sendCommonState()
+                    sendPersonalStates()
                 }
             }
             const startGame = () => {
@@ -139,9 +141,9 @@ function init(wsServer, path) {
                     room.teamsLocked = true
                     state.tsepnayaReaksiaObmenKard = {}
                     room.currentPanika = null
-                    shufflePlayerSLots()
+                    shufflePlayerSlots()
                     room.karantin = {}
-                    room.currentPlayer = utils.shuffleArray(room.playerSlots.map((it, index) => index).filter(inx => room.playerSlots[inx]))[0]
+                    room.currentPlayer = utils.shuffleArray(room.playerSlots.map((_, slot) => slot).filter(slot => room.playerSlots[slot]))[0]
                     room.invertDirection = (Math.floor(Math.random() * 10) + 1) % 2 !== 0
                     room.gameLog = []
                     state.showCard = {}
@@ -152,7 +154,7 @@ function init(wsServer, path) {
                     room.gameLog.push({ action: 'start-game', nechto: room.startWithNechto })
                     state.nechto = null
                     state.zarajennie = []
-                    state.survivors = room.playerSlots.map((it, index) => index).filter(inx => room.playerSlots[inx])
+                    state.survivors = room.playerSlots.map((_, slot) => slot).filter(slot => room.playerSlots[slot])
                     room.deckList = Object.keys(utils.cardsDeck)
                         .filter(key => {
                             if (utils.cardsDeck[key].promo) {
@@ -192,7 +194,7 @@ function init(wsServer, path) {
                     startRound()
                 }
             }
-            const pizdets = () => {
+            const endGameUnexpected = () => {
                 room.gameLog.push({ action: 'pizdets' })
                 endGame()
             }
@@ -201,12 +203,12 @@ function init(wsServer, path) {
                 if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {
                     endGame()
                 } else if (target === state.nechto) {
-                    endGame('nechtoZdohlo')
+                    endGame(true)
                 } else if (Object.keys(state.playerHand).length === 1 && !hasNechto) {
-                    pizdets()
+                    endGameUnexpected()
                 }
             }
-            const endGame = (nechtoZdohlo) => {
+            const endGame = (nechtoKilled) => {
                 const hasNechto = state.nechto !== null && state.nechto !== undefined
                 room.timed = false
                 room.currentPlayer = null
@@ -218,17 +220,17 @@ function init(wsServer, path) {
                 room.vremyaPriznaniySlot = null
                 room.isObmenReady = false
                 state.uporstvoCards = []
-                if (hasNechto && nechtoZdohlo) {
+                if (hasNechto && nechtoKilled) {
                     room.winner = 'ebanati'
                 } else if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {
                     room.winner = 'nechto and team'
                 }
                 state.survivors = state.survivors.filter(slot => ![...state.zarajennie, ...state.umerZarajennim, ...state.umerChelovekom, state.nechto].includes(slot))
                 room.gameLog.push({ action: 'end-game' })
-                flags.selfKarantin = false
-                flags.vremyaPriznaniyEnd = false
-                update()
-                updateState()
+                flags.quarantineOnSelf = false
+                flags.confessionsFinished = false
+                sendCommonState()
+                sendPersonalStates()
             }
             const startRound = () => {
                 room.phase = 1
@@ -240,28 +242,28 @@ function init(wsServer, path) {
                 room.gameLog.push({ action: 'start-round', actors: [room.playerSlots[room.currentPlayer]] })
                 state.tsepnayaReaksiaObmenKard = {}
                 room.readyPlayers = {}
-                flags.selfKarantin = false
-                flags.vremyaPriznaniyEnd = false
+                flags.quarantineOnSelf = false
+                flags.confessionsFinished = false
                 Object.keys(state.playerHand).map(Number).forEach(player => {
                     if (player !== room.currentPlayer) {
-                        processKrinj(player)
+                        checkInfectionDeath(player)
                     }
                 })
-                findNormPlayers()
+                findEligiblePlayers()
                 startTimer()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const endRound = () => {
                 room.target = null
                 Object.keys(state.playerHand).map(Number).forEach(player => {
-                    processKrinj(player)
+                    checkInfectionDeath(player)
                 })
-                if (room.karantin[room.currentPlayer] && !flags.selfKarantin) {
+                if (room.karantin[room.currentPlayer] && !flags.quarantineOnSelf) {
                     room.karantin[room.currentPlayer]--
                     if (room.karantin[room.currentPlayer] <= 0) {
                         delete room.karantin[room.currentPlayer]
-                        pushDiscardKarantin()
+                        returnQuarantineToDiscard()
                     }
                 }
                 checkEndGame()
@@ -280,15 +282,15 @@ function init(wsServer, path) {
                 room.vremyaPriznaniySlot = null
                 state.tsepnayaReaksiaObmenKard = {}
                 room.readyPlayers = {}
-                flags.selfKarantin = false
-                flags.vremyaPriznaniyEnd = false
-                update()
-                updateState()
+                flags.quarantineOnSelf = false
+                flags.confessionsFinished = false
+                sendCommonState()
+                sendPersonalStates()
                 if (room.phase !== 0) {
                     startRound()
                 }
             }
-            const notEndRound = () => {
+            const restartExchange = () => {
                 state.showCard = {}
                 room.waitMoveSlot = room.currentPlayer
                 room.action = null
@@ -296,18 +298,18 @@ function init(wsServer, path) {
                 room.isObmenReady = null
                 state.obmenCardIndex = null
                 startTimer()
-                update()
-                updateState()
-                startObmen()
+                sendCommonState()
+                sendPersonalStates()
+                startExchange()
             }
             const becomeNechto = (slot) => {
                 if (state.nechto !== null && state.nechto !== undefined) {
-                    pizdets()
+                    endGameUnexpected()
                 } else {
                     state.nechto = slot
                 }
             }
-            const update = () => {
+            const sendCommonState = () => {
                 let freshUmerSlots = []
                 if (room.phase !== 0) {
                     freshUmerSlots = Object.keys(room.playerSlots)
@@ -320,12 +322,12 @@ function init(wsServer, path) {
                     deckSize: state.deck.length,
                     umerSlots: freshUmerSlots,
                     survivors: state.survivors,
-                    dveriClient: calcDveriClient(),
-                    isNextCardPanika: calcNextCardPanika(),
-                    isPrevCardPanika: calcPrevCardPanika(),
+                    dveriClient: doorsForClients(),
+                    isNextCardPanika: nextCardIsPanika(),
+                    isPrevCardPanika: prevCardIsPanika(),
                 })
             }
-            const updatePlayerState = (user) => {
+            const sendPersonalState = (user) => {
                 const slot = room.playerSlots.indexOf(user)
                 if (room.phase === 0) {
                     userRegistry.send(user, 'player-state', {
@@ -363,8 +365,8 @@ function init(wsServer, path) {
                     userRegistry.send(user, 'player-state', {})
                 }
             }
-            const updateState = () => [...room.onlinePlayers].forEach(user => updatePlayerState(user))
-            const startObmen = () => {
+            const sendPersonalStates = () => [...room.onlinePlayers].forEach(user => sendPersonalState(user))
+            const startExchange = () => {
                 checkEndGame()
                 // Партия только что закончилась: обмена не будет.
                 if (room.phase === 0) return
@@ -380,8 +382,8 @@ function init(wsServer, path) {
                         && !room.karantin[room.currentPlayer]
                     ) {
                         startTimer()
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     } else {
                         endRound()
                     }
@@ -389,7 +391,7 @@ function init(wsServer, path) {
                     endRound()
                 }
             }
-            const obmenProcces = (index, bot) => {
+            const completeExchange = (index, bot) => {
                 //TODO: добавить на обмене чтобы не падал карт
                 room.gameLog.push({
                     action: 'obmen',
@@ -397,40 +399,40 @@ function init(wsServer, path) {
                     bot: bot,
                 })
                 if (typeof state.obmenCardIndex !== 'number' || isNaN(state.obmenCardIndex)) {
-                    pizdets()
+                    endGameUnexpected()
                 }
-                let karta1 = state.playerHand[room.currentPlayer][state.obmenCardIndex]
-                let karta2 = state.playerHand[room.target][index]
-                if (karta1.id !== utils.cardsDeck.nechto.id && karta2.id !== utils.cardsDeck.nechto.id) {
-                    if (karta1.id === utils.cardsDeck.zarajenie.id
+                let firstCard = state.playerHand[room.currentPlayer][state.obmenCardIndex]
+                let secondCard = state.playerHand[room.target][index]
+                if (firstCard.id !== utils.cardsDeck.nechto.id && secondCard.id !== utils.cardsDeck.nechto.id) {
+                    if (firstCard.id === utils.cardsDeck.zarajenie.id
                         && room.currentPlayer === state.nechto
                         && !state.zarajennie.includes(room.target)
                     ) {
                         state.zarajennie.push(room.target)
-                    } else if (karta2.id === utils.cardsDeck.zarajenie.id
+                    } else if (secondCard.id === utils.cardsDeck.zarajenie.id
                         && room.target === state.nechto
                         && !state.zarajennie.includes(room.currentPlayer)
                     ) {
                         state.zarajennie.push(room.currentPlayer)
                     }
-                    state.playerHand[room.currentPlayer][state.obmenCardIndex] = karta2
-                    state.playerHand[room.target][index] = karta1
+                    state.playerHand[room.currentPlayer][state.obmenCardIndex] = secondCard
+                    state.playerHand[room.target][index] = firstCard
                     if (room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id) {
-                        notEndRound()
+                        restartExchange()
                     } else {
                         endRound()
                     }
                 }
             }
             // В руке смертельное число «Заражений». Нечто это не касается.
-            const hasLethalInfections = (slot) => state.nechto !== slot && calcZarajenieCount(slot) >= LETHAL_INFECTIONS
-            const processKrinj = (slot) => {
+            const hasLethalInfections = (slot) => state.nechto !== slot && countInfections(slot) >= LETHAL_INFECTIONS
+            const checkInfectionDeath = (slot) => {
                 if (hasLethalInfections(slot)) {
                     room.gameLog.push({ smetKrinj: 'smetKrinj', actors: [room.playerSlots[slot]] })
-                    playerKill(slot)
+                    eliminatePlayer(slot)
                 }
             }
-            const playerKill = (target) => {
+            const eliminatePlayer = (target) => {
                 if (target === state.nechto) {
                     checkEndGame(target)
                     return
@@ -439,14 +441,14 @@ function init(wsServer, path) {
                 delete state.playerHand[target]
                 if (room.dveri.includes(target)) {
                     room.dveri.splice(room.dveri.indexOf(target), 1)
-                    const prevPLayer = getNextPlayer(true, target)
-                    if (!room.dveri.includes(prevPLayer)) {
-                        room.dveri.push(prevPLayer)
+                    const prevPlayer = getNextPlayer(true, target)
+                    if (!room.dveri.includes(prevPlayer)) {
+                        room.dveri.push(prevPlayer)
                     }
                 }
                 if (room.karantin[target]) {
                     delete room.karantin[target]
-                    pushDiscardKarantin()
+                    returnQuarantineToDiscard()
                 }
                 if (state.zarajennie.includes(target)) {
                     state.zarajennie.splice(state.zarajennie.indexOf(target), 1)
@@ -456,7 +458,7 @@ function init(wsServer, path) {
                 }
             }
             // doors
-            const calcDveriClient = () => {
+            const doorsForClients = () => {
                 const result = {}
                 for (let slot of Object.keys(state.playerHand).map(Number)) {
                     result[slot] = {
@@ -468,47 +470,47 @@ function init(wsServer, path) {
             }
             const isDoorMissing = (target, slot) => {
                 const nextPlayer = slot ?? room.currentPlayer
-                const prevPLayer = getNextPlayer(true, nextPlayer)
-                return prevPLayer === target ? !room.dveri.includes(prevPLayer) : !room.dveri.includes(nextPlayer)
+                const prevPlayer = getNextPlayer(true, nextPlayer)
+                return prevPlayer === target ? !room.dveri.includes(prevPlayer) : !room.dveri.includes(nextPlayer)
             }
-            const pushDiscardDver = () => {
+            const returnDoorToDiscard = () => {
                 state.discard.push(utils.cardsDeck.zakolchennayDver)
             }
             const removeDoor = (target, slot) => {
                 if (!isDoorMissing(target, slot)) {
                     room.dveri.splice(room.dveri.indexOf(getNextPlayer(true, slot) === target ? target : slot), 1)
-                    pushDiscardDver()
+                    returnDoorToDiscard()
                 }
             }
             // phase step
-            const getRandomObmenCardIndex = (slot, target) => {
+            const randomExchangeCardIndex = (slot, target) => {
                 target = target ?? room.target
                 let result
                 if (slot === state.nechto) {
-                    result = indexesHandWithoutNechto(state.playerHand[slot])
+                    result = indexesWithoutNechto(state.playerHand[slot])
                 } else if (state.zarajennie.includes(slot) && target === state.nechto) {
-                    result = indexesHandWithoutZarajenie(state.playerHand[slot])
+                    result = indexesSkippingOneInfection(state.playerHand[slot])
                 } else {
                     result = state.playerHand[slot]
                         .map((card, index) => card.id !== utils.cardsDeck.zarajenie.id ? index : null)
                         .filter(index => index !== null)
                 }
                 if (result.length === 0 || result.some(index => getHandCard(slot, index).id === utils.cardsDeck.nechto.id)) {
-                    pizdets()
+                    endGameUnexpected()
                 }
                 return utils.shuffleArray(result)[0]
             }
-            const getRandomDropCardIndex = (slot) => {
+            const randomDropCardIndex = (slot) => {
                 let result
                 if (slot === state.nechto) {
-                    result = indexesHandWithoutNechto(state.playerHand[slot])
+                    result = indexesWithoutNechto(state.playerHand[slot])
                 } else if (state.zarajennie.includes(slot)) {
-                    result = indexesHandWithoutZarajenie(state.playerHand[slot])
+                    result = indexesSkippingOneInfection(state.playerHand[slot])
                 } else {
                     result = state.playerHand[slot].map((card, index) => index)
                 }
                 if (result.length === 0 || result.some(index => getHandCard(slot, index).id === utils.cardsDeck.nechto.id)) {
-                    pizdets()
+                    endGameUnexpected()
                 }
                 return utils.shuffleArray(result)[0]
             }
@@ -518,21 +520,21 @@ function init(wsServer, path) {
                 } else if (room.phase === 3 && room.action !== utils.cardsDeck.strah.id) {
                     if (room.isObmenReady) {
                         startTimer()
-                        update()
-                        updateState()
-                        obmenProcces(getRandomObmenCardIndex(room.target))
+                        sendCommonState()
+                        sendPersonalStates()
+                        completeExchange(randomExchangeCardIndex(room.target))
                     } else {
-                        state.obmenCardIndex = getRandomObmenCardIndex(room.currentPlayer)
+                        state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
                         room.isObmenReady = true
                         room.waitMoveSlot = room.target
                         room.target = getNextPlayer(room.invertDirection, room.currentPlayer)
                         startTimer()
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 } else if (room.action) {
                     if ([utils.cardsDeck.ognemet.id, utils.cardsDeck.dynamite.id, utils.cardsDeck.necronomicon.id].includes(room.action)) {
-                        playerKill(room.target)
+                        eliminatePlayer(room.target)
                         room.gameLog.push({
                             actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
                             bot: true,
@@ -540,32 +542,32 @@ function init(wsServer, path) {
                         if (room.phase !== 0) {
                             room.waitMoveSlot = room.currentPlayer
                             room.target = null
-                            update()
-                            updateState()
-                            startObmen()
+                            sendCommonState()
+                            sendPersonalStates()
+                            startExchange()
                         }
                     } else if (room.action === utils.cardsDeck.soblazn.id) {
                         if (room.isObmenReady) {
-                            obmenProcces(getRandomObmenCardIndex(room.target), state.obmenCardIndex)
+                            completeExchange(randomExchangeCardIndex(room.target), state.obmenCardIndex)
                         } else {
                             room.isObmenReady = true
-                            state.obmenCardIndex = getRandomObmenCardIndex(room.currentPlayer)
+                            state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
                             startTimer()
-                            update()
-                            updateState()
+                            sendCommonState()
+                            sendPersonalStates()
                         }
                     } else if (room.action === utils.cardsDeck.analiz.id || room.action === utils.cardsDeck.lovecraft.id) {
                         state.showCard = {}
-                        startObmen()
+                        startExchange()
                     } else if (room.action === utils.cardsDeck.podozrenie.id) {
                         state.showCard = {}
-                        startObmen()
+                        startExchange()
                     } else if ([utils.cardsDeck.menyaemsyaMestami.id, utils.cardsDeck.smativayUdochki.id].includes(room.action)) {
-                        smenaMest(room.currentPlayer, room.target)
-                        startObmen()
+                        swapSeats(room.currentPlayer, room.target)
+                        startExchange()
                     } else if (room.action === utils.cardsDeck.strah.id) {
                         if (room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id) {
-                            notEndRound()
+                            restartExchange()
                         } else {
                             state.showCard = {}
                             endRound()
@@ -573,7 +575,7 @@ function init(wsServer, path) {
                     } else if (room.action === utils.cardsDeck.viski.id) {
                         // TODO: Запускать, когда все нажали кнопку
                         room.showAllHand = null
-                        startObmen()
+                        startExchange()
                     } else if (room.action === utils.cardsDeck.uporstvo.id) {
                         let index = state.uporstvoCards.findIndex(card => card.id === utils.cardsDeck.nechto.id)
                         if (index === -1) {
@@ -584,126 +586,126 @@ function init(wsServer, path) {
                         state.showCard = {}
                         room.action = null
                         startTimer()
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
 
                     if (room.currentPanika) {
                         if (room.currentPanika.id === utils.cardsDeck.tsepnayaReaksia.id) {
                             Object.keys(state.playerHand).map(Number).forEach(slot => {
                                 if (!room.readyPlayers[slot]) {
-                                    state.tsepnayaReaksiaObmenKard[slot] = getRandomObmenCardIndex(slot, getNextPlayer(room.invertDirection, slot))
+                                    state.tsepnayaReaksiaObmenKard[slot] = randomExchangeCardIndex(slot, getNextPlayer(room.invertDirection, slot))
                                 }
                             })
                             startTsepnayaReaksia()
                         } else if (room.currentPanika.id === utils.cardsDeck.tolkoMejduNami.id) {
                             if (room.target === null) {
-                                tolkoMejduNamiPanika(room.currentPlayer, utils.shuffleArray(getSosedPlayers())[0])
+                                tolkoMejduNamiPanika(room.currentPlayer, utils.shuffleArray(getNeighbours())[0])
                             } else {
                                 room.waitMoveSlot = room.currentPlayer
                                 state.showCard = {}
-                                startObmen()
+                                startExchange()
                             }
                         } else if (room.currentPanika.id === utils.cardsDeck.razDva.id) {
                             if (room.target !== null && !room.karantin[room.target] && room.target !== room.currentPlayer) {
                                 if (!getThirdPlayers().includes(room.target)) {
-                                    pizdets()
+                                    endGameUnexpected()
                                 }
-                                smenaMest(room.target, room.currentPlayer)
+                                swapSeats(room.target, room.currentPlayer)
                             } else if (room.target === null) {
                                 const target = utils.shuffleArray(getThirdPlayers()).find(slot => !room.karantin[slot])
 
                                 if (target !== null && target !== undefined) {
                                     room.target = target
-                                    smenaMest(target, room.currentPlayer)
+                                    swapSeats(target, room.currentPlayer)
                                 }
                             }
-                            startObmen()
+                            startExchange()
                         } else if (room.currentPanika.id === utils.cardsDeck.iViEtoNazivaeteVecherinkoy.id) {
                             iViEtoNazivaeteVecherinkoyPanika()
                             room.currentPanika = null
-                            startObmen()
+                            startExchange()
                         } else if (room.currentPanika.id === utils.cardsDeck.davaiDrujit.id) {
                             if (room.isObmenReady) {
-                                obmenProcces(getRandomObmenCardIndex(room.target, room.currentPlayer))
+                                completeExchange(randomExchangeCardIndex(room.target, room.currentPlayer))
                             } else {
                                 const canBeTarget = Object.keys(state.playerHand).map(Number).filter(player => player !== room.currentPlayer)
                                 if (canBeTarget.length > 1) {
                                     room.target = utils.shuffleArray(canBeTarget)[0]
                                     if (!room.karantin[room.target]) {
-                                        state.obmenCardIndex = getRandomObmenCardIndex(room.currentPlayer)
+                                        state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
                                         room.isObmenReady = true
                                         room.waitMoveSlot = room.target
                                         startTimer()
-                                        update()
-                                        updateState()
+                                        sendCommonState()
+                                        sendPersonalStates()
                                     } else {
                                         room.gameLog.push({
                                             action: 'ne-obmen',
                                             actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
                                         })
-                                        notEndRound()
+                                        restartExchange()
                                     }
                                 }
                             }
                         } else if (room.currentPanika.id === utils.cardsDeck.svidanieVSlepuyu.id) {
-                            svidanieVSlepuyuPanika(room.currentPlayer, getRandomDropCardIndex(room.currentPlayer))
+                            svidanieVSlepuyuPanika(room.currentPlayer, randomDropCardIndex(room.currentPlayer))
                         } else if (room.currentPanika.id === utils.cardsDeck.ubiraysyaProch.id) {
                             const slots = Object.keys(state.playerHand).map(Number).filter(player => player !== room.currentPlayer && !room.karantin[player])
                             if (slots.length === 0) {
-                                startObmen()
+                                startExchange()
                                 return
                             }
                             room.target = utils.shuffleArray(slots)[0]
                             ubiraysyaProchPanika(room.target, room.currentPlayer)
                         } else if (room.currentPanika.id === utils.cardsDeck.zabivchivost.id) {
-                            zabivchivostChekCard(room.currentPlayer)
+                            zabivchivostAutoDrop(room.currentPlayer)
                         } else if (room.currentPanika.id === utils.cardsDeck.triChetyre.id) {
                             triChetyrePanika()
                         } else if (room.currentPanika.id === utils.cardsDeck.starieVerevki.id) {
                             starieVerevkiPanika()
                         } else if (room.currentPanika.id === utils.cardsDeck.uups.id) {
                             if (!room.showAllHand) {
-                                uuupsPanika()
+                                uupsPanika()
                             } else {
                                 room.showAllHand = null
-                                startObmen()
+                                startExchange()
                             }
                         } else if (room.currentPanika.id === utils.cardsDeck.vremyaPriznaniy.id) {
                             if (room.vremyaPriznaniySlot === null) {
                                 vremyaPriznaniyPanika()
                                 return
                             }
-                            if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.vremyaPriznaniyEnd) {
+                            if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.confessionsFinished) {
                                 room.waitMoveSlot = room.currentPlayer
                                 room.vremyaPriznaniySlot = null
                                 room.currentPanika = null // это надо
                                 room.action = null
                                 startTimer()
-                                update()
-                                updateState()
-                                startObmen()
+                                sendCommonState()
+                                sendPersonalStates()
+                                startExchange()
                             } else {
                                 room.vremyaPriznaniySlot = getNextPlayer(room.invertDirection, room.vremyaPriznaniySlot)
                                 room.waitMoveSlot = room.vremyaPriznaniySlot
                                 room.showAllHand = null
                                 startTimer()
-                                update()
-                                updateState()
+                                sendCommonState()
+                                sendPersonalStates()
                             }
                         }
                     }
                 } else if (room.phase === 2 && !room.currentPanika) {
-                    const cardInd = getRandomDropCardIndex(room.currentPlayer)
-                    state.discard.push(...state.playerHand[room.currentPlayer].splice(cardInd, 1))
+                    const cardIndex = randomDropCardIndex(room.currentPlayer)
+                    state.discard.push(...state.playerHand[room.currentPlayer].splice(cardIndex, 1))
                     room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
-                    update()
-                    updateState()
-                    startObmen()
+                    sendCommonState()
+                    sendPersonalStates()
+                    startExchange()
                 }
             }
             // utils
-            const resetStol = () => {
+            const resetTable = () => {
                 room.karantin = {}
                 room.dveri = []
                 room.winner = null
@@ -745,7 +747,7 @@ function init(wsServer, path) {
                     return slot
                 }
             }
-            const getSosedPlayers = () => {
+            const getNeighbours = () => {
                 return [getNextPlayer(room.invertDirection), getNextPlayer(!room.invertDirection)]
             }
             const getThirdPlayers = () => {
@@ -774,12 +776,12 @@ function init(wsServer, path) {
                 }
                 return [slot, slotA]
             }
-            const findNormPlayers = () => {
+            const findEligiblePlayers = () => {
                 room.normSosed = []
                 room.normPlayer = []
                 room.normThirdPlayers = []
                 Object.keys(state.playerHand).map(Number).forEach(player => {
-                    if ((getSosedPlayers().includes(player)) && !room.karantin[player]) {
+                    if ((getNeighbours().includes(player)) && !room.karantin[player]) {
                         room.normSosed.push(player)
                     }
                     if (getThirdPlayers().includes(player) && !room.karantin[player]) {
@@ -790,7 +792,7 @@ function init(wsServer, path) {
                     }
                 })
             }
-            const findNewPlayerToMove = () => {
+            const refreshWaitMoveSlot = () => {
                 if (room.phase === 3 && room.isObmenReady) {
                     room.waitMoveSlot = room.target
                 } else if (room.phase === 3 && !room.isObmenReady) {
@@ -799,9 +801,9 @@ function init(wsServer, path) {
                     room.waitMoveSlot = room.currentPlayer
                 }
             }
-            const smenaMest = (slot1, slot2) => {
+            const swapSeats = (slot1, slot2) => {
                 if (slot1 === slot2) {
-                    findNewPlayerToMove()
+                    refreshWaitMoveSlot()
                     return
                 }
 
@@ -823,38 +825,38 @@ function init(wsServer, path) {
                     state.nechto = slot1
                 }
 
-                const karantin1 = room.karantin[slot1]
-                const karantin2 = room.karantin[slot2]
-                if (karantin2 !== undefined) {
-                    room.karantin[slot1] = karantin2
+                const quarantine1 = room.karantin[slot1]
+                const quarantine2 = room.karantin[slot2]
+                if (quarantine2 !== undefined) {
+                    room.karantin[slot1] = quarantine2
                 } else {
                     delete room.karantin[slot1]
                 }
-                if (karantin1 !== undefined) {
-                    room.karantin[slot2] = karantin1
+                if (quarantine1 !== undefined) {
+                    room.karantin[slot2] = quarantine1
                 } else {
                     delete room.karantin[slot2]
                 }
 
-                const zarajenSlot1 = state.zarajennie.includes(slot1)
-                const zarajenSlot2 = state.zarajennie.includes(slot2)
-                if (zarajenSlot1 && !zarajenSlot2) {
+                const wasInfectedFirst = state.zarajennie.includes(slot1)
+                const wasInfectedSecond = state.zarajennie.includes(slot2)
+                if (wasInfectedFirst && !wasInfectedSecond) {
                     state.zarajennie.splice(state.zarajennie.indexOf(slot1), 1)
                     state.zarajennie.push(slot2)
-                } else if (zarajenSlot2 && !zarajenSlot1) {
+                } else if (wasInfectedSecond && !wasInfectedFirst) {
                     state.zarajennie.splice(state.zarajennie.indexOf(slot2), 1)
                     state.zarajennie.push(slot1)
                 }
 
-                const chel1 = room.playerSlots[slot1]
-                const chel2 = room.playerSlots[slot2]
-                const ruka1 = state.playerHand[slot1]
-                const ruka2 = state.playerHand[slot2]
-                room.playerSlots[slot1] = chel2
-                room.playerSlots[slot2] = chel1
-                state.playerHand[slot1] = ruka2
-                state.playerHand[slot2] = ruka1
-                findNewPlayerToMove()
+                const firstPlayer = room.playerSlots[slot1]
+                const secondPlayer = room.playerSlots[slot2]
+                const firstHand = state.playerHand[slot1]
+                const secondHand = state.playerHand[slot2]
+                room.playerSlots[slot1] = secondPlayer
+                room.playerSlots[slot2] = firstPlayer
+                state.playerHand[slot1] = secondHand
+                state.playerHand[slot2] = firstHand
+                refreshWaitMoveSlot()
             }
             // Верхняя карта колоды; если колода пуста, в неё перетасовывается сброс.
             const takeDeckCard = () => {
@@ -879,10 +881,10 @@ function init(wsServer, path) {
                     }
                 }
                 startTimer()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
-            const grabNewCard = (player) => {
+            const drawToHand = (player) => {
                 const card = dealNewCard(player)
                 if (card) state.playerHand[player].push(card)
             }
@@ -903,25 +905,25 @@ function init(wsServer, path) {
                 }
                 return card
             }
-            const chekDropCard = (slot, index) => {
+            const canDropCard = (slot, index) => {
                 const card = getHandCard(slot, index)
                 if (card.id === utils.cardsDeck.nechto.id) {
                     return false
-                } else if (state.nechto === slot || !state.zarajennie.includes(slot) || (calcZarajenieCount(slot) >= 2 || card.id !== utils.cardsDeck.zarajenie.id)) {
+                } else if (state.nechto === slot || !state.zarajennie.includes(slot) || (countInfections(slot) >= 2 || card.id !== utils.cardsDeck.zarajenie.id)) {
                     return true
                 }
             }
-            const indexesHandWithoutNechto = (hand) => {
+            const indexesWithoutNechto = (hand) => {
                 return hand
                     .map((card, index) => card.id !== utils.cardsDeck.nechto.id ? index : null)
                     .filter(index => index !== null)
             }
-            const indexesHandWithoutZarajenie = (hand) => {
-                let govno
+            const indexesSkippingOneInfection = (hand) => {
+                let skippedInfection
                 return hand
                     .map((card, index) => {
-                        if (card.id === utils.cardsDeck.zarajenie.id && !govno) {
-                            govno = true
+                        if (card.id === utils.cardsDeck.zarajenie.id && !skippedInfection) {
+                            skippedInfection = true
                             return null
                         } else {
                             return index
@@ -929,13 +931,13 @@ function init(wsServer, path) {
                     })
                     .filter(index => index !== null)
             }
-            const calcZarajenieCount = (slot) => {
+            const countInfections = (slot) => {
                 return Object.values(state.playerHand[slot]).filter(card => card.id === utils.cardsDeck.zarajenie.id).length
             }
-            const pushDiscardKarantin = () => {
+            const returnQuarantineToDiscard = () => {
                 state.discard.push(utils.cardsDeck.karantin)
             }
-            const obmenChekZarajeniy = (slot, index, target) => {
+            const canOfferCard = (slot, index, target) => {
                 if (![0, 1, 2, 3].includes(index)) return false
 
                 const card = getHandCard(slot, index)
@@ -945,7 +947,7 @@ function init(wsServer, path) {
                     return true
                 } else if (
                     card.id === utils.cardsDeck.zarajenie.id && target === state.nechto
-                    && state.zarajennie.includes(slot) && calcZarajenieCount(slot) > 1
+                    && state.zarajennie.includes(slot) && countInfections(slot) > 1
                 ) {
                     return true
                 } else if (card.id !== utils.cardsDeck.zarajenie.id) {
@@ -962,16 +964,16 @@ function init(wsServer, path) {
                     room.spectators.add(user)
                 room.onlinePlayers.add(user)
                 room.playerNames[user] = data.userName.substr && data.userName.substr(0, 60)
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const userLeft = (user) => {
                 room.onlinePlayers.delete(user)
                 if (room.spectators.has(user))
                     delete room.playerNames[user]
                 room.spectators.delete(user)
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const userEvent = (user, event, data) => {
                 this.lastInteraction = new Date()
@@ -989,7 +991,7 @@ function init(wsServer, path) {
             const isAllPlayersReady = () => {
                 return Object.keys(room.readyPlayers).length === Object.keys(state.playerHand).length
             }
-            const shufflePlayerSLots = () => {
+            const shufflePlayerSlots = () => {
                 room.playerSlots = utils.shuffleArray(room.playerSlots)
             }
             const removePlayer = (playerId) => {
@@ -1000,62 +1002,62 @@ function init(wsServer, path) {
                     room.playerSlots[room.playerSlots.indexOf(playerId)] = null
                     if (room.onlinePlayers.has(playerId)) {
                         room.spectators.add(playerId)
-                        updateState()
+                        sendPersonalStates()
                     }
                 }
             }
             // panika step
-            const calcNextCardPanika = () => {
+            const nextCardIsPanika = () => {
                 return state.deck.length > 0 ? state.deck[0].type === utils.cardTypes.panika.id : null
             }
-            const calcPrevCardPanika = () => {
+            const prevCardIsPanika = () => {
                 return state.discard.length > 0
                     ? state.discard[state.discard.length - 1].type === utils.cardTypes.panika.id : null
             }
             // Снять все карантины: в сброс возвращается по карте «Карантин» на каждый действующий карантин.
             const dropAllQuarantines = () => {
-                Object.values(room.karantin).filter((turns) => turns > 0).forEach(pushDiscardKarantin)
+                Object.values(room.karantin).filter((turns) => turns > 0).forEach(returnQuarantineToDiscard)
                 room.karantin = {}
             }
             const starieVerevkiPanika = () => {
                 dropAllQuarantines()
                 room.currentPanika = null
-                update()
-                updateState()
-                startObmen()
+                sendCommonState()
+                sendPersonalStates()
+                startExchange()
             }
             const triChetyrePanika = () => {
                 for (let i = room.dveri.length; i > 0; i--) {
-                    pushDiscardDver()
+                    returnDoorToDiscard()
                 }
                 room.dveri = []
                 room.currentPanika = null
-                startObmen()
+                startExchange()
             }
-            const uuupsPanika = () => {
+            const uupsPanika = () => {
                 room.showAllHand = state.playerHand[room.currentPlayer]
                 startTimer()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const iViEtoNazivaeteVecherinkoyPanika = () => {
-                room.dveri.forEach(() => pushDiscardDver())
+                room.dveri.forEach(() => returnDoorToDiscard())
                 room.dveri = []
                 dropAllQuarantines()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
 
-                const chasovayaStrelka = false
-                let kolvoSmen = Math.floor(Object.keys(state.playerHand).length / 2)
-                let firstChel = room.currentPlayer
-                let vtoroyChel = getNextPlayer(chasovayaStrelka, firstChel)
-                while (kolvoSmen--) {
-                    smenaMest(firstChel, vtoroyChel)
-                    firstChel = getNextPlayer(chasovayaStrelka, vtoroyChel)
-                    vtoroyChel = getNextPlayer(chasovayaStrelka, firstChel)
+                const clockwise = false
+                let swapsLeft = Math.floor(Object.keys(state.playerHand).length / 2)
+                let first = room.currentPlayer
+                let second = getNextPlayer(clockwise, first)
+                while (swapsLeft-- > 0) {
+                    swapSeats(first, second)
+                    first = getNextPlayer(clockwise, second)
+                    second = getNextPlayer(clockwise, first)
                 }
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const razDvaPanika = (target) => {
                 if (target !== null && !room.karantin[target] && getThirdPlayers().includes(target)) {
@@ -1064,11 +1066,11 @@ function init(wsServer, path) {
                 }
             }
             const ubiraysyaProchPanika = (target, slot) => {
-                smenaMest(slot, target)
+                swapSeats(slot, target)
                 room.currentPanika = null
-                update()
-                updateState()
-                startObmen()
+                sendCommonState()
+                sendPersonalStates()
+                startExchange()
             }
             const tolkoMejduNamiPanika = (slot, target) => {
                 state.showCard[target] = state.playerHand[slot]
@@ -1079,8 +1081,8 @@ function init(wsServer, path) {
                     actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
                 })
                 startTimer()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
             const davaiDrujitPanika = (slot, target, index) => {
                 if (room.karantin[target]) {
@@ -1088,37 +1090,37 @@ function init(wsServer, path) {
                         action: 'ne-obmen',
                         actors: [room.playerSlots[room.currentPlayer], room.playerSlots[target]],
                     })
-                    notEndRound()
+                    restartExchange()
                 } else if (slot === room.currentPlayer && !room.isObmenReady) {
                     // Меняться можно только с другим живым игроком: иначе обмен некому завершить.
-                    if (state.playerHand[target] && target !== slot && obmenChekZarajeniy(slot, index, target)) {
+                    if (state.playerHand[target] && target !== slot && canOfferCard(slot, index, target)) {
                         room.target = target
                         state.obmenCardIndex = index
                         room.isObmenReady = true
                         room.waitMoveSlot = room.target
                         startTimer()
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 } else if (slot === room.target && room.isObmenReady) {
-                    if (obmenChekZarajeniy(slot, index, target)) {
-                        obmenProcces(index)
+                    if (canOfferCard(slot, index, target)) {
+                        completeExchange(index)
                     }
                 }
             }
             const startTsepnayaReaksia = () => {
                 room.readyPlayers = {}
                 Object.keys(state.playerHand).map(Number).forEach(slot => {
-                    const karta1 = state.playerHand[slot][state.tsepnayaReaksiaObmenKard[slot]]
+                    const firstCard = state.playerHand[slot][state.tsepnayaReaksiaObmenKard[slot]]
                     const nextPlayer = getNextPlayer(room.invertDirection, slot)
-                    if (karta1.id === utils.cardsDeck.zarajenie.id && slot === state.nechto && !state.zarajennie.includes(nextPlayer)) {
+                    if (firstCard.id === utils.cardsDeck.zarajenie.id && slot === state.nechto && !state.zarajennie.includes(nextPlayer)) {
                         state.zarajennie.push(nextPlayer)
                     }
-                    state.playerHand[nextPlayer].push(karta1)
+                    state.playerHand[nextPlayer].push(firstCard)
                     state.playerHand[slot].splice(state.tsepnayaReaksiaObmenKard[slot], 1)
                 })
                 Object.keys(state.playerHand).map(Number).forEach(slot => {
-                    processKrinj(slot)
+                    checkInfectionDeath(slot)
                 })
                 room.currentPanika = null
                 endRound()
@@ -1126,38 +1128,38 @@ function init(wsServer, path) {
             const tsepnayaReaksiaPanika = (slot, index) => {
                 // Выбрать карту можно один раз: пока все не готовы, запись остаётся на месте.
                 if (state.playerHand[slot] && state.tsepnayaReaksiaObmenKard[slot] === undefined
-                    && obmenChekZarajeniy(slot, index, getNextPlayer(room.invertDirection, slot))) {
+                    && canOfferCard(slot, index, getNextPlayer(room.invertDirection, slot))) {
                     state.tsepnayaReaksiaObmenKard[slot] = index
                     room.readyPlayers[slot] = true
                     if (isAllPlayersReady()) {
                         startTsepnayaReaksia()
                     } else {
-                        updatePlayerState(room.playerSlots[slot])
+                        sendPersonalState(room.playerSlots[slot])
                     }
-                    update()
+                    sendCommonState()
                 }
             }
             const svidanieVSlepuyuPanika = (slot, index) => {
-                grabNewCard(slot)
+                drawToHand(slot)
                 state.deck.unshift(getHandCard(slot, index))
                 state.playerHand[slot].splice(index, 1)
                 room.currentPanika = null
                 endRound()
             }
-            const zabivchivostChekCard = (slot) => {
-                const ruka = [...state.playerHand[slot]]
+            const zabivchivostAutoDrop = (slot) => {
+                const handCopy = [...state.playerHand[slot]]
                 let result
 
                 if (slot === state.nechto) {
-                    result = indexesHandWithoutNechto(ruka)
+                    result = indexesWithoutNechto(handCopy)
                 } else if (state.zarajennie.includes(slot)) {
-                    result = indexesHandWithoutZarajenie(ruka)
+                    result = indexesSkippingOneInfection(handCopy)
                 } else {
-                    result = ruka.map((card, index) => index)
+                    result = handCopy.map((card, index) => index)
                 }
 
                 if (result.length < 3) {
-                    pizdets()
+                    endGameUnexpected()
                 }
                 result = utils.shuffleArray(result)
                 zabivchivostPanika(slot, result[0], result[1], result[2])
@@ -1171,7 +1173,7 @@ function init(wsServer, path) {
                     (ind) => ![0, 1, 2, 3].includes(ind) || hand[ind].id === utils.cardsDeck.nechto.id,
                 )
                 // а заражённый не может избавиться от последней карты «Заражение».
-                const dropsLastInfection = state.zarajennie.includes(slot) && calcZarajenieCount(slot)
+                const dropsLastInfection = state.zarajennie.includes(slot) && countInfections(slot)
                     === indexes.filter((ind) => [0, 1, 2, 3].includes(ind) && hand[ind].id === utils.cardsDeck.zarajenie.id).length
                 if (forbidden || dropsLastInfection) return
                 state.discard.push(...indexes.map((ind) => hand[ind]))
@@ -1179,19 +1181,19 @@ function init(wsServer, path) {
                     hand.splice(ind, 1)
                 }
                 for (let i = 0; i < 3; i++) {
-                    grabNewCard(slot)
+                    drawToHand(slot)
                 }
                 room.currentPanika = null
-                update()
-                updateState()
-                startObmen()
+                sendCommonState()
+                sendPersonalStates()
+                startExchange()
             }
             const vremyaPriznaniyPanika = () => {
                 room.vremyaPriznaniySlot = room.currentPlayer
                 room.waitMoveSlot = room.vremyaPriznaniySlot
                 startTimer()
-                update()
-                updateState()
+                sendCommonState()
+                sendPersonalStates()
             }
 
             this.userJoin = userJoin
@@ -1202,18 +1204,18 @@ function init(wsServer, path) {
                     if (room.currentPlayer === slot && room.phase === 1) {
                         grabCard()
                     }
-                    update()
-                    updateState()
+                    sendCommonState()
+                    sendPersonalStates()
                 },
                 'drop-card': (slot, index) => {
                     if (room.currentPlayer === slot && room.phase === 2 && room.action === null && [0, 1, 2, 3, 4].includes(index)) {
-                        if (chekDropCard(slot, index)) {
+                        if (canDropCard(slot, index)) {
                             state.discard.push(...state.playerHand[slot].splice(index, 1))
                             room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
-                            startObmen()
+                            startExchange()
                         } else {
-                            update()
-                            updateState()
+                            sendCommonState()
+                            sendPersonalStates()
                         }
                     }
                 },
@@ -1226,11 +1228,11 @@ function init(wsServer, path) {
                         && Object.keys(state.playerHand[slot]).length === 5
                     ) {
                         const card = getHandCard(slot, index)
-                        const sigrat = () => {
+                        const discardPlayedCard = () => {
                             state.discard.push(card)
                             state.playerHand[slot].splice(index, 1)
                         }
-                        const logs = (target) => {
+                        const logCard = (target) => {
                             target = target ?? room.target
                             room.gameLog.push({
                                 card: card,
@@ -1238,151 +1240,151 @@ function init(wsServer, path) {
                             })
                         }
                         const nextPlayer = getNextPlayer(room.invertDirection)
-                        const prevPLayer = getNextPlayer(!room.invertDirection)
+                        const prevPlayer = getNextPlayer(!room.invertDirection)
                         // Рука цели: так отсекаются и цель без руки, и цель не номером слота.
-                        const gagagaTargetHand = Number.isInteger(target) ? state.playerHand[target] : undefined
-                        if (card.target === utils.targets.any.id && target !== room.currentPlayer && target !== null && gagagaTargetHand) {
+                        const targetHand = Number.isInteger(target) ? state.playerHand[target] : undefined
+                        if (card.target === utils.targets.any.id && target !== room.currentPlayer && target !== null && targetHand) {
                             if (!room.karantin[target]) {
                                 if (card.id === utils.cardsDeck.smativayUdochki.id) {
                                     room.action = utils.cardsDeck.smativayUdochki.id
                                     room.waitMoveSlot = target
                                     room.target = target
-                                    sigrat()
-                                    logs(target)
+                                    discardPlayedCard()
+                                    logCard(target)
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.soblazn.id) {
                                     room.action = utils.cardsDeck.soblazn.id
                                     room.target = target
-                                    sigrat()
-                                    logs(target)
+                                    discardPlayedCard()
+                                    logCard(target)
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.necronomicon.id) {
                                     room.action = utils.cardsDeck.necronomicon.id
                                     room.target = target
                                     room.waitMoveSlot = target
-                                    sigrat()
-                                    logs(target)
+                                    discardPlayedCard()
+                                    logCard(target)
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.lovecraft.id) {
                                     room.action = utils.cardsDeck.lovecraft.id
                                     room.target = target
-                                    logs(target)
+                                    logCard(target)
                                     state.showCard[room.currentPlayer] = state.playerHand[room.target]
-                                    sigrat()
+                                    discardPlayedCard()
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 }
                             }
-                        } else if (card.target === utils.targets.sosed.id && (prevPLayer === target || nextPlayer === target) && gagagaTargetHand) {
+                        } else if (card.target === utils.targets.sosed.id && (prevPlayer === target || nextPlayer === target) && targetHand) {
                             if (card.id === utils.cardsDeck.topor.id) {
                                 if (!isDoorMissing(target)) {
                                     removeDoor(target, slot)
-                                    logs(target)
-                                    sigrat()
-                                    startObmen()
+                                    logCard(target)
+                                    discardPlayedCard()
+                                    startExchange()
                                 } else if (room.karantin[target]) {
                                     delete room.karantin[target]
-                                    logs(target)
-                                    sigrat()
-                                    pushDiscardKarantin()
-                                    startObmen()
+                                    logCard(target)
+                                    discardPlayedCard()
+                                    returnQuarantineToDiscard()
+                                    startExchange()
                                 }
                             } else if (card.id === utils.cardsDeck.zakolchennayDver.id) {
                                 if (isDoorMissing(target)) {
                                     room.dveri.push(getNextPlayer(true, slot) === target ? target : slot)
-                                    logs(target)
+                                    logCard(target)
                                     state.playerHand[slot].splice(index, 1)
-                                    startObmen()
+                                    startExchange()
                                 }
                             } else if (!room.karantin[target] && isDoorMissing(target)) {
                                 if (card.id === utils.cardsDeck.ognemet.id) {
                                     room.action = utils.cardsDeck.ognemet.id
                                     room.target = target
                                     room.waitMoveSlot = target
-                                    sigrat()
-                                    logs(target)
+                                    discardPlayedCard()
+                                    logCard(target)
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.analiz.id) {
                                     room.action = utils.cardsDeck.analiz.id
                                     room.target = target
-                                    logs(target)
+                                    logCard(target)
                                     state.showCard[room.currentPlayer] = state.playerHand[room.target]
-                                    sigrat()
+                                    discardPlayedCard()
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.podozrenie.id) {
                                     room.action = utils.cardsDeck.podozrenie.id
                                     room.target = target
                                     room.waitMoveSlot = room.currentPlayer
-                                    logs(target)
-                                    sigrat()
+                                    logCard(target)
+                                    discardPlayedCard()
                                     const showedCard = [state.playerHand[room.target][utils.shuffleArray([0, 1, 2, 3])[0]]]
                                     state.showCard[room.currentPlayer] = showedCard
                                     state.showCard[room.target] = showedCard
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else if (card.id === utils.cardsDeck.menyaemsyaMestami.id) {
                                     room.action = utils.cardsDeck.menyaemsyaMestami.id
                                     room.target = target
                                     room.waitMoveSlot = target
-                                    sigrat()
-                                    logs(target)
+                                    discardPlayedCard()
+                                    logCard(target)
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 }
                             }
-                        } else if (card.target === utils.targets.selfOrSosed.id && [prevPLayer, nextPlayer, slot].includes(target) && gagagaTargetHand) {
+                        } else if (card.target === utils.targets.selfOrSosed.id && [prevPlayer, nextPlayer, slot].includes(target) && targetHand) {
                             if (card.id === utils.cardsDeck.karantin.id) {
                                 if ((isDoorMissing(target) && !room.karantin[target]) || slot === target) {
                                     room.target = target
                                     room.karantin[target] = 2
                                     state.playerHand[slot].splice(index, 1)
-                                    flags.selfKarantin = true
-                                    logs(target)
-                                    startObmen()
+                                    flags.quarantineOnSelf = true
+                                    logCard(target)
+                                    startExchange()
                                 }
                             }
                         } else if (
                             card.target === utils.targets.overSosed.id
                             && target !== room.currentPlayer
                             && !room.karantin[target]
-                            && gagagaTargetHand
+                            && targetHand
                         ) {
-                            const prevPrevPLayer = getNextPlayer(!room.invertDirection, prevPLayer)
+                            const prevPrevPlayer = getNextPlayer(!room.invertDirection, prevPlayer)
                             const nextNextPlayer = getNextPlayer(room.invertDirection, nextPlayer)
-                            if ([prevPrevPLayer, nextNextPlayer].includes(target) && card.id === utils.cardsDeck.dynamite.id) {
+                            if ([prevPrevPlayer, nextNextPlayer].includes(target) && card.id === utils.cardsDeck.dynamite.id) {
                                 let middle
-                                if (prevPrevPLayer === nextNextPlayer) {
-                                    middle = utils.shuffleArray([prevPLayer, nextPlayer])[0] // TODO: дать выбор направления игроку?
-                                } else if (target === prevPrevPLayer) {
-                                    middle = prevPLayer
+                                if (prevPrevPlayer === nextNextPlayer) {
+                                    middle = utils.shuffleArray([prevPlayer, nextPlayer])[0] // TODO: дать выбор направления игроку?
+                                } else if (target === prevPrevPlayer) {
+                                    middle = prevPlayer
                                 } else if (target === nextNextPlayer) {
                                     middle = nextPlayer
                                 } else {
-                                    pizdets()
+                                    endGameUnexpected()
                                 }
                                 removeDoor(middle, slot)
                                 removeDoor(target, middle)
                                 room.action = utils.cardsDeck.dynamite.id
                                 room.target = target
                                 room.waitMoveSlot = target
-                                sigrat()
-                                logs(target)
+                                discardPlayedCard()
+                                logCard(target)
                                 startTimer()
-                                update()
-                                updateState()
+                                sendCommonState()
+                                sendPersonalStates()
                             }
                         } else {
                             if (card.id === utils.cardsDeck.uporstvo.id) {
@@ -1391,27 +1393,27 @@ function init(wsServer, path) {
                                 if (drawn.length > 0) {
                                     room.action = utils.cardsDeck.uporstvo.id
                                     room.target = null
-                                    logs()
-                                    sigrat()
+                                    logCard()
+                                    discardPlayedCard()
                                     state.uporstvoCards = drawn
                                     state.showCard[slot] = drawn
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 }
                             } else if (card.id === utils.cardsDeck.glyadiPoStoronam.id) {
                                 room.invertDirection = !room.invertDirection
-                                logs()
-                                sigrat()
-                                startObmen()
+                                logCard()
+                                discardPlayedCard()
+                                startExchange()
                             } else if (card.id === utils.cardsDeck.viski.id) {
                                 room.showAllHand = state.playerHand[room.currentPlayer]
                                 room.action = utils.cardsDeck.viski.id
-                                logs()
-                                sigrat()
+                                logCard()
+                                discardPlayedCard()
                                 startTimer()
-                                update()
-                                updateState()
+                                sendCommonState()
+                                sendPersonalStates()
                             }
                         }
                     }
@@ -1421,63 +1423,63 @@ function init(wsServer, path) {
                         slot === room.target && [0, 1, 2, 3].includes(index)
                         && room.action === utils.cardsDeck.soblazn.id
                         && room.isObmenReady
-                        && obmenChekZarajeniy(slot, index, room.currentPlayer)
+                        && canOfferCard(slot, index, room.currentPlayer)
                     ) {
-                        obmenProcces(index)
+                        completeExchange(index)
                     }
                 },
                 'resolve-obmen': (slot, index) => {
                     if (slot === room.target && [0, 1, 2, 3].includes(index)) {
-                        if (room.isObmenReady && obmenChekZarajeniy(slot, index, room.currentPlayer)) {
+                        if (room.isObmenReady && canOfferCard(slot, index, room.currentPlayer)) {
                             room.gameLog.push({ actors: room.currentPlayer, act: 'resolve-obmenivatsa' })
-                            obmenProcces(index)
+                            completeExchange(index)
                         }
                     }
                 },
                 'vilojit-kartu-na-obmen': (slot, index) => {
                     // Положить карту на обмен можно только в фазе обмена.
-                    if (room.phase === 3 && slot === room.currentPlayer && [0, 1, 2, 3].includes(index) && obmenChekZarajeniy(slot, index, room.target)) {
+                    if (room.phase === 3 && slot === room.currentPlayer && [0, 1, 2, 3].includes(index) && canOfferCard(slot, index, room.target)) {
                         room.isObmenReady = true
                         state.obmenCardIndex = index
                         room.showAllHand = null
                         room.waitMoveSlot = room.target
                         room.gameLog.push({ actors: room.currentPlayer, act: 'start-obmenivatsa' })
                         startTimer()
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 },
                 'resolve-action': (slot, index) => {
-                    let gagagaTargetHand
+                    let targetHand
                     // Карту читаем, только когда номер верный: иначе обращение по индексу падает.
                     const card = [0, 1, 2, 3].includes(index) ? getHandCard(slot, index) : undefined
                     if (room.action !== utils.cardsDeck.uporstvo.id) {
-                        gagagaTargetHand = state.playerHand[room.target]
+                        targetHand = state.playerHand[room.target]
                     }
-                    if (card && slot === room.target && gagagaTargetHand) {
+                    if (card && slot === room.target && targetHand) {
                         // Новую карту игрок берёт до того, как сыгранная уйдёт в сброс:
                         // иначе при пустой колоде он тут же вытянет её же обратно.
-                        const sigrat = () => {
+                        const discardPlayedCard = () => {
                             state.playerHand[room.target].splice(index, 1)
-                            grabNewCard(room.target)
+                            drawToHand(room.target)
                             state.discard.push(card)
                         }
-                        const logsOne = () => {
+                        const logDefense = () => {
                             room.gameLog.push({ card: card, actors: [room.playerSlots[room.target]] })
                         }
                         if (room.action === utils.cardsDeck.ognemet.id) {
                             if (card.id === utils.cardsDeck.nikakogoShahlika.id) {
                                 room.waitMoveSlot = room.currentPlayer
-                                logsOne()
-                                sigrat()
-                                startObmen()
+                                logDefense()
+                                discardPlayedCard()
+                                startExchange()
                             }
                         } else if (room.action === utils.cardsDeck.menyaemsyaMestami.id || room.action === utils.cardsDeck.smativayUdochki.id) {
                             if (card.id === utils.cardsDeck.mneIZdesNePloha.id) {
                                 room.waitMoveSlot = room.currentPlayer
-                                sigrat()
-                                logsOne()
-                                startObmen()
+                                discardPlayedCard()
+                                logDefense()
+                                startExchange()
                             }
                         } else if (
                             room.phase === 3 || room.action === utils.cardsDeck.soblazn.id
@@ -1487,8 +1489,8 @@ function init(wsServer, path) {
                                 (card.id === utils.cardsDeck.mimo.id && room.target !== state.nechto)
                                 || (card.id === utils.cardsDeck.mimo.id && room.target === state.nechto && !state.zarajennie.includes(room.currentPlayer))
                             ) {
-                                logsOne()
-                                sigrat()
+                                logDefense()
+                                discardPlayedCard()
                                 room.target = getNextPlayer(room.invertDirection, room.target)
                                 if (
                                     isDoorMissing(room.target, getNextPlayer(!room.invertDirection, room.target))
@@ -1496,39 +1498,39 @@ function init(wsServer, path) {
                                 ) {
                                     room.waitMoveSlot = room.target
                                     startTimer()
-                                    update()
-                                    updateState()
+                                    sendCommonState()
+                                    sendPersonalStates()
                                 } else {
                                     endRound()
                                 }
                             } else if (card.id === utils.cardsDeck.strah.id) {
-                                sigrat()
-                                logsOne()
+                                discardPlayedCard()
+                                logDefense()
                                 state.showCard[room.target] = [state.playerHand[room.currentPlayer][state.obmenCardIndex]]
                                 room.action = utils.cardsDeck.strah.id
                                 room.waitMoveSlot = room.target
                                 startTimer()
-                                update()
-                                updateState()
+                                sendCommonState()
+                                sendPersonalStates()
                             } else if (card.id === utils.cardsDeck.netUjSpasibo.id) {
                                 room.waitMoveSlot = room.currentPlayer
-                                logsOne()
-                                sigrat()
+                                logDefense()
+                                discardPlayedCard()
                                 if (room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id) {
-                                    notEndRound()
+                                    restartExchange()
                                 } else {
                                     endRound()
                                 }
                             }
                         }
                     } else if (slot === room.currentPlayer && room.action === utils.cardsDeck.soblazn.id) {
-                        if (obmenChekZarajeniy(slot, index, room.target)) {
+                        if (canOfferCard(slot, index, room.target)) {
                             state.obmenCardIndex = index
                             room.isObmenReady = true
                             room.waitMoveSlot = room.target
                             startTimer()
-                            update()
-                            updateState()
+                            sendCommonState()
+                            sendPersonalStates()
 
                         }
                     } else if (room.action === utils.cardsDeck.uporstvo.id) {
@@ -1542,8 +1544,8 @@ function init(wsServer, path) {
                             room.action = null
                             state.showCard = {}
                             startTimer()
-                            update()
-                            updateState()
+                            sendCommonState()
+                            sendPersonalStates()
                         }
                     }
                 },
@@ -1563,7 +1565,7 @@ function init(wsServer, path) {
                             if (slot !== room.currentPlayer) return
                             iViEtoNazivaeteVecherinkoyPanika()
                             room.currentPanika = null
-                            startObmen()
+                            startExchange()
                         } else if (panika.id === utils.cardsDeck.razDva.id) {
                             if (slot === room.currentPlayer) razDvaPanika(target)
                         } else if (panika.id === utils.cardsDeck.ubiraysyaProch.id) {
@@ -1574,7 +1576,7 @@ function init(wsServer, path) {
                         } else if (panika.id === utils.cardsDeck.starieVerevki.id) {
                             if (slot === room.currentPlayer) starieVerevkiPanika()
                         } else if (panika.id === utils.cardsDeck.tolkoMejduNami.id) {
-                            if (slot === room.currentPlayer && target !== null && getSosedPlayers().includes(target)) {
+                            if (slot === room.currentPlayer && target !== null && getNeighbours().includes(target)) {
                                 tolkoMejduNamiPanika(slot, target)
                             }
                         } else if (panika.id === utils.cardsDeck.davaiDrujit.id) {
@@ -1588,24 +1590,24 @@ function init(wsServer, path) {
                             }
                             // Карты показывает тот, чей сейчас круг.
                             if (slot !== room.vremyaPriznaniySlot) return
-                            const showHand = [...new Set([index, index1, index2, index3].filter(index => index !== null))].sort((a, b) => a - b)
+                            const shownIndexes = [...new Set([index, index1, index2, index3].filter(index => index !== null))].sort((a, b) => a - b)
                             const playerHand = state.playerHand[room.vremyaPriznaniySlot]
-                            const zHand = playerHand.map((card, index) => card.id === utils.cardsDeck.zarajenie.id ? index : null).filter(index => index !== null)
+                            const infectionIndexes = playerHand.map((card, index) => card.id === utils.cardsDeck.zarajenie.id ? index : null).filter(index => index !== null)
                             if (
-                                showHand.length === 0
-                                || (showHand.length < 4 && zHand.length === 0)
-                                || !showHand.every(index => [0, 1, 2, 3].includes(index))
-                                || (zHand.length !== 0 && !zHand.some(index => showHand.includes(index)))
+                                shownIndexes.length === 0
+                                || (shownIndexes.length < 4 && infectionIndexes.length === 0)
+                                || !shownIndexes.every(index => [0, 1, 2, 3].includes(index))
+                                || (infectionIndexes.length !== 0 && !infectionIndexes.some(index => shownIndexes.includes(index)))
                             ) {
                                 return
                             }
-                            room.showAllHand = showHand.map(index => playerHand[index])
-                            if (zHand.length > 0 || room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer)) {
-                                flags.vremyaPriznaniyEnd = true
+                            room.showAllHand = shownIndexes.map(index => playerHand[index])
+                            if (infectionIndexes.length > 0 || room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer)) {
+                                flags.confessionsFinished = true
                             }
                             startTimer()
-                            update()
-                            updateState()
+                            sendCommonState()
+                            sendPersonalStates()
                         } else if (panika.id === utils.cardsDeck.tsepnayaReaksia.id) {
                             if ([0, 1, 2, 3].includes(index))
                                 tsepnayaReaksiaPanika(slot, index)
@@ -1613,7 +1615,7 @@ function init(wsServer, path) {
                             if (slot === room.currentPlayer) triChetyrePanika()
                         } else if (panika.id === utils.cardsDeck.uups.id) {
                             if (slot === room.currentPlayer && !room.showAllHand) {
-                                uuupsPanika()
+                                uupsPanika()
                             }
                         } else if (panika.id === utils.cardsDeck.svidanieVSlepuyu.id) {
                             // Карту читаем, только когда номер верный: иначе обращение по индексу падает.
@@ -1621,7 +1623,7 @@ function init(wsServer, path) {
                                 const card = getHandCard(slot, index)
                                 if (
                                     card.id !== utils.cardsDeck.nechto.id &&
-                                    (card.id !== utils.cardsDeck.zarajenie.id || !state.zarajennie.includes(slot) || calcZarajenieCount(slot) > 1)
+                                    (card.id !== utils.cardsDeck.zarajenie.id || !state.zarajennie.includes(slot) || countInfections(slot) > 1)
                                 ) {
                                     svidanieVSlepuyuPanika(slot, index)
                                 }
@@ -1642,9 +1644,9 @@ function init(wsServer, path) {
                 'abort-game': (user) => {
                     if (user === room.hostId) {
                         if (room.phase === 0) {
-                            resetStol()
-                            update()
-                            updateState()
+                            resetTable()
+                            sendCommonState()
+                            sendPersonalStates()
                         } else {
                             endGame()
                         }
@@ -1653,7 +1655,7 @@ function init(wsServer, path) {
                 'toggle-lock': (user) => {
                     if (user === room.hostId) {
                         room.teamsLocked = !room.teamsLocked
-                        update()
+                        sendCommonState()
                     }
                 },
                 'players-join': (user, slot) => {
@@ -1663,22 +1665,22 @@ function init(wsServer, path) {
                         }
                         room.playerSlots[slot] = user
                         room.spectators.delete(user)
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 },
                 'start-with-nechto': (user) => {
                     if (room.hostId === user && room.phase === 0) {
                         room.startWithNechto = !room.startWithNechto
-                        update()
+                        sendCommonState()
                     }
                 },
                 'spectators-join': (user) => {
                     if (!room.teamsLocked && ~room.playerSlots.indexOf(user)) {
                         room.playerSlots[room.playerSlots.indexOf(user)] = null
                         room.spectators.add(user)
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 },
                 'give-host': (user, playerId) => {
@@ -1686,26 +1688,26 @@ function init(wsServer, path) {
                     if (room.hostId === user && playerId && user !== playerId && playerId in room.playerNames) {
                         room.hostId = playerId
                         this.emit('host-changed', user, playerId)
-                        update()
+                        sendCommonState()
                     }
                 },
                 'remove-player': (user, playerId) => {
                     if (room.hostId === user && playerId !== null) {
                         removePlayer(playerId)
-                        update()
-                        updateState()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 },
                 'update-avatar': (user, id) => {
                     room.playerAvatars[user] = id
-                    update()
+                    sendCommonState()
                 },
                 'shuffle-players': (user) => {
                     if (room.hostId === user && room.phase === 0) {
-                        shufflePlayerSLots()
-                        resetStol()
-                        update()
-                        updateState()
+                        shufflePlayerSlots()
+                        resetTable()
+                        sendCommonState()
+                        sendPersonalStates()
                     }
                 },
                 'toggle-pause': (user) => {
@@ -1714,7 +1716,7 @@ function init(wsServer, path) {
                         if (!room.paused) {
                             startTimer()
                         }
-                        update()
+                        sendCommonState()
                     }
                 },
                 'set-timer': (user, smallTimer, bigTimer) => {
@@ -1723,7 +1725,7 @@ function init(wsServer, path) {
                     if (user === room.hostId && inRange(smallTimer, 5, 69) && inRange(bigTimer, 10, 99)) {
                         room.smallTimer = smallTimer
                         room.bigTimer = bigTimer
-                        update()
+                        sendCommonState()
                     }
                 },
                 'set-promo': (user, lovecraft, necronomicon, dynamite) => {
@@ -1731,7 +1733,7 @@ function init(wsServer, path) {
                         room.promo.lovecraft = Boolean(lovecraft)
                         room.promo.necronomicon = Boolean(necronomicon)
                         room.promo.dynamite = Boolean(dynamite)
-                        update()
+                        sendCommonState()
                     }
                 },
             }
