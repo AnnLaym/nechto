@@ -31,6 +31,14 @@ describe('Журнал игры', () => {
         expect(entry.text()).toContain('УУПС')
     })
 
+    it('смерть от «Заражений» подписана словами, а не ключом словаря', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ smetKrinj: 'smetKrinj', actors: ['p3'] }] })
+        const entry = screen.wrapper.get('.bodyLog .messageCard')
+        expect(entry.text()).toContain('p3')
+        expect(entry.text()).toContain('умирает от кринжа')
+    })
+
     it('кнопка сворачивает и разворачивает журнал', async () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ action: 'grab-card', actors: ['p2'] }] })

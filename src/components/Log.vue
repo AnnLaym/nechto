@@ -18,7 +18,7 @@
             </span>
             <span v-if="message.smetKrinj" class="messageCard">
                 <LogActor :user="message.actors?.[0]" />
-                {{ getActionLog('smetKring') }}
+                {{ getActionLog('smertKring') }}
             </span>
         </div>
     </div>
