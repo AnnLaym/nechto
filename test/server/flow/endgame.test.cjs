@@ -104,6 +104,67 @@ describe('Выбывание от «Заражения»', () => {
         assert.equal(h.isAlive('p1'), true)
         assert.equal(h.isInfected(neighbour), true, 'обмен прошёл: сосед получил «Заражение» от Нечто')
     })
+
+    test('обмен: цель, не бывшая заражённой, получила от Нечто третью карту «Заражение» — заражается и выбывает', () => {
+        const h = started().fresh({ hands: { p1: [z(0), 'analiz', 'topor', 'viski'], p2: [z(1), z(2), 'strah', 'mimo'] }, roles: { nechto: 'p1' } })
+        const neighbour = h.nextOf('p1')
+        h.toExchange()
+        h.put('p1', 'zarajenie')
+        h.answer(neighbour, 'strah')
+        assert.equal(h.isAlive(neighbour), false)
+        assert.deepEqual(h.game.state.umerZarajennim, [h.slot(neighbour)])
+        assert.deepEqual(h.alive(), ['p1', 'p3', 'p4'])
+        assert.equal(h.userAt(h.common().currentPlayer), 'p3')
+    })
+
+    test('обмен: ходящий, получивший от Нечто третью карту «Заражение», выбывает, ход уходит следующему', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), 'topor', 'viski'], p2: [z(2), 'analiz', 'strah', 'mimo'] }, roles: { nechto: 'p2' } })
+        h.toExchange()
+        h.put('p1', 'topor')
+        h.answer('p2', 'zarajenie')
+        assert.equal(h.isAlive('p1'), false)
+        assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p1')])
+        assert.deepEqual(h.alive(), ['p2', 'p3', 'p4'])
+        assert.equal(h.userAt(h.common().currentPlayer), 'p2')
+    })
+
+    test('Нечто с четырьмя «Заражениями» в руке не выбывает', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), z(2), z(3)], p2: [z(4), z(5), 'analiz', 'strah'] }, roles: { nechto: 'p1', infected: ['p2'] } })
+        h.toExchange()
+        h.put('p1', 'zarajenie')
+        h.answer('p2', 'zarajenie')
+        assert.equal(h.hand('p1').filter(id => id === 'zarajenie').length, 4)
+        assert.equal(h.isAlive('p1'), true)
+        assert.equal(h.common().phase, 1, 'партия продолжается')
+    })
+
+    test('третью «Заражение» из колоды можно сбросить: игрок жив и допущен до обмена', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), 'topor', 'viski'] }, deck: [z(2), 'podozrenie', 'analiz', 'topor', 'viski', 'karantin'] })
+        h.toPlay()
+        assert.deepEqual(h.hand('p1'), ['zarajenie', 'zarajenie', 'topor', 'viski', 'zarajenie'])
+        assert.equal(h.isAlive('p1'), true, 'во время своего хода с тремя картами ещё жив')
+        h.act('p1', 'drop-card', 4)
+        assert.deepEqual(h.hand('p1'), ['zarajenie', 'zarajenie', 'topor', 'viski'])
+        assert.equal(h.common().phase, 3, 'допущен до обмена')
+        h.put('p1', 'topor')
+        h.answer(h.nextOf('p1'), 'analiz')
+        assert.equal(h.isAlive('p1'), true)
+    })
+
+    test('третью «Заражение» из «Упорства» можно сбросить: заражённый игрок жив и допущен до обмена', () => {
+        const h = started().fresh({ hands: { p1: [z(0), z(1), 'topor', 'uporstvo'] }, roles: { infected: ['p1'] }, deck: ['karantin', z(2), 'podozrenie', 'analiz', 'topor', 'viski'] })
+        h.toPlay()
+        h.play('p1', 'uporstvo')
+        h.choose('p1', 0)
+        assert.deepEqual(h.hand('p1'), ['zarajenie', 'zarajenie', 'topor', 'karantin', 'zarajenie'])
+        assert.equal(h.isAlive('p1'), true, 'во время своего хода с тремя картами ещё жив')
+        h.act('p1', 'drop-card', 4)
+        assert.deepEqual(h.hand('p1'), ['zarajenie', 'zarajenie', 'topor', 'karantin'])
+        assert.equal(h.common().phase, 3, 'допущен до обмена')
+        h.put('p1', 'topor')
+        h.answer(h.nextOf('p1'), 'analiz')
+        assert.equal(h.isAlive('p1'), true)
+    })
 })
 
 test('Победа Нечто: последний незаражённый заразился — игра окончена', () => {
