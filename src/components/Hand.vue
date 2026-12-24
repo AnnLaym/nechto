@@ -5,12 +5,7 @@
             <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
                 <Card
                     :card="card"
-                    :selected="
-                        service.selectedCard.value === index ||
-                        service.selectedZabivchivost1.value === index ||
-                        service.selectedZabivchivost2.value === index ||
-                        service.selectedZabivchivost3.value === index
-                    " />
+                    :selected="service.selectedCard.value === index || service.extraSelection.value.includes(index)" />
             </div>
         </template>
     </div>
@@ -32,40 +27,15 @@
                 (state.value.userSlot === state.value.currentPlayer || state.value.userSlot === state.value.target || state.value.userSlot === state.value.vremyaPriznaniySlot)) ||
             (state.value.phase === 2 && !state.value.readyPlayers[state.value.userSlot!] && state.value.currentPanika && state.value.currentPanika.id == 'tsepnayaReaksia')
         ) {
-            if ((state.value.currentPanika?.id !== 'zabivchivost' && state.value.currentPanika?.id !== 'vremyaPriznaniy') || !state.value.currentPanika) {
+            const panic = state.value.currentPanika?.id
+            if (panic === 'zabivchivost') {
+                // «Забывчивость»: выбираются три карты руки.
+                service.toggleForPanic(index, false)
+            } else if (panic === 'vremyaPriznaniy' && state.value.userSlot === state.value.vremyaPriznaniySlot) {
+                // «Время признаний»: тот, чей круг, показывает до четырёх карт.
+                service.toggleForPanic(index, true)
+            } else if (panic !== 'vremyaPriznaniy') {
                 service.selectedCard.value = service.selectedCard.value === index ? null : index
-            } else if (state.value.currentPanika?.id === 'vremyaPriznaniy' && state.value.userSlot === state.value.vremyaPriznaniySlot) {
-                if (service.selectedCard.value === index) {
-                    service.selectedCard.value = null
-                } else if (service.selectedZabivchivost1.value === index) {
-                    service.selectedZabivchivost1.value = null
-                } else if (service.selectedZabivchivost2.value === index) {
-                    service.selectedZabivchivost2.value = null
-                } else if (service.selectedZabivchivost3.value === index) {
-                    service.selectedZabivchivost3.value = null
-                } else if (service.selectedCard.value === null) {
-                    service.selectedCard.value = index
-                } else if (service.selectedZabivchivost1.value === null) {
-                    service.selectedZabivchivost1.value = index
-                } else if (service.selectedZabivchivost2.value === null) {
-                    service.selectedZabivchivost2.value = index
-                } else if (service.selectedZabivchivost3.value === null) {
-                    service.selectedZabivchivost3.value = index
-                }
-            } else if (state.value.currentPanika?.id === 'zabivchivost') {
-                if (service.selectedZabivchivost1.value === index) {
-                    service.selectedZabivchivost1.value = null
-                } else if (service.selectedZabivchivost2.value === index) {
-                    service.selectedZabivchivost2.value = null
-                } else if (service.selectedZabivchivost3.value === index) {
-                    service.selectedZabivchivost3.value = null
-                } else if (service.selectedZabivchivost1.value === null) {
-                    service.selectedZabivchivost1.value = index
-                } else if (service.selectedZabivchivost2.value === null) {
-                    service.selectedZabivchivost2.value = index
-                } else if (service.selectedZabivchivost3.value === null) {
-                    service.selectedZabivchivost3.value = index
-                }
             }
         }
     }

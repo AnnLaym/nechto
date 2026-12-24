@@ -2,45 +2,12 @@
     <div ref="bodyLog" class="bodyLog" @scroll="handleScroll()">
         <div v-if="scrolledUp" class="startScroll" @click="resumeScroll()">лог на паузе</div>
         <div v-for="(message, index) in state.gameLog" :key="index" class="message">
-            <span v-if="message.action && !message.panika" class="messageCard">
-                <span
-                    v-if="message.actors?.[0]"
-                    :style="{
-                        color: colors[state.playerSlots.indexOf(message.actors?.[0])],
-                    }"
-                    class="actor">
-                    {{ state.playerNames[message.actors[0]] }}
-                </span>
-                <span>{{ getActionLog(message.action) }}</span>
-                <span v-if="!message.nechto && message.action === 'start-game'">{{ getActionLog('bez-nechto') }}</span>
-                <span v-if="message.nechto && message.action === 'start-game'">{{ getActionLog('s-nechto') }}</span>
-                <span
-                    v-if="message.actors?.[1]"
-                    :style="{
-                        color: colors[state.playerSlots.indexOf(message.actors?.[1])],
-                    }"
-                    class="actor">
-                    {{ state.playerNames[message.actors[1]] }}
-                </span>
-            </span>
-            <span v-else-if="message.card && !message.panika" class="messageCard">
-                <span
-                    v-if="message.actors?.[0]"
-                    :style="{
-                        color: colors[state.playerSlots.indexOf(message.actors?.[0])],
-                    }"
-                    class="actor">
-                    {{ state.playerNames[message.actors[0]] }}
-                </span>
-                <span>{{ getCardLog(message.card.id) }}</span>
-                <span
-                    v-if="message.actors?.[1]"
-                    :style="{
-                        color: colors[state.playerSlots.indexOf(message.actors?.[1])],
-                    }"
-                    class="actor">
-                    {{ state.playerNames[message.actors[1]] }}
-                </span>
+            <!-- Обычная запись: кто и что сделал, либо начало партии или хода -->
+            <span v-if="(message.action || message.card) && !message.panika" class="messageCard">
+                <LogActor :user="message.actors?.[0]" />
+                <span>{{ message.card ? getCardLog(message.card.id) : getActionLog(message.action!) }}</span>
+                <span v-if="message.action === 'start-game'">{{ getActionLog(message.nechto ? 's-nechto' : 'bez-nechto') }}</span>
+                <LogActor :user="message.actors?.[1]" />
                 <span v-if="message.card" class="podskazkaLoga">
                     <Card :v-loge="true" :card="message.card" />
                 </span>
@@ -50,15 +17,8 @@
                 <Card :v-loge="true" :card="message.card" />
             </span>
             <span v-if="message.smetKrinj" class="messageCard">
-                <span
-                    v-if="message.actors?.[0]"
-                    :style="{
-                        color: colors[state.playerSlots.indexOf(message.actors?.[0])],
-                    }"
-                    class="actor">
-                    {{ state.playerNames[message.actors?.[0]] }}
-                </span>
-                {{ getActionLog('smertKring') }}
+                <LogActor :user="message.actors?.[0]" />
+                {{ getActionLog('smetKring') }}
             </span>
         </div>
     </div>
@@ -70,6 +30,7 @@
     import { getActionLog, getCardLog, getButtonLabel } from '../log'
     import { useNechtoState } from '../service'
     import Card from './Card.vue'
+    import LogActor from './LogActor.vue'
 
     const bodyLog = ref<HTMLElement>()
     const scrolledUp = ref(false)
@@ -95,8 +56,6 @@
             scrollBottom()
         }
     })
-
-    const colors = ['#B24A7C', '#A32A2A', '#653E29', '#C38144', '#BDB35B', '#6BB95E', '#29572B', '#227A80', '#898989', '#318FC5', '#2C3E7C', '#543B89']
 </script>
 
 <style scoped>

@@ -3,6 +3,7 @@ import { ReactAppWindow } from './react-common'
 import { playStateSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
+const DEFAULT_AVATAR = '/nechto/img/defaultAvatar.png'
 
 export type User = string
 export type Slot = number
@@ -103,33 +104,78 @@ export interface NechtoState {
 }
 
 declare const window: ReactAppWindow<NechtoState>
-export const commonRoom = () => window.commonRoom
+
+const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
+let stateMaintained = false
+let nechtoService: ReturnType<typeof createNechtoService> | undefined
+
+// Аватар игрока; если своего нет — картинка по умолчанию.
+export function avatarUrl(user: User) {
+    return window.commonRoom.getPlayerAvatarURL(user) || DEFAULT_AVATAR
+}
+
+// Имя игрока по его id.
+export function playerName(user: User | undefined): string {
+    return (user !== undefined && nechtoState.value.playerNames[user]) || ''
+}
+
+// Имя игрока, который занимает место за столом.
+export function playerNameAt(slot: Slot | null | undefined): string {
+    const user = slot === null || slot === undefined ? null : nechtoState.value.playerSlots[slot]
+    return user === null ? '' : playerName(user)
+}
+
 export function useNechtoService() {
     if (!nechtoService) nechtoService = createNechtoService()
     return nechtoService
 }
 export type UserLang = 'ua' | 'ru' | 'en'
 export const userLang: Ref<UserLang> = ref(localStorage.userLang || 'ru')
+// Языки идут по кругу: украинский, русский, английский.
+const NEXT_LANGUAGE: Record<UserLang, UserLang> = { ua: 'ru', ru: 'en', en: 'ua' }
 export function cycleLanguage() {
-    switch (userLang.value) {
-        case 'ua':
-            userLang.value = 'ru'
-            break
-        case 'ru':
-            userLang.value = 'en'
-            break
-        case 'en':
-            userLang.value = 'ua'
-            break
-        default:
-            break
-    }
+    const next = NEXT_LANGUAGE[userLang.value]
+    // Незнакомое значение из хранилища не трогаем.
+    if (next) userLang.value = next
     localStorage.userLang = userLang.value
 }
 
 export function createNechtoService() {
     const socket = window.socket.of(GAME_CHANNEL)
+    // Что игрок выбрал на экране: карту в руке, цель и до трёх карт для «Паник» с выбором нескольких карт.
+    const selectedCard = ref<number | null>(null)
+    const selectedTarget = ref<Slot | null>(null)
+    const extraSelection = ref<(number | null)[]>([null, null, null])
+    const clearCards = () => {
+        selectedCard.value = null
+        extraSelection.value = [null, null, null]
+    }
     return {
+        selectedCard,
+        selectedTarget,
+        extraSelection,
+        clearCards,
+        // Снять выбор карт и цели.
+        clearSelection: () => {
+            clearCards()
+            selectedTarget.value = null
+        },
+        // Клик по карте в «Панике», где выбирают несколько: повторный клик снимает выделение,
+        // иначе карта занимает первое свободное место. Основное место — карта, которая выбирается и в обычном ходу.
+        toggleForPanic: (index: number, useMainCard: boolean) => {
+            const places = useMainCard ? [selectedCard.value, ...extraSelection.value] : [...extraSelection.value]
+            const chosen = places.indexOf(index)
+            if (chosen !== -1) {
+                places[chosen] = null
+            } else {
+                const free = places.indexOf(null)
+                if (free !== -1) places[free] = index
+            }
+            const [main, ...extra] = places
+            if (useMainCard) selectedCard.value = main
+            extraSelection.value = useMainCard ? extra : places
+        },
+
         toggleLock: () => socket.emit('toggle-lock'),
         dropCard: (index: number) => socket.emit('drop-card', index),
         playCard: (index: number, target?: null | Slot) => socket.emit('play-card', index, target),
@@ -138,8 +184,11 @@ export function createNechtoService() {
         offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
         resolvePassAction: () => socket.emit('resolve-pass-action'),
-        panicAction: (index: number | null, target?: Slot | null, index1?: number | null, index2?: number | null, index3?: number | null) =>
-            socket.emit('panic-action', target, index, index1, index2, index3),
+        // Событие всегда несёт пять аргументов: незаданные номера карт заменяются на null.
+        panicAction: (index: number | null, target?: Slot | null, ...extra: (number | null)[]) => {
+            const [first = null, second = null, third = null] = extra
+            socket.emit('panic-action', target, index, first, second, third)
+        },
         startGame: () => socket.emit('start-game'),
         abortGame: () => socket.emit('abort-game'),
         playersJoin: (target: Slot) => socket.emit('players-join', target),
@@ -148,11 +197,6 @@ export function createNechtoService() {
         giveHost: (target: User) => socket.emit('give-host', target),
         setRoomMode: () => socket.emit('set-room-mode', false),
         startWithNechto: () => socket.emit('start-with-nechto'),
-        selectedCard: ref<number | null>(null),
-        selectedTarget: ref<Slot | null>(null),
-        selectedZabivchivost1: ref<Slot | null>(null),
-        selectedZabivchivost2: ref<Slot | null>(null),
-        selectedZabivchivost3: ref<Slot | null>(null),
         changeName: (name: string) => socket.emit('change-name', name),
         soblaznResolve: (index: number) => socket.emit('resolve-soblazn', index),
         shufflePlayers: () => socket.emit('shuffle-players'),
@@ -161,11 +205,10 @@ export function createNechtoService() {
         setPromo: (lovecraft: boolean, necronomicon: boolean, dynamite: boolean) => socket.emit('set-promo', lovecraft, necronomicon, dynamite),
     }
 }
-const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
-let stateMaintained = false
-let nechtoService: ReturnType<typeof createNechtoService> | undefined
-const saved = localStorage.getItem('offZvuk')
-export const soundOff = ref(saved !== null ? saved === 'true' : false)
+
+// Ключ localStorage оставлен прежним: по нему игроки уже сохранили настройку звука.
+const savedSoundOff = localStorage.getItem('offZvuk')
+export const soundOff = ref(savedSoundOff !== null ? savedSoundOff === 'true' : false)
 
 export function toggleSound() {
     soundOff.value = !soundOff.value
@@ -190,63 +233,38 @@ function maintainState() {
                 userId: window.gameApp.userId,
             }
         })
-        watch(nechtoState, (state, prevState) => {
+        watch(nechtoState, (state, before) => {
             if (!nechtoService) return
-            if (nechtoService?.selectedCard.value !== null) {
-                if (prevState.target === prevState.userSlot && state.target !== state.userSlot) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.currentPlayer === prevState.userSlot && state.currentPlayer !== state.userSlot) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.phase === 2 && state.phase === 3) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (!prevState.showAllHand && state.showAllHand) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (!prevState.chekCards && state.chekCards) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.currentPanika && !state.currentPanika) {
-                    nechtoService.selectedCard.value = null
-                    nechtoService.selectedZabivchivost1.value = null
-                    nechtoService.selectedZabivchivost2.value = null
-                    nechtoService.selectedZabivchivost3.value = null
-                }
-                if (state.phase === 1) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.cards !== state.cards) {
-                    nechtoService.selectedCard.value = null
-                }
-            } else if (
-                nechtoService.selectedZabivchivost1.value !== null ||
-                nechtoService.selectedZabivchivost2.value !== null ||
-                nechtoService.selectedZabivchivost3.value !== null
-            ) {
-                if (prevState.currentPanika && !state.currentPanika) {
-                    nechtoService.selectedCard.value = null
-                    nechtoService.selectedZabivchivost1.value = null
-                    nechtoService.selectedZabivchivost2.value = null
-                    nechtoService.selectedZabivchivost3.value = null
+            const service = nechtoService
+            // Ход или роль цели ушла от игрока к другому.
+            const turnPassed =
+                (before.target === before.userSlot && state.target !== state.userSlot) ||
+                (before.currentPlayer === before.userSlot && state.currentPlayer !== state.userSlot)
+            const panicOver = Boolean(before.currentPanika && !state.currentPanika)
+            const hasPanicCards = service.extraSelection.value.some((index) => index !== null)
+
+            // Выбор карт снимается, когда игроку больше нечего в них выбирать.
+            if (service.selectedCard.value !== null || hasPanicCards) {
+                if (
+                    turnPassed ||
+                    (before.phase === 2 && state.phase === 3) ||
+                    (!before.showAllHand && state.showAllHand) ||
+                    (!before.chekCards && state.chekCards) ||
+                    panicOver ||
+                    state.phase === 1 ||
+                    before.cards !== state.cards
+                ) {
+                    service.selectedCard.value = null
                 }
             }
-            if (nechtoService?.selectedTarget.value !== null) {
-                if (prevState.target === prevState.userSlot && state.target !== state.userSlot) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.currentPlayer === prevState.userSlot && state.currentPlayer !== state.userSlot) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.phase === 1 && state.phase === 2) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.phase === 2 && state.phase === 3) {
-                    nechtoService.selectedTarget.value = null
+            if (panicOver) service.extraSelection.value = [null, null, null]
+
+            if (service.selectedTarget.value !== null) {
+                if (turnPassed || (before.phase === 1 && state.phase === 2) || (before.phase === 2 && state.phase === 3)) {
+                    service.selectedTarget.value = null
                 }
             }
-            playStateSounds(prevState, state)
+            playStateSounds(before, state)
         })
     }
 }

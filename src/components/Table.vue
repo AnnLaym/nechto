@@ -1,12 +1,10 @@
 <template>
-    <div class="stol" :style="!state.invertDirection ? 'background-image: url(/nechto/img/tableClockwise.png)' : 'background-image: url(/nechto/img/tableCounterclockwise.png)'">
+    <div class="stol" :style="{ backgroundImage: state.invertDirection ? COUNTERCLOCKWISE_TABLE : CLOCKWISE_TABLE }">
         <div class="top">
             <div class="deki">
                 <div class="deka-wrapper" style="position: relative; display: inline-block">
                     <div
-                        :style="{
-                            'background-image': state.isNextCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/cardBack.png)`,
-                        }"
+                        :style="{ backgroundImage: state.isNextCardPanika ? PANIC_PICTURE : CARD_BACK }"
                         class="deka"
                         @click="state.phase !== 0 && (showCardList = !showCardList)">
                         <div class="deka-count" title="Deck">{{ state.deckSize }}</div>
@@ -23,11 +21,7 @@
                         </ul>
                     </div>
                 </div>
-                <div
-                    :style="{
-                        'background-image': state.isPrevCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/cardBack.png)`,
-                    }"
-                    class="deka">
+                <div :style="{ backgroundImage: state.isPrevCardPanika ? PANIC_PICTURE : CARD_BACK }" class="deka">
                     <div class="deka-count" title="Discard">{{ state.discardSize }}</div>
                 </div>
             </div>
@@ -240,10 +234,10 @@
                         {{ getButtonLabel('cards') }}
                     </span>
                     <span v-if="state.currentPanika?.id === 'tolkoMejduNami' || state.action === 'podozrenie' || state.action === 'analiz' || state.action === 'lovecraft'">
-                        {{ state.playerNames[state.playerSlots[state.target!]!] }}
+                        {{ playerNameAt(state.target) }}
                     </span>
                     <span v-else-if="state.currentPanika?.id !== 'tolkoMejduNami'">
-                        {{ state.playerNames[state.playerSlots[state.currentPlayer!]!] }}
+                        {{ playerNameAt(state.currentPlayer) }}
                     </span>
                 </div>
                 <div v-if="state.chekCards?.length" class="uporstvo1">
@@ -260,8 +254,8 @@
                     <span v-if="state.showAllHand?.length !== undefined">
                         {{
                             state.currentPanika?.id === 'vremyaPriznaniy'
-                                ? state.playerNames[state.playerSlots[state.vremyaPriznaniySlot!]!]
-                                : state.playerNames[state.playerSlots[state.currentPlayer!]!]
+                                ? playerNameAt(state.vremyaPriznaniySlot)
+                                : playerNameAt(state.currentPlayer)
                         }}
                     </span>
                 </div>
@@ -278,19 +272,10 @@
                 "
                 class="uporstvo1">
                 <!--TODO: сделать рамку для карточек-->
-                <div
-                    class="uporstvo1 pizda"
-                    :style="{
-                        'background-image': `url(/nechto/cards/cardBack.png)`,
-                    }" />
+                <div class="uporstvo1 pizda" :style="CARD_BACK" />
             </div>
             <div v-if="state.action === 'uporstvo' && state.userSlot !== state.currentPlayer" class="uporstvo1">
-                <div
-                    v-for="position in [0, 1, 2]" :key="position"
-                    class="uporstvo1 pizda"
-                    :style="{
-                        'background-image': `url(/nechto/cards/cardBack.png)`,
-                    }" />
+                <div v-for="position in [0, 1, 2]" :key="position" class="uporstvo1 pizda" :style="CARD_BACK" />
             </div>
             <div
                 v-if="
@@ -298,12 +283,7 @@
                     ((state.action === 'analiz' || state.action === 'lovecraft') && state.userSlot !== state.currentPlayer)
                 "
                 class="uporstvo1">
-                <div
-                    v-for="position in [0, 1, 2, 3]" :key="position"
-                    class="uporstvo1 pizda"
-                    :style="{
-                        'background-image': `url(/nechto/cards/cardBack.png)`,
-                    }" />
+                <div v-for="position in [0, 1, 2, 3]" :key="position" class="uporstvo1 pizda" :style="CARD_BACK" />
             </div>
         </div>
     </div>
@@ -312,11 +292,16 @@
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
     import { getCardName, getButtonLabel } from '../log'
-    import { useNechtoService, useNechtoState } from '../service'
+    import { playerNameAt, useNechtoService, useNechtoState } from '../service'
     import Card from './Card.vue'
 
     const service = useNechtoService()
     const state = useNechtoState()
+
+    const CARD_BACK = 'url(/nechto/cards/cardBack.png)'
+    const PANIC_PICTURE = 'url(/nechto/cards/panika.png)'
+    const CLOCKWISE_TABLE = 'url(/nechto/img/tableClockwise.png)'
+    const COUNTERCLOCKWISE_TABLE = 'url(/nechto/img/tableCounterclockwise.png)'
 
     const showCardList = ref(false)
 
@@ -327,18 +312,13 @@
     }
 
     function showCardsInConfessions() {
-        service.panicAction(service.selectedCard.value, null, service.selectedZabivchivost1.value, service.selectedZabivchivost2.value, service.selectedZabivchivost3.value)
-        service.selectedCard.value = null
-        service.selectedZabivchivost1.value = null
-        service.selectedZabivchivost2.value = null
-        service.selectedZabivchivost3.value = null
+        service.panicAction(service.selectedCard.value, null, ...service.extraSelection.value)
+        service.clearCards()
     }
 
     function dropInForgetfulness() {
-        service.panicAction(null, null, service.selectedZabivchivost1.value, service.selectedZabivchivost2.value, service.selectedZabivchivost3.value)
-        service.selectedZabivchivost1.value = null
-        service.selectedZabivchivost2.value = null
-        service.selectedZabivchivost3.value = null
+        service.panicAction(null, null, ...service.extraSelection.value)
+        service.clearCards()
     }
 
     function playCardClick() {

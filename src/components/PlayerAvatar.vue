@@ -23,7 +23,7 @@
                     <i class="material-icons">person</i>
                 </div>
             </div>
-            <img :src="commonRoom().getPlayerAvatarURL(state.playerSlots[slot]!) || '/nechto/img/defaultAvatar.png'" class="otdelnii" />
+            <img :src="avatarUrl(state.playerSlots[slot]!)" class="otdelnii" />
             <img v-if="state.nechto === slot" :src="'/nechto/img/nechto.png'" class="umer" />
             <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="umer" />
             <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/dead.png'" class="umer" />
@@ -36,7 +36,7 @@
 
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
-    import { commonRoom, Slot, useNechtoState } from '../service'
+    import { avatarUrl, Slot, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const UPDATE_INTERVAL = 50

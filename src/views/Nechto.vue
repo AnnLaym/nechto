@@ -10,21 +10,21 @@
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
                 <i class="material-icons timer-icon">timer</i>
-                <input :value="localSmallTimer" type="number" min="5" max="99" @input="onSmallTimerChange($event)" />
+                <input :value="localSmallTimer" type="number" min="5" max="99" @input="onTimerChange('small', $event)" />
                 <i class="material-icons timer-icon">hourglass_full</i>
-                <input :value="localBigTimer" type="number" min="10" max="99" @input="onBigTimerChange($event)" />
+                <input :value="localBigTimer" type="number" min="10" max="99" @input="onTimerChange('big', $event)" />
             </div>
         </div>
         <div v-if="promoMenu" class="promo-popup">
             <div class="promo-list">
-                <button class="card-btn" :class="{ active: promo.lovecraft }" :title="getActionLog('players', 6)" @click="togglePromoCard('lovecraft')">
-                    {{ getCardName('lovecraft') }}
-                </button>
-                <button class="card-btn" :class="{ active: promo.necronomicon }" :title="getActionLog('players', 10)" @click="togglePromoCard('necronomicon')">
-                    {{ getCardName('necronomicon') }}
-                </button>
-                <button class="card-btn" :class="{ active: promo.dynamite }" :title="getActionLog('players', 8)" @click="togglePromoCard('dynamite')">
-                    {{ getCardName('dynamite') }}
+                <button
+                    v-for="card in PROMO_CARDS"
+                    :key="card.id"
+                    class="card-btn"
+                    :class="{ active: state.promo[card.id] }"
+                    :title="getActionLog('players', card.fromPlayers)"
+                    @click="togglePromoCard(card.id)">
+                    {{ getCardName(card.id) }}
                 </button>
             </div>
         </div>
@@ -58,108 +58,62 @@
         },
     )
 
-    const buttons = computed<HostMenuButton[]>(() => {
-        return [
-            {
-                icon: 'store',
-                onClick: () => {
-                    closePopups()
-                    service.setRoomMode()
-                },
-            },
-            {
-                icon: 'language',
-                onClick: () => {
-                    closePopups()
-                    cycleLanguage()
-                },
-            },
-            {
-                icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open',
-                onClick: async () => {
-                    closePopups()
-                    service.toggleLock()
-                },
-            },
-            {
-                icon: 'play_arrow',
-                onClick: () => {
-                    closePopups()
-                    service.startGame()
-                },
-            },
-            {
-                icon: 'stop_circle',
-                onClick: () => {
-                    closePopups()
-                    service.abortGame()
-                },
-            },
-            {
-                icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
-                onClick: () => {
-                    closePopups()
-                    service.startWithNechto()
-                },
-            },
-            {
-                icon: soundOff.value ? 'volume_off' : 'volume_up',
-                onClick: () => {
-                    closePopups()
-                    toggleSound()
-                },
-            },
-            {
-                icon: 'shuffle',
-                onClick: () => {
-                    closePopups()
-                    service.shufflePlayers()
-                },
-            },
-            {
-                icon: 'pause_circle_filled',
-                onClick: () => {
-                    closePopups()
-                    service.pauseGame()
-                },
-            },
-            {
-                icon: 'timer',
-                onClick: () => {
-                    closePopups('timer')
-                    showTimerPopup.value = !showTimerPopup.value
-                },
-            },
-            {
-                icon: 'library_add',
-                onClick: () => {
-                    closePopups('promo')
-                    promoMenu.value = !promoMenu.value
-                },
-            },
-        ]
-    })
-
-    function onSmallTimerChange(event: Event) {
-        const val = Number((event.target as HTMLInputElement)?.value)
-        if (!val) return
-        if (state.value.userId === state.value.hostId) {
-            const small = Math.max(5, Math.min(val, 69))
-            service.setTimer(small, state.value.bigTimer)
-        }
-    }
-
-    function onBigTimerChange(event: Event) {
-        const val = Number((event.target as HTMLInputElement)?.value)
-        if (!val) return
-        if (state.value.userId === state.value.hostId) {
-            const big = Math.max(10, Math.min(val, 99))
-            service.setTimer(state.value.smallTimer, big)
-        }
-    }
-
-    const promo = computed(() => state.value.promo)
     const promoMenu = ref(false)
+
+    // Кнопка меню: закрывает всплывающие окна и выполняет действие.
+    const run = (action: () => void) => () => {
+        closePopups()
+        action()
+    }
+    // Кнопка, которая открывает всплывающее окно: остальные закрывает, своё переключает.
+    const togglePopup = (name: 'timer' | 'promo') => () => {
+        closePopups(name)
+        if (name === 'timer') {
+            showTimerPopup.value = !showTimerPopup.value
+        } else {
+            promoMenu.value = !promoMenu.value
+        }
+    }
+
+    const buttons = computed<HostMenuButton[]>(() => [
+        { icon: 'store', onClick: run(() => service.setRoomMode()) },
+        { icon: 'language', onClick: run(cycleLanguage) },
+        { icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open', onClick: run(() => service.toggleLock()) },
+        { icon: 'play_arrow', onClick: run(() => service.startGame()) },
+        { icon: 'stop_circle', onClick: run(() => service.abortGame()) },
+        {
+            icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
+            onClick: run(() => service.startWithNechto()),
+        },
+        { icon: soundOff.value ? 'volume_off' : 'volume_up', onClick: run(toggleSound) },
+        { icon: 'shuffle', onClick: run(() => service.shufflePlayers()) },
+        { icon: 'pause_circle_filled', onClick: run(() => service.pauseGame()) },
+        { icon: 'timer', onClick: togglePopup('timer') },
+        { icon: 'library_add', onClick: togglePopup('promo') },
+    ])
+
+    // Пределы те же, что на сервере: 5–69 секунд на взятие карты и 10–99 на остальное.
+    const TIMER_LIMITS = {
+        small: { min: 5, max: 69 },
+        big: { min: 10, max: 99 },
+    }
+
+    // Изменение поля таймера: новое значение отправляет только хост.
+    function onTimerChange(which: 'small' | 'big', event: Event) {
+        const value = Number((event.target as HTMLInputElement)?.value)
+        if (!value || state.value.userId !== state.value.hostId) return
+        const { min, max } = TIMER_LIMITS[which]
+        const timers = { small: state.value.smallTimer, big: state.value.bigTimer }
+        timers[which] = Math.max(min, Math.min(value, max))
+        service.setTimer(timers.small, timers.big)
+    }
+
+    // Промокарты и с какого числа игроков они входят в колоду.
+    const PROMO_CARDS = [
+        { id: 'lovecraft', fromPlayers: 6 },
+        { id: 'necronomicon', fromPlayers: 10 },
+        { id: 'dynamite', fromPlayers: 8 },
+    ] as const
 
     function togglePromoCard(key: 'lovecraft' | 'necronomicon' | 'dynamite') {
         if (state.value.phase === 0 && state.value.hostId === state.value.userId) {

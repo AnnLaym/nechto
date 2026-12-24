@@ -1,26 +1,23 @@
 <template>
     <div class="section">
-        <div v-if="state.teamsLocked && state.spectators.length" class="speki">
+        <!-- Пока стол не закреплён, клик по списку сажает игрока в зрители; при закреплённом столе список только показывается -->
+        <div v-if="!state.teamsLocked || state.spectators.length" class="speki" @click="join()">
             <span class="spek">{{ getButtonLabel('spectators') }}</span>
-            <span v-for="chel in state.spectators" :key="chel" class="spek">
-                {{ state.playerNames[chel] }}
-            </span>
-        </div>
-        <div v-if="!state.teamsLocked" class="speki" @click="service.spectatorsJoin()">
-            <span class="spek">{{ getButtonLabel('spectators') }}</span>
-            <span v-for="chel in state.spectators" :key="chel" class="spek">
-                {{ state.playerNames[chel] }}
-            </span>
+            <span v-for="spectator in state.spectators" :key="spectator" class="spek">{{ playerName(spectator) }}</span>
         </div>
     </div>
 </template>
 
 <script lang="ts" setup>
     import { getButtonLabel } from '../log'
-    import { useNechtoService, useNechtoState } from '../service'
+    import { playerName, useNechtoService, useNechtoState } from '../service'
 
     const service = useNechtoService()
     const state = useNechtoState()
+
+    function join() {
+        if (!state.value.teamsLocked) service.spectatorsJoin()
+    }
 </script>
 
 <style scoped>

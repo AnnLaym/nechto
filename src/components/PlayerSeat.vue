@@ -33,10 +33,10 @@
                     <span class="text">
                         <span v-if="state.playerSlots[slot] !== null">
                             <span v-if="state.onlinePlayers.includes(state.playerSlots[slot]!)">
-                                {{ state.playerNames[state.playerSlots[slot]!] }}
+                                {{ playerNameAt(slot) }}
                             </span>
                             <span v-else>
-                                <s class="offline">{{ state.playerNames[state.playerSlots[slot]!] }}</s>
+                                <s class="offline">{{ playerNameAt(slot) }}</s>
                             </span>
                         </span>
                     </span>
@@ -67,7 +67,7 @@
 
 <script lang="ts" setup>
     import { getButtonLabel } from '../log'
-    import { Slot, useNechtoService, useNechtoState } from '../service'
+    import { playerName, playerNameAt, Slot, useNechtoService, useNechtoState } from '../service'
     import PlayerAvatar from './PlayerAvatar.vue'
 
     const service = useNechtoService()
@@ -91,7 +91,7 @@
         ;(window as any).popup.prompt(
             {
                 content: 'New name',
-                value: state.value.playerNames[state.value.userId] || '',
+                value: playerName(state.value.userId),
             },
             (evt: any) => {
                 if (evt.proceed && evt.input_value.trim()) {
