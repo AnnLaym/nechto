@@ -14,8 +14,8 @@ const target = (h) => h.userAt(h.common().target)
 const shown = (h, user) => (h.view(user).chekCards ?? []).map(item => item.id)
 
 // Колода после «Паники»: deck — верхние карты, дальше немые доборы.
-const atPanic = (panic, { hands = {}, roles, deck = [], count = 4 } = {}) => {
-    const h = createGame()
+const atPanic = (panic, { hands = {}, roles, deck = [], count = 4, settings } = {}) => {
+    const h = createGame(settings)
     h.table(players(count)).start()
     h.fresh({ hands: { ...HANDS, ...hands }, roles, deck: [panic, ...deck, 'podozrenie', 'analiz', 'topor', 'viski'] })
     h.draw('p1')

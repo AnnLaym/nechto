@@ -28,14 +28,20 @@ function cards(list) {
 
 const ids = (list) => list.map(item => item.id)
 
+// «Заражения» для списка карт: infections(2, 'topor') → [['zarajenie', 0], ['zarajenie', 1], 'topor'].
+const infections = (count, ...rest) => [...Array.from({ length: count }, (_, number) => [ZARAJENIE, number]), ...rest]
+
+// Рука из count «Заражений», добитая немыми картами событий до четырёх карт: withInfections(2, 'topor').
+const withInfections = (count, ...rest) => infections(count, ...rest, ...['viski', 'analiz', 'podozrenie'].slice(0, 4 - count - rest.length))
+
 // Имена игроков: players(4) → ['p1', 'p2', 'p3', 'p4'].
 const players = (count, prefix = 'p') => Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`)
 
-function createGame() {
+function createGame(settings) {
     mock.timers.reset()
     mock.timers.enable({ apis: ['Date', 'setInterval'] })
 
-    const platform = createPlatform()
+    const platform = createPlatform(settings)
     const game = new platform.GameState('host', {}, platform.userRegistry, platform.registry)
     const h = { platform, game, consoleErrors: [], errors: platform.logs, errorsAllowed: false }
     // Разрешает внутреннюю ошибку сервера: тест вызывает её специально.
@@ -261,4 +267,11 @@ function seedRandom(seed) {
     return next
 }
 
-module.exports = { createGame, disposeGames, card, cards, ids, players, seedRandom, utils }
+// Смерть от «Заражений» зависит от фичафлага модуля: выключен — смертельны четыре карты, включён — три.
+// cards и fewer — то же число карт словами, для названий тестов.
+const LETHAL_INFECTIONS_VARIANTS = [
+    { deathFromThreeInfections: false, lethal: 4, cards: 'четыре', fewer: 'три' },
+    { deathFromThreeInfections: true, lethal: 3, cards: 'три', fewer: 'две' },
+]
+
+module.exports = { createGame, disposeGames, card, cards, infections, withInfections, ids, players, seedRandom, utils, LETHAL_INFECTIONS_VARIANTS }

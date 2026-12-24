@@ -1,10 +1,17 @@
 const utils = require('./utils.cjs')
 
+// Настройки модуля.
+// deathFromThreeInfections — фичафлаг: смерть с трёх карт «Заражение» в руке.
+// Выключен — смерть с четырёх, как в исходной игре.
+const settings = {
+    deathFromThreeInfections: false,
+}
+
 function init(wsServer, path) {
     const app = wsServer.app
     const registry = wsServer.users
-    // Столько карт «Заражение» в руке выбивает игрока, который не является Нечто.
-    const LETHAL_INFECTIONS = 3
+    // Столько карт «Заражение» в руке выбивает игрока, который не является Нечто. Значение берётся при запуске модуля.
+    const LETHAL_INFECTIONS = settings.deathFromThreeInfections ? 3 : 4
 
     app.use('/nechto', wsServer.static(`${__dirname}/dist`))
     registry.handleAppPage(path, `${__dirname}/dist/index.html`, `${__dirname}/dist/manifest.json`, '/nechto/')
@@ -1723,3 +1730,5 @@ function init(wsServer, path) {
 }
 
 module.exports = init
+// Настройки вынесены наружу: тесты задают их для отдельных комнат.
+module.exports.settings = settings

@@ -9,7 +9,8 @@ const ROOT = path.join(__dirname, '..', '..')
 const init = require(path.join(ROOT, 'module.cjs'))
 
 // Возвращает платформу и всё, что игра через неё отправила наружу.
-function createPlatform() {
+// settings — настройки модуля (module.exports.settings) на время создания комнаты: комната запоминает их.
+function createPlatform(settings) {
     const platform = { sent: [], logs: [], pages: [], GameState: null }
 
     class RoomState extends EventEmitter {
@@ -52,7 +53,10 @@ function createPlatform() {
         users: registry,
     }
 
+    const saved = { ...init.settings }
+    Object.assign(init.settings, settings)
     init(wsServer, '/nechto')
+    Object.assign(init.settings, saved)
 
     platform.userRegistry = userRegistry
     platform.registry = registry

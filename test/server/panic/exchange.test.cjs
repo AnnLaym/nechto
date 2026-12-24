@@ -2,7 +2,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { atPanic, current, target, shown } = require('./scenario.cjs')
-const { disposeGames } = require('../../kit/game.cjs')
+const { disposeGames, withInfections, LETHAL_INFECTIONS_VARIANTS } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -37,32 +37,40 @@ test('«Давай дружить»: Нечто заражает через эт
     assert.equal(h.isInfected('p3'), true)
 })
 
-test('«Давай дружить»: взявший от Нечто третью карту «Заражение» выбывает сразу и до обычного обмена не доживает', () => {
-    const h = atPanic('davaiDrujit', {
-        hands: { p1: [['zarajenie', 1], 'analiz', 'topor', 'viski'], p2: [['zarajenie', 2], ['zarajenie', 3], 'analiz', 'strah'] },
-        roles: { nechto: 'p1' },
-    })
-    h.panic('p1', { target: 'p2', index: 0 })
-    h.panic('p2', { index: 3 })
-    assert.equal(h.isAlive('p2'), false)
-    assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p2')])
-    assert.equal(h.common().phase, 1, 'ход закончился без обычного обмена')
-    assert.equal(current(h), 'p3')
-    assert.deepEqual(h.hand('p1'), ['strah', 'analiz', 'topor', 'viski'])
-})
+// Смертельное число карт зависит от фичафлага модуля. Оба варианта прогоняются одними тестами.
+for (const { deathFromThreeInfections, lethal, cards } of LETHAL_INFECTIONS_VARIANTS) {
+    const flag = deathFromThreeInfections ? 'фичафлаг включён' : 'фичафлаг выключен'
 
-test('«Давай дружить»: ходящий, взявший от Нечто третью карту «Заражение», выбывает', () => {
-    const h = atPanic('davaiDrujit', {
-        hands: { p1: [['zarajenie', 1], ['zarajenie', 2], 'analiz', 'topor'], p2: [['zarajenie', 3], 'viski', 'glyadiPoStoronam', 'mimo'] },
-        roles: { nechto: 'p2' },
+    test(`«Давай дружить» (${flag}, смерть с ${cards} карт): взявший от Нечто смертельную карту «Заражение» выбывает сразу и до обычного обмена не доживает`, () => {
+        const h = atPanic('davaiDrujit', {
+            settings: { deathFromThreeInfections },
+            hands: { p1: [['zarajenie', 0], 'analiz', 'topor', 'viski'], p2: withInfections(lethal - 1, 'strah') },
+            roles: { nechto: 'p1' },
+        })
+        h.panic('p1', { target: 'p2', index: 0 })
+        h.panic('p2', { index: h.indexOf('p2', 'strah') })
+        assert.equal(h.isAlive('p2'), false)
+        assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p2')])
+        assert.equal(h.common().phase, 1, 'ход закончился без обычного обмена')
+        assert.equal(current(h), 'p3')
+        assert.deepEqual(h.hand('p1'), ['strah', 'analiz', 'topor', 'viski'])
     })
-    h.panic('p1', { target: 'p2', index: 2 })
-    h.panic('p2', { index: 0 })
-    assert.equal(h.isAlive('p1'), false)
-    assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p1')])
-    assert.equal(h.common().phase, 1)
-    assert.equal(current(h), 'p2')
-})
+
+    test(`«Давай дружить» (${flag}, смерть с ${cards} карт): ходящий, взявший от Нечто смертельную карту «Заражение», выбывает`, () => {
+        const offered = 'topor'
+        const h = atPanic('davaiDrujit', {
+            settings: { deathFromThreeInfections },
+            hands: { p1: withInfections(lethal - 1, offered), p2: [['zarajenie', 5], 'viski', 'glyadiPoStoronam', 'mimo'] },
+            roles: { nechto: 'p2' },
+        })
+        h.panic('p1', { target: 'p2', index: h.indexOf('p1', offered) })
+        h.panic('p2', { index: 0 })
+        assert.equal(h.isAlive('p1'), false)
+        assert.deepEqual(h.game.state.umerZarajennim, [h.slot('p1')])
+        assert.equal(h.common().phase, 1)
+        assert.equal(current(h), 'p2')
+    })
+}
 
 test('«Давай дружить»: отказ «Страхом» всё равно ведёт к обычному обмену', () => {
     const h = atPanic('davaiDrujit', { hands: { p3: ['strah', 'karantin', 'smativayUdochki', 'mimo'] } })
