@@ -1,7 +1,7 @@
 <template>
     <div ref="bodyLog" class="bodyLog" @scroll="handleScroll()">
         <div v-if="trogal" class="startScroll" @click="startScroll()">лог на паузе</div>
-        <div v-for="message in state.gameLog" class="message">
+        <div v-for="(message, index) in state.gameLog" :key="index" class="message">
             <span v-if="message.action && !message.panika" class="messageCard">
                 <span
                     v-if="message.actors?.[0]"
@@ -42,12 +42,12 @@
                     {{ state.playerNames[message.actors[1]] }}
                 </span>
                 <span v-if="message.card" class="podskazkaLoga">
-                    <Card :v-loge="true" :card="message.card" :zoomed="clicknutaCarta" />
+                    <Card :v-loge="true" :card="message.card" />
                 </span>
             </span>
             <span v-if="message.card && message.panika" class="messageCard panika" :style="{ color: '#C71585' }">
                 {{ getKnopkaName('panika') }}&nbsp;
-                <Card :v-loge="true" :card="message.card" :zoomed="clicknutaCarta" />
+                <Card :v-loge="true" :card="message.card" />
             </span>
             <span v-if="message.smetKrinj" class="messageCard">
                 <span
@@ -72,7 +72,6 @@
     import Card from './Card.vue'
 
     const bodyLog = ref<HTMLElement>()
-    const clicknutaCarta: number | null = null
     const trogal = ref(false)
     const neTrogal = computed(() => !trogal.value)
     let lastScroll = 0
@@ -96,7 +95,6 @@
             scrollBottom()
         }
     })
-    const clickCard = () => {}
 
     const colors = ['#B24A7C', '#A32A2A', '#653E29', '#C38144', '#BDB35B', '#6BB95E', '#29572B', '#227A80', '#898989', '#318FC5', '#2C3E7C', '#543B89']
 </script>

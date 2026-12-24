@@ -74,8 +74,6 @@
     const service = useNechtoService()
     const state = useNechtoState()
 
-    function setAvatarClick() {}
-
     function slotClick(index: number) {
         if (
             state.value.phase === 2 &&

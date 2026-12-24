@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { atPanic, HANDS, current, target, shown } = require('./scenario.cjs')
+const { atPanic, current, target, shown } = require('./scenario.cjs')
 const { disposeGames } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)

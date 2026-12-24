@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { card, closeScreens, openScreen } from '../kit/screen'
+import { card, closeScreens, openScreen, players } from '../kit/screen'
 
 afterEach(closeScreens)
 
@@ -71,6 +71,16 @@ describe('Звуки на события игры', () => {
         const log = [{ action: 'start-round' }, { action: 'grab-card' }, { action: 'grab-card' }]
         const heard = await soundsBetween({ phase: 2, action: 'ognemet', gameLog: log }, { umerSlots: [2], gameLog: [...log, { actors: ['p1', 'p3'] }] })
         expect(heard).toContain('ognemet.mp3')
+    })
+
+    it('звук смерти — только тому, кого убили: на 12 игроках слоты 1 и 12 не путаются', async () => {
+        const names = players(12)
+        const twelve = { playerSlots: names, onlinePlayers: names, playerNames: Object.fromEntries(names.map((name) => [name, name])), survivors: names.map((_, slot) => slot) }
+        const log = [{ action: 'start-round' }, { action: 'grab-card' }, { action: 'grab-card' }]
+        // в журнале цель — p2 (слот 1), а выбыл p13 (слот 12)
+        const heard = await soundsBetween({ ...twelve, phase: 2, action: 'ognemet', gameLog: log }, { umerSlots: [12], gameLog: [...log, { actors: ['p1', 'p2'] }] })
+        // только щелчок журнала, звука смерти нет
+        expect(heard).toEqual(['click.mp3'])
     })
 
     it('победа Нечто', async () => {

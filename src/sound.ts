@@ -124,12 +124,12 @@ export function proccessSound(prevState: NechtoState, newStat: NechtoState) {
             playSound('axeVzuk')
         }
     }
+    // Цель последней записи журнала выбывает: слот сравнивается как число, а не как строка,
+    // иначе на 11–12 игроках слоты 1 и 12 неразличимы.
+    const killed = newStat.gameLog[newStat.gameLog.length - 1]?.['actors']?.[1]
+    const killedSlot = killed === undefined ? -1 : newStat.playerSlots.indexOf(killed)
     if (newStat.gameLog.length > 2) {
-        if (
-            newStat.umerSlots!.join('').includes(newStat.playerSlots.indexOf(newStat.gameLog[newStat.gameLog.length - 1]['actors']?.[1]!).toString()) &&
-            !prevState.umerSlots!.join('').includes(newStat.playerSlots.indexOf(newStat.gameLog[newStat.gameLog.length - 1]['actors']?.[1]!).toString()) &&
-            prevState.umerSlots?.length !== newStat.umerSlots?.length
-        ) {
+        if (newStat.umerSlots?.includes(killedSlot) && !prevState.umerSlots?.includes(killedSlot) && prevState.umerSlots?.length !== newStat.umerSlots?.length) {
             if (newStat.action === 'ognemet') {
                 playSound('ognemetVzuk')
             } else if (newStat.action === 'necronomicon') {

@@ -239,7 +239,7 @@ function createGame() {
 function disposeGames() {
     const failed = games.filter(h => !h.errorsAllowed && (h.consoleErrors.length || h.errors.length))
     const details = failed.map(h => h.consoleErrors.join('\n') || h.errors.join('\n')).join('\n')
-    for (const h of games.splice(0)) mock.timers.reset()
+    games.splice(0).forEach(() => mock.timers.reset())
     Math.random = originalRandom
     utils.shuffleArray = originalShuffle
     console.error = originalConsoleError

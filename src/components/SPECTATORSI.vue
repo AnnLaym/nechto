@@ -2,13 +2,13 @@
     <div class="section">
         <div v-if="state.teamsLocked && state.spectators.length" class="speki">
             <span class="spek">{{ getKnopkaName('spektators') }}</span>
-            <span v-for="chel in state.spectators" class="spek">
+            <span v-for="chel in state.spectators" :key="chel" class="spek">
                 {{ state.playerNames[chel] }}
             </span>
         </div>
         <div v-if="!state.teamsLocked" class="speki" @click="service.spectatorsJoin()">
             <span class="spek">{{ getKnopkaName('spektators') }}</span>
-            <span v-for="chel in state.spectators" class="spek">
+            <span v-for="chel in state.spectators" :key="chel" class="spek">
                 {{ state.playerNames[chel] }}
             </span>
         </div>

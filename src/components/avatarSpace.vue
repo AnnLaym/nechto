@@ -23,7 +23,6 @@
                     <i class="material-icons">person</i>
                 </div>
             </div>
-            <div v-if="slot === state.userSlot" class="setAvatarButton" />
             <img :src="reactCommonRoom().getPlayerAvatarURL(state.playerSlots[slot]!) || '/nechto/cards/avatar1.png'" class="otdelnii" />
             <img v-if="state.nechto === slot" :src="'/nechto/img/nechto2.png'" class="umer" />
             <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/zarazilsya.png'" class="umer" />
@@ -37,11 +36,9 @@
 
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
-    import { reactCommonRoom, Slot, useNechtoService, useNechtoState } from '../service'
+    import { reactCommonRoom, Slot, useNechtoState } from '../service'
 
-    const service = useNechtoService()
     const state = useNechtoState()
-    const skrito = ref(false)
     const UPDATE_INTERVAL = 50
     const FRAME_WIDTH = 124
     const TOTAL_FRAMES = 7
@@ -153,14 +150,6 @@
         position: relative;
         display: inline-block;
         z-index: 1;
-    }
-
-    .setAvatarButton {
-        display: none;
-        background-color: gray;
-        opacity: 70%;
-        width: 50px;
-        height: 50px;
     }
 
     @media screen and (max-width: 1200) {

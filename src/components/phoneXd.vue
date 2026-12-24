@@ -1,7 +1,7 @@
 <template>
     <div class="root">
-        <div class="top" :style="{ backgroundSize: `${ugolockSize}px auto` }">
-            <div ref="ugolock" class="top-left" />
+        <div class="top">
+            <div class="top-left" />
             <div class="top-right" />
         </div>
         <div class="mid">
@@ -14,13 +14,6 @@
         </div>
     </div>
 </template>
-<script lang="ts" setup>
-    import { ref } from 'vue'
-
-    const ugolock = ref<HTMLElement>()
-    const ugolockSize = ref(ugolock.value?.clientWidth)
-</script>
-
 <style scoped>
     .top {
         display: flex;

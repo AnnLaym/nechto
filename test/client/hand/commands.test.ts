@@ -144,6 +144,20 @@ describe('Кнопки-ответы', () => {
         expect(screen.sent('resolve-pass-action')).toEqual([[]])
     })
 
+    it('если показ закончился раньше секунды, кнопка «ок» не появляется позже', async () => {
+        vi.useFakeTimers()
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, target: 1, action: 'analiz' })
+        await screen.own({ cards: HAND, chekCards: [card('mimo'), card('strah')] })
+        // через полсекунды показ снят
+        vi.advanceTimersByTime(500)
+        await screen.own({ cards: HAND, chekCards: null })
+        await screen.state({ ...myTurn, target: null, action: null })
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(screen.buttons()).not.toContain('ок')
+    })
+
     it('«Упорство»: выбор одной из трёх карт', async () => {
         const screen = await openScreen()
         await screen.state({ ...myTurn, action: 'uporstvo' })

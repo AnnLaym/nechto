@@ -6,9 +6,8 @@
 <script lang="ts" setup>
     import { ref } from 'vue'
     import { getKnopkaName } from '../log'
-    import { useNechtoService, useNechtoState } from '../service'
+    import { useNechtoState } from '../service'
 
-    const service = useNechtoService()
     const state = useNechtoState()
     const skrito = ref(false)
 

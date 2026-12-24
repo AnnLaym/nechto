@@ -44,13 +44,11 @@ function init(wsServer, path) {
                 target: null,
                 dveri: [],
                 showAllHand: null,
-                allReadyNedeed: false,
                 vremyaPriznaniySlot: null,
                 gameLog: [],
                 smallTimer: 15,
                 bigTimer: 35,
                 isObmenReady: false,
-                voting: false,
                 currentPanika: null,
                 fullTimer: 0,
                 waitMoveSlot: null,
@@ -144,7 +142,6 @@ function init(wsServer, path) {
                     shufflePlayerSLots()
                     room.karantin = {}
                     room.currentPlayer = utils.shuffleArray(room.playerSlots.map((it, index) => index).filter(inx => room.playerSlots[inx]))[0]
-                    room.isNextCardPanika = null
                     room.invertDirection = (Math.floor(Math.random() * 10) + 1) % 2 !== 0
                     room.gameLog = []
                     state.showCard = {}
@@ -869,15 +866,13 @@ function init(wsServer, path) {
                 room.gameLog.push({ action: 'grab-card', actors: [room.playerSlots[room.currentPlayer]] })
                 let card = takeDeckCard()
                 reshuffle()
-                if (!card) {
-                    // Колода и сброс пусты: карта не достаётся, ход продолжается.
-                } else if (card.type === utils.cardTypes.panika.id) {
+                // Колода и сброс пусты: карта не достаётся, ход продолжается.
+                if (card && card.type === utils.cardTypes.panika.id) {
                     room.currentPanika = card
-                    room.allReadyNedeed = card.allReady
                     room.action = card.id
                     room.gameLog.push({ card: card, panika: true, bot: bot })
                     state.discard.push(card)
-                } else {
+                } else if (card) {
                     state.playerHand[room.currentPlayer].push(card)
                     if (card.id === utils.cardsDeck.nechto.id) {
                         becomeNechto(room.currentPlayer)

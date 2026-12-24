@@ -7,12 +7,6 @@ vi.stubGlobal('gameApp', { userId: 'p1' })
 vi.stubGlobal('gameState', undefined)
 vi.stubGlobal('commonRoom', {
     getPlayerAvatarURL: () => '',
-    getPlayerName: (id: string) => id,
 })
-vi.stubGlobal('createHyphenator', () => () => {
-    //
-})
-vi.stubGlobal('hyphenationPatternsRu', {})
-vi.stubGlobal('hyphenationPatternsEnUs', {})
 vi.stubGlobal('popup', { prompt: vi.fn(), alert: vi.fn() })
 vi.stubGlobal('Audio', FakeAudio)

@@ -1,16 +1,18 @@
 <template>
     <ZarajenieNadpis />
     <div class="ruka">
-        <div v-for="(card, index) in state.cards" v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
-            <Card
-                :card="card"
-                :selected="
-                    service.selectedCard.value === index ||
-                    service.selectedZabivchivost1.value === index ||
-                    service.selectedZabivchivost2.value === index ||
-                    service.selectedZabivchivost3.value === index
-                " />
-        </div>
+        <template v-for="(card, index) in state.cards" :key="index">
+            <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
+                <Card
+                    :card="card"
+                    :selected="
+                        service.selectedCard.value === index ||
+                        service.selectedZabivchivost1.value === index ||
+                        service.selectedZabivchivost2.value === index ||
+                        service.selectedZabivchivost3.value === index
+                    " />
+            </div>
+        </template>
     </div>
 </template>
 

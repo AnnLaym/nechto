@@ -60,7 +60,6 @@ export interface NechtoState {
     vremyaPriznaniySlot: Slot | null
     dveri: Slot[]
     showAllHand?: Card[]
-    allReadyNedeed: boolean
     gameLog: {
         action?: string
         card?: Card
@@ -73,7 +72,6 @@ export interface NechtoState {
     smallTimer: number
     bigTimer: number
     isObmenReady: boolean
-    voting: boolean
     cards?: Card[]
     chekCards?: Card[]
     discardSize: number
@@ -112,8 +110,6 @@ export function useNechtoService() {
 }
 export type UserLang = 'ua' | 'ru' | 'en'
 export const userLang: Ref<UserLang> = ref(localStorage.userLang || 'ru')
-export const hyphenate = ((window as any).createHyphenator as any)((window as any).hyphenationPatternsRu as any) as (text: string) => string
-export const hyphenateEn = ((window as any).createHyphenator as any)((window as any).hyphenationPatternsEnUs as any) as (text: string) => string
 export function toggleLanguage1() {
     switch (userLang.value) {
         case 'ua':
@@ -165,20 +161,6 @@ export function createNechtoService() {
         setPromo: (lovecraft: boolean, necronomicon: boolean, dynamite: boolean) => socket.emit('set-promo', lovecraft, necronomicon, dynamite),
     }
 }
-const zoomed = ref(false)
-let cardTimer: number
-
-window.addEventListener('mouseup', () => {
-    zoomed.value = false
-    window.clearTimeout(cardTimer)
-})
-
-export function mouseDaun() {
-    cardTimer = window.setTimeout(() => {
-        zoomed.value = true
-    }, 250)
-}
-
 const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
 let stateMaintained = false
 let nechtoService: ReturnType<typeof createNechtoService> | undefined

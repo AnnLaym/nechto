@@ -1,30 +1,29 @@
 <template>
     <div class="slotMain">
         <div class="topovie" :class="{ full: activeSlots.top.length > 3 }">
-            <Cheliks v-for="slot in activeSlots.top" :slot="slot" position="top" />
+            <Cheliks v-for="slot in activeSlots.top" :key="slot" :slot="slot" position="top" />
         </div>
         <div class="stolStolaStola">
-            <div v-for="slot in activeSlots.left" class="seredina">
+            <div v-for="slot in activeSlots.left" :key="slot" class="seredina">
                 <Cheliks :slot="slot" position="left" />
             </div>
             <StolStola class="stol" />
-            <div v-for="slot in activeSlots.right" class="seredina">
+            <div v-for="slot in activeSlots.right" :key="slot" class="seredina">
                 <Cheliks :slot="slot" position="right" />
             </div>
         </div>
         <div class="nijnie" :class="{ full: activeSlots.bottom.length > 3 }">
-            <Cheliks v-for="slot in activeSlots.bottom" :slot="slot" position="bottom" />
+            <Cheliks v-for="slot in activeSlots.bottom" :key="slot" :slot="slot" position="bottom" />
         </div>
     </div>
 </template>
 
 <script lang="ts" setup>
     import { computed } from 'vue'
-    import { useNechtoService, useNechtoState } from '../service'
+    import { useNechtoState } from '../service'
     import Cheliks from './Cheliks.vue'
     import StolStola from './StolStola.vue'
 
-    const service = useNechtoService()
     const state = useNechtoState()
 
     const activeSlots = computed(() => {

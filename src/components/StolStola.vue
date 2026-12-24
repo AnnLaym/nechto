@@ -247,7 +247,7 @@
                     </span>
                 </div>
                 <div v-if="state.chekCards?.length" class="uporstvo1">
-                    <div v-for="(card, index) in state.chekCards" class="cursorsk" @click="uporstvoClick(index)">
+                    <div v-for="(card, index) in state.chekCards" :key="index" class="cursorsk" @click="uporstvoClick(index)">
                         <Card :card="card" :stol-card="true" />
                     </div>
                 </div>
@@ -266,7 +266,7 @@
                     </span>
                 </div>
                 <div class="uporstvo1">
-                    <div v-for="(card, index) in state.showAllHand">
+                    <div v-for="(card, index) in state.showAllHand" :key="index">
                         <Card :card="card" :stol-card="true" />
                     </div>
                 </div>
@@ -286,7 +286,7 @@
             </div>
             <div v-if="state.action === 'uporstvo' && state.userSlot !== state.currentPlayer" class="uporstvo1">
                 <div
-                    v-for="_ in [0, 1, 2]"
+                    v-for="position in [0, 1, 2]" :key="position"
                     class="uporstvo1 pizda"
                     :style="{
                         'background-image': `url(/nechto/cards/4.png)`,
@@ -299,7 +299,7 @@
                 "
                 class="uporstvo1">
                 <div
-                    v-for="_ in [0, 1, 2, 3]"
+                    v-for="position in [0, 1, 2, 3]" :key="position"
                     class="uporstvo1 pizda"
                     :style="{
                         'background-image': `url(/nechto/cards/4.png)`,
@@ -354,23 +354,24 @@
     const passPriSmeneTaburetok = computed(() => state.value.cards?.some((card) => card.id === 'mneIZdesNePloha'))
 
     const showKnopka = ref(false)
+    // Кнопка «ок» появляется с задержкой в секунду, чтобы просмотр не закрыли случайным нажатием.
+    // Если показ закончился раньше, отложенный показ отменяется.
     const shouldShowKnopka = computed(
         () =>
-            (state.value.userSlot === state.value.currentPlayer &&
-                state.value.chekCards?.length &&
-                state.value.action !== null &&
-                state.value.action !== `uporstvo` &&
-                state.value.phase === 2) ||
-            ((state.value.action === 'strah' || state.value.currentPanika?.id === 'tolkoMejduNami') && state.value.userSlot === state.value.target),
+            Boolean(
+                (state.value.userSlot === state.value.currentPlayer &&
+                    state.value.chekCards?.length &&
+                    state.value.action !== null &&
+                    state.value.action !== `uporstvo` &&
+                    state.value.phase === 2) ||
+                    ((state.value.action === 'strah' || state.value.currentPanika?.id === 'tolkoMejduNami') && state.value.userSlot === state.value.target),
+            ),
     )
-    watch(shouldShowKnopka, (newVal) => {
-        if (newVal) {
-            setTimeout(() => {
-                showKnopka.value = true
-            }, 1000) // задержка 1 секунда
-        } else {
-            showKnopka.value = false // скрываем сразу, если условие перестало быть истинным
-        }
+    let okTimer: number | undefined
+    watch(shouldShowKnopka, (visible) => {
+        window.clearTimeout(okTimer)
+        showKnopka.value = false
+        if (visible) okTimer = window.setTimeout(() => (showKnopka.value = true), 1000)
     })
 
     watch(

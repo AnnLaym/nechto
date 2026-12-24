@@ -6,7 +6,7 @@
         <Stol />
         <Pravii_corner />
         <Hand />
-        <DashMenu :bottom-buttons="bottomButtons" :number-settings="numberSettings" />
+        <DashMenu :bottom-buttons="bottomButtons" />
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
                 <i class="material-icons timer-icon">timer</i>
@@ -32,7 +32,7 @@
 </template>
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue'
-    import { DashMenuButton, DashMenuNumberSetting } from '../components/common/dash-menu'
+    import { DashMenuButton } from '../components/common/dash-menu'
     import DashMenu from '../components/common/DashMenu.vue'
     import Hand from '../components/Hand.vue'
     import PhoneXd from '../components/phoneXd.vue'
@@ -42,8 +42,6 @@
     import Stol from '../components/Stol.vue'
     import { getActionLog, getCardName } from '../log'
     import { offnutZvuk, offZvuk, toggleLanguage1, useNechtoService, useNechtoState } from '../service'
-
-    defineProps()
 
     const state = useNechtoState()
     const service = useNechtoService()
@@ -141,16 +139,6 @@
             },
         ]
     })
-
-    const numberSettings: DashMenuNumberSetting[] = [
-        // {
-        //     icon: 'wb_sunny',
-        //     originalValue: 1,
-        //     onChange: (v) => {
-        //         console.log('wb_sunny', v);
-        //     },
-        // },
-    ]
 
     function onSmallTimerChange(event: Event) {
         const val = Number((event.target as HTMLInputElement)?.value)

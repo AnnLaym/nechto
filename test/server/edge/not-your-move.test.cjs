@@ -82,7 +82,6 @@ describe('«Давай дружить»: порядок действий', () =>
         const h = atPanic('davaiDrujit')
         h.unchanged('p3', 'panic-action', h.slot('p3'), 0, null, null, null)
         h.panic('p1', { target: 'p3', index: 0 })
-        const before = h.digest()
         h.unchanged('p1', 'panic-action', h.slot('p3'), 1, null, null, null)
         h.panic('p3', { index: 2 })
         assert.equal(h.common().phase, 3)
