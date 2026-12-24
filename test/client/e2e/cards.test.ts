@@ -48,7 +48,6 @@ describe('Сквозные: карты через экран', () => {
         expect(marks(p3, 'p2')).toEqual([])
         expect(p1.handIds()).toContain('karantin')
         expect(p2.handIds()).toContain('z1')
-        expect(table.errors).toEqual([])
     })
 
     it('«Огнемёт» через экран: цель спасается «Никакого шашлыка!»', async () => {
@@ -71,7 +70,6 @@ describe('Сквозные: карты через экран', () => {
         expect(marks(p2, 'p2')).toEqual([])
         expect(table.view('p1').phase).toBe(3)
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
-        expect(table.errors).toEqual([])
     })
 
     it('«Огнемёт» через экран: цель промолчала по таймеру и выбыла', async () => {
@@ -110,6 +108,5 @@ describe('Сквозные: карты через экран', () => {
         }
         expect(table.game.room.playerSlots.slice(0, 2)).toEqual(['p2', 'p1'])
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
-        expect(table.errors).toEqual([])
     })
 })

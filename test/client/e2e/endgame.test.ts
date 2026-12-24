@@ -51,6 +51,5 @@ describe('Сквозные: конец партии', () => {
         // роли раскрыты всем: p4 видит, кто был Нечто
         expect(marks(table, 'p4', 'p2')).toEqual(['/nechto/img/nechto2.png'])
         expect(p1.buttons()).not.toContain('взять карту')
-        expect(table.errors).toEqual([])
     })
 })

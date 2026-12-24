@@ -93,10 +93,14 @@ export async function openTable(count = 4, deck?: any[]): Promise<Table> {
 }
 
 export function disposeTables() {
+    // Внутренняя ошибка сервера — всегда дефект: тест, в котором она случилась, падает,
+    // даже если его проверки сошлись. То же, что disposeGames в серверных тестах.
+    const failed = tables.filter((table) => table.errors.length > 0)
     tables.splice(0)
     closeScreens()
     Math.random = realRandom
     utils.shuffleArray = realShuffle
     utils.createDeck = realCreateDeck
     vi.useRealTimers()
+    if (failed.length) throw new Error(`внутренняя ошибка сервера:\n${failed.map((table) => table.errors.join('\n')).join('\n')}`)
 }

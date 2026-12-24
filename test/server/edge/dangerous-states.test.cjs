@@ -27,7 +27,7 @@ test('Край: колода и сброс пусты при взятии кар
 })
 
 test('Край: ошибка внутри обработчика не роняет игру: ошибка ушла в лог платформы, следующие ходы работают', () => {
-    const h = started().fresh()
+    const h = started().fresh().allowErrors()
     // Подпортим состояние прямо в комнате: у текущего игрока пропала рука.
     const hand = h.game.state.playerHand[h.slot('p1')]
     h.game.state.playerHand[h.slot('p1')] = undefined

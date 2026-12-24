@@ -61,7 +61,6 @@ describe('Сквозные: ход через экран', () => {
         expect(table.view('p1').phase).toBe(1)
         expect(p1.buttons()).not.toContain('взять карту')
         expect(p2.buttons()).toContain('взять карту')
-        expect(table.errors).toEqual([])
     })
 
     it('клик по недопустимой цели ничего не меняет: команду отклоняет сервер', async () => {
@@ -76,7 +75,6 @@ describe('Сквозные: ход через экран', () => {
         expect(table.view('p1').action).toBe(null)
         expect(table.view('p1').phase).toBe(2)
         expect(p1.handIds()).toContain('ognemet')
-        expect(table.errors).toEqual([])
     })
 
     it('ход, который никто не сделал, за игроков доигрывает таймер', async () => {
@@ -96,7 +94,6 @@ describe('Сквозные: ход через экран', () => {
         await table.tick(35000)
         expect(table.view('p2').phase).toBe(1)
         expect(table.screens.p2.buttons()).toContain('взять карту')
-        expect(table.errors).toEqual([])
     }, 60000)
 })
 

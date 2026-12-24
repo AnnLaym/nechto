@@ -37,7 +37,13 @@ function createGame() {
 
     const platform = createPlatform()
     const game = new platform.GameState('host', {}, platform.userRegistry, platform.registry)
-    const h = { platform, game, consoleErrors: [], errors: platform.logs }
+    const h = { platform, game, consoleErrors: [], errors: platform.logs, errorsAllowed: false }
+    // Разрешает внутреннюю ошибку сервера: тест вызывает её специально.
+    // Без этого тест, в котором ошибка случилась, падает — см. disposeGames.
+    h.allowErrors = () => {
+        h.errorsAllowed = true
+        return h
+    }
 
     // Случайность зафиксирована:
     // - перемешивание не меняет порядок, значит рассадка и первый ход предсказуемы,
@@ -228,11 +234,16 @@ function createGame() {
 }
 
 // Вызывается после каждого теста: снимает таймеры и возвращает случайность и вывод как было.
+// Внутренняя ошибка сервера — всегда дефект: тест, в котором она случилась, падает,
+// даже если сама проверка теста сошлась. Ожидаемую ошибку разрешает h.allowErrors().
 function disposeGames() {
+    const failed = games.filter(h => !h.errorsAllowed && (h.consoleErrors.length || h.errors.length))
+    const details = failed.map(h => h.consoleErrors.join('\n') || h.errors.join('\n')).join('\n')
     for (const h of games.splice(0)) mock.timers.reset()
     Math.random = originalRandom
     utils.shuffleArray = originalShuffle
     console.error = originalConsoleError
+    assert.equal(failed.length, 0, `внутренняя ошибка сервера:\n${details}`)
 }
 
 // Случайность по зерну: для «случайных партий». После теста disposeGames всё вернёт.

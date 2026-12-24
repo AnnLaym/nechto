@@ -30,7 +30,6 @@ describe('Сквозные: функции хоста через экран', ()
         expect(p1.wrapper.get('.card-list-popup').text()).toContain('Лавкрафт: 1')
         const inPlay = [...table.game.state.deck, ...Object.values(table.game.state.playerHand).flat()]
         expect(inPlay.some((item: any) => item.id === 'lovecraft')).toBe(true)
-        expect(table.errors).toEqual([])
     })
 
     it('замок слотов через экран: сесть нельзя, после снятия замка можно', async () => {
