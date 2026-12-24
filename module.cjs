@@ -1,8 +1,8 @@
 const utils = require('./utils.cjs')
 
 // Настройки модуля.
-// deathFromThreeInfections — фичафлаг: смерть с трёх карт «Заражение» в руке.
-// Выключен — смерть с четырёх, как в исходной игре.
+// deathFromThreeInfections — режим новых комнат: true — смерть с трёх карт «Заражение» в руке,
+// false — с четырёх, как в исходной игре. Дальше режим комнаты переключает хост.
 const settings = {
     deathFromThreeInfections: false,
 }
@@ -10,8 +10,6 @@ const settings = {
 function init(wsServer, path) {
     const app = wsServer.app
     const registry = wsServer.users
-    // Столько карт «Заражение» в руке выбивает игрока, который не является Нечто. Значение берётся при запуске модуля.
-    const LETHAL_INFECTIONS = settings.deathFromThreeInfections ? 3 : 4
 
     app.use('/nechto', wsServer.static(`${__dirname}/dist`))
     registry.handleAppPage(path, `${__dirname}/dist/index.html`, `${__dirname}/dist/manifest.json`, '/nechto/')
@@ -40,6 +38,8 @@ function init(wsServer, path) {
                 currentPlayer: null,
                 invertDirection: false, // true - против часовой
                 startWithNechto: true,
+                // Смерть с трёх «Заражений». Переключает хост в лобби; во время партии не меняется.
+                deathFromThreeInfections: settings.deathFromThreeInfections === true,
                 promo: {
                     lovecraft: false,
                     necronomicon: false,
@@ -416,8 +416,10 @@ function init(wsServer, path) {
                     }
                 }
             }
+            // Столько карт «Заражение» в руке выбивает игрока: три в режиме «смерть с трёх «Заражений»», иначе четыре.
+            const lethalInfections = () => room.deathFromThreeInfections ? 3 : 4
             // В руке смертельное число «Заражений». Нечто это не касается.
-            const hasLethalInfections = (slot) => state.nechto !== slot && countInfections(slot) >= LETHAL_INFECTIONS
+            const hasLethalInfections = (slot) => state.nechto !== slot && countInfections(slot) >= lethalInfections()
             const checkInfectionDeath = (slot) => {
                 if (hasLethalInfections(slot)) {
                     room.gameLog.push({ smetKrinj: 'smetKrinj', actors: [room.playerSlots[slot]] })
@@ -1625,6 +1627,12 @@ function init(wsServer, path) {
                         sendCommonState()
                     }
                 },
+                'toggle-death-from-three': (user) => {
+                    if (room.hostId === user && room.phase === 0) {
+                        room.deathFromThreeInfections = !room.deathFromThreeInfections
+                        sendCommonState()
+                    }
+                },
                 'spectators-join': (user) => {
                     if (!room.teamsLocked && ~room.playerSlots.indexOf(user)) {
                         room.playerSlots[room.playerSlots.indexOf(user)] = null
@@ -1730,5 +1738,5 @@ function init(wsServer, path) {
 }
 
 module.exports = init
-// Настройки вынесены наружу: тесты задают их для отдельных комнат.
+// Настройки вынесены наружу: тесты задают режим новых комнат.
 module.exports.settings = settings

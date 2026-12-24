@@ -11,6 +11,7 @@ const HOST_ONLY = [
     ['abort-game'],
     ['toggle-lock'],
     ['start-with-nechto'],
+    ['toggle-death-from-three'],
     ['shuffle-players'],
     ['toggle-pause'],
     ['set-timer', 5, 10],
@@ -27,9 +28,10 @@ test('Хост: только хост может управлять комнат
     assert.equal(h.common().teamsLocked, true)
 })
 
-test('Хост: «Старт с Нечто», промокарты и перемешивание меняются только в лобби', () => {
+test('Хост: «Старт с Нечто», смерть с трёх «Заражений», промокарты и перемешивание меняются только в лобби', () => {
     const h = lobby().start()
     h.unchanged('p1', 'start-with-nechto')
+    h.unchanged('p1', 'toggle-death-from-three')
     h.unchanged('p1', 'set-promo', true, true, true)
     h.unchanged('p1', 'shuffle-players')
 })
@@ -77,3 +79,37 @@ test('Хост: удаляет зрителя — тот получает сиг
     assert.deepEqual(kicked, ['p5'])
     assert.equal(h.common().spectators.includes('p5'), false)
 })
+
+test('Смерть с трёх «Заражений»: хост переключает режим в лобби, все игроки и зрители видят его', () => {
+    const h = createGame({ deathFromThreeInfections: false }).table(players(4))
+    h.watch('p5')
+    assert.equal(h.common().deathFromThreeInfections, false)
+    h.act('p1', 'toggle-death-from-three')
+    assert.equal(h.common().deathFromThreeInfections, true)
+    for (const user of ['p1', 'p2', 'p4', 'p5']) assert.equal(h.last(user, 'state').deathFromThreeInfections, true, user)
+    h.act('p1', 'toggle-death-from-three')
+    assert.equal(h.common().deathFromThreeInfections, false)
+})
+
+test('Смерть с трёх «Заражений»: во время партии не меняется даже у хоста, после остановки партии — снова можно', () => {
+    const h = createGame({ deathFromThreeInfections: false }).table(players(4))
+    h.act('p1', 'toggle-death-from-three')
+    h.start()
+    h.unchanged('p1', 'toggle-death-from-three')
+    assert.equal(h.common().deathFromThreeInfections, true)
+    h.act('p1', 'abort-game')
+    assert.equal(h.phase(), 0)
+    h.act('p1', 'toggle-death-from-three')
+    assert.equal(h.common().deathFromThreeInfections, false)
+})
+
+for (const deathFromThreeInfections of [false, true]) {
+    const mode = deathFromThreeInfections ? 'включён' : 'выключен'
+
+    test(`Смерть с трёх «Заражений»: настройка модуля задаёт режим новой комнаты (${mode}), хост меняет его на обратный`, () => {
+        const h = createGame({ deathFromThreeInfections }).table(players(4))
+        assert.equal(h.common().deathFromThreeInfections, deathFromThreeInfections)
+        h.act('p1', 'toggle-death-from-three')
+        assert.equal(h.common().deathFromThreeInfections, !deathFromThreeInfections)
+    })
+}

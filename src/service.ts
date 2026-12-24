@@ -46,6 +46,7 @@ export interface NechtoState {
     currentPlayer: Slot | null
     invertDirection: boolean
     startWithNechto: boolean
+    deathFromThreeInfections: boolean // смерть с трёх карт «Заражение»; меняет хост в лобби
     promo: {
         lovecraft: boolean
         necronomicon: boolean
@@ -197,6 +198,7 @@ export function createNechtoService() {
         giveHost: (target: User) => socket.emit('give-host', target),
         setRoomMode: () => socket.emit('set-room-mode', false),
         startWithNechto: () => socket.emit('start-with-nechto'),
+        toggleDeathFromThree: () => socket.emit('toggle-death-from-three'),
         changeName: (name: string) => socket.emit('change-name', name),
         soblaznResolve: (index: number) => socket.emit('resolve-soblazn', index),
         shufflePlayers: () => socket.emit('shuffle-players'),

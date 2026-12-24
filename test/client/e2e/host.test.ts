@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deckOf, disposeTables, openTable, Table } from './table'
+import { card, deckOf, disposeTables, openTable, Table } from './table'
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
@@ -11,6 +11,27 @@ async function sitDown(table: Table) {
         const seat = table.screens[user].freeSeat()
         await seat.find('.mini-roditel').trigger('click')
     }
+}
+
+// Ход до конца обмена через экран: p2 с тремя «Заражениями» в обмене не участвует, p1 меняется с p4.
+// Направление хода, роли и руку p2 тест задаёт напрямую: в настоящей партии они случайны.
+async function threeInfectionsTurn(table: Table) {
+    await sitDown(table)
+    await table.screens.p1.clickIcon('play_arrow')
+    const game = table.game
+    game.room.invertDirection = true
+    game.state.nechto = null
+    game.state.zarajennie = []
+    game.state.playerHand[game.room.playerSlots.indexOf('p2')] = [card('zarajenie', 0), card('zarajenie', 1), card('zarajenie', 2), card('podozrenie')]
+    const p1 = table.screens.p1
+    await p1.clickButton('взять карту')
+    await p1.clickCard(4)
+    await p1.clickButton('скинуть')
+    await p1.clickHand('topor')
+    await p1.clickButton('положить карту на обмен')
+    const p4 = table.screens.p4
+    await p4.clickHand('podozrenie')
+    await p4.clickButton('положить карту на обмен')
 }
 
 describe('Сквозные: функции хоста через экран', () => {
@@ -71,5 +92,32 @@ describe('Сквозные: функции хоста через экран', ()
         expect(table.view('p1').phase).toBe(0)
         expect(table.view('p1').winner).toBe(null)
         expect(table.screens.p1.buttons()).not.toContain('взять карту')
+    })
+
+    it('смерть с трёх «Заражений» через экран: выключена — не убивает, включённая хостом — выбивает, в партии не переключается', async () => {
+        const off = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
+        expect(off.game.room.deathFromThreeInfections).toBe(false)
+        await threeInfectionsTurn(off)
+        expect(off.hand('p2')).toHaveLength(4)
+        expect(off.view('p1').phase).toBe(1)
+
+        const on = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
+        const p1 = on.screens.p1
+        const icon = (user: string) => on.screens[user].wrapper.get('img.button-icon[src*="infection_death"]')
+        await icon('p1').trigger('click')
+        expect(on.game.room.deathFromThreeInfections).toBe(true)
+        // режим виден всем; подсказка говорит, что меняет его только хост
+        expect(icon('p1').attributes('src')).toContain('infection_death_3.svg')
+        expect(icon('p2').attributes('src')).toContain('infection_death_3.svg')
+        expect(icon('p2').attributes('title')).toBe('Смерть с трёх «Заражений». Режим меняет хост между партиями')
+
+        await threeInfectionsTurn(on)
+        expect(on.hand('p2')).toHaveLength(0)
+        expect(on.view('p1').phase).toBe(1)
+        expect(p1.text).toContain('умирает от кринжа')
+        // партия продолжается: клик хоста по кнопке ничего не меняет
+        await icon('p1').trigger('click')
+        expect(p1.sent('toggle-death-from-three')).toHaveLength(1)
+        expect(on.game.room.deathFromThreeInfections).toBe(true)
     })
 })

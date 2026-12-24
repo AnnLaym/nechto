@@ -22,6 +22,7 @@ export function roomState(overrides: object = {}) {
         currentPlayer: null,
         invertDirection: false,
         startWithNechto: true,
+        deathFromThreeInfections: false,
         promo: { lovecraft: false, necronomicon: false, dynamite: false },
         currentPanika: null,
         action: null,

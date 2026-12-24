@@ -3,10 +3,10 @@
         <div class="flex gap-2 justify-content-end">
             <div v-for="(button, index) of buttons" :key="index" class="hidden-part flex gap-2">
                 <template v-if="button.icon.endsWith('.svg')">
-                    <img :src="button.icon" class="button-icon" @click="button.onClick" />
+                    <img :src="button.icon" class="button-icon" :title="button.title" @click="button.onClick" />
                 </template>
                 <template v-else>
-                    <MaterialIcon :icon="button.icon" button @click="button.onClick" />
+                    <MaterialIcon :icon="button.icon" button :title="button.title" @click="button.onClick" />
                 </template>
             </div>
             <MaterialIcon icon="settings" />

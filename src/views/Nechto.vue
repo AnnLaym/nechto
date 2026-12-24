@@ -40,7 +40,7 @@
     import Spectators from '../components/Spectators.vue'
     import HostMenu from '../components/common/HostMenu.vue'
     import { HostMenuButton } from '../components/common/host-menu'
-    import { getActionLog, getCardName } from '../log'
+    import { getActionLog, getButtonLabel, getCardName } from '../log'
     import { toggleSound, soundOff, cycleLanguage, useNechtoService, useNechtoState } from '../service'
 
     const state = useNechtoState()
@@ -75,6 +75,18 @@
         }
     }
 
+    // Смерть с трёх «Заражений»: режим меняет хост между партиями, остальные только видят его.
+    function toggleDeathFromThree() {
+        if (state.value.phase === 0 && state.value.hostId === state.value.userId) {
+            service.toggleDeathFromThree()
+        }
+    }
+    const deathModeTitle = computed(() => {
+        const mode = state.value.deathFromThreeInfections ? 'deathFromThree' : 'deathFromFour'
+        const canSwitch = state.value.phase === 0 && state.value.hostId === state.value.userId
+        return `${getButtonLabel(mode)}. ${getButtonLabel(canSwitch ? 'switchHint' : 'hostOnlyHint')}`
+    })
+
     const buttons = computed<HostMenuButton[]>(() => [
         { icon: 'store', onClick: run(() => service.setRoomMode()) },
         { icon: 'language', onClick: run(cycleLanguage) },
@@ -84,6 +96,11 @@
         {
             icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
             onClick: run(() => service.startWithNechto()),
+        },
+        {
+            icon: state.value.deathFromThreeInfections ? '/nechto/icons/infection_death_3.svg' : '/nechto/icons/infection_death_4.svg',
+            title: deathModeTitle.value,
+            onClick: run(toggleDeathFromThree),
         },
         { icon: soundOff.value ? 'volume_off' : 'volume_up', onClick: run(toggleSound) },
         { icon: 'shuffle', onClick: run(() => service.shufflePlayers()) },

@@ -46,7 +46,8 @@ test('Выбывание: дверь на месте выбывшего оста
 })
 
 describe('Выбывание от «Заражения»', () => {
-    // Смертельное число карт зависит от фичафлага модуля. Оба варианта прогоняются одними тестами.
+    // Смертельное число карт зависит от режима комнаты, а его исходное значение — от настройки модуля.
+    // Оба варианта прогоняются одними тестами; режим, включённый хостом, проверен отдельным тестом ниже.
     for (const { deathFromThreeInfections, lethal, cards, fewer } of LETHAL_INFECTIONS_VARIANTS) {
         const flag = deathFromThreeInfections ? 'фичафлаг включён' : 'фичафлаг выключен'
 
@@ -182,6 +183,29 @@ describe('Выбывание от «Заражения»', () => {
             })
         })
     }
+})
+
+// Ход до конца обмена: p1 меняется с p4, а p2 с тремя «Заражениями» в обмене не участвует.
+const threeInfectionsTurn = (h) => {
+    h.fresh({ hands: { p2: withInfections(3) }, roles: { infected: ['p2'] }, direction: 'ccw' })
+    h.toExchange()
+    h.put('p1', 'topor')
+    h.act(h.nextOf('p1'), 'resolve-obmen', 0)
+    return h
+}
+
+test('Смерть с трёх «Заражений»: режим, включённый хостом, действует в партии; выключенный — три карты не убивают', () => {
+    // Обе комнаты создаются с выключенным режимом: настройка модуля на тест не влияет.
+    const off = threeInfectionsTurn(createGame({ deathFromThreeInfections: false }).table(players(4)).start())
+    assert.equal(off.isAlive('p2'), true)
+
+    const on = createGame({ deathFromThreeInfections: false }).table(players(4))
+    on.act('p1', 'toggle-death-from-three')
+    on.start()
+    threeInfectionsTurn(on)
+    assert.equal(on.isAlive('p2'), false)
+    assert.deepEqual(on.game.state.umerZarajennim, [on.slot('p2')])
+    assert.equal(on.common().phase, 1, 'партия продолжается')
 })
 
 test('Победа Нечто: последний незаражённый заразился — игра окончена', () => {

@@ -5,7 +5,7 @@
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const { mock } = require('node:test')
-const { createPlatform, ROOT } = require('./platform.cjs')
+const { createPlatform, withSettings, ROOT } = require('./platform.cjs')
 const utils = require(path.join(ROOT, 'utils.cjs'))
 
 const ZARAJENIE = 'zarajenie'
@@ -41,8 +41,8 @@ function createGame(settings) {
     mock.timers.reset()
     mock.timers.enable({ apis: ['Date', 'setInterval'] })
 
-    const platform = createPlatform(settings)
-    const game = new platform.GameState('host', {}, platform.userRegistry, platform.registry)
+    const platform = createPlatform()
+    const game = withSettings(settings, () => new platform.GameState('host', {}, platform.userRegistry, platform.registry))
     const h = { platform, game, consoleErrors: [], errors: platform.logs, errorsAllowed: false }
     // Разрешает внутреннюю ошибку сервера: тест вызывает её специально.
     // Без этого тест, в котором ошибка случилась, падает — см. disposeGames.
@@ -267,7 +267,8 @@ function seedRandom(seed) {
     return next
 }
 
-// Смерть от «Заражений» зависит от фичафлага модуля: выключен — смертельны четыре карты, включён — три.
+// Смерть от «Заражений» зависит от режима комнаты, а его исходное значение задаёт настройка модуля:
+// выключена — смертельны четыре карты, включена — три. Сам режим переключает хост в лобби.
 // cards и fewer — то же число карт словами, для названий тестов.
 const LETHAL_INFECTIONS_VARIANTS = [
     { deathFromThreeInfections: false, lethal: 4, cards: 'четыре', fewer: 'три' },

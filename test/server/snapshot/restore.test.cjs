@@ -8,8 +8,8 @@ afterEach(disposeGames)
 // Снимок в том виде, в каком платформа хранит его у себя.
 const snapshotOf = (h) => JSON.parse(JSON.stringify(h.game.getSnapshot()))
 // Новая комната с теми же игроками, куда восстановили снимок.
-const restoredFrom = (snapshot) => {
-    const h = createGame().table(players(4))
+const restoredFrom = (snapshot, settings) => {
+    const h = createGame(settings).table(players(4))
     h.game.setSnapshot(snapshot)
     return h
 }
@@ -81,4 +81,14 @@ test('Снимок: пустой снимок и снимок другой па�
     h.game.setSnapshot(snapshotOf(other))
     assert.equal(h.game.room.phase, 1)
     assert.equal(Object.keys(h.game.state.playerHand).length, 6)
+})
+
+test('Снимок: режим «смерть с трёх «Заражений»» восстанавливается вместе с комнатой; в старом снимке его нет — остаётся режим новой комнаты', () => {
+    const original = createGame({ deathFromThreeInfections: false }).table(players(4))
+    original.act('p1', 'toggle-death-from-three')
+    assert.equal(restoredFrom(snapshotOf(original)).game.room.deathFromThreeInfections, true)
+
+    const old = snapshotOf(original)
+    delete old.room.deathFromThreeInfections
+    assert.equal(restoredFrom(old, { deathFromThreeInfections: false }).game.room.deathFromThreeInfections, false)
 })

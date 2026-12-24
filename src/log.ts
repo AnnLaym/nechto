@@ -863,6 +863,34 @@ const buttonLabels = {
             en: 'Cards',
         },
     },
+    'deathFromThree': {
+        title: {
+            ru: 'Смерть с трёх «Заражений»',
+            ua: 'Смерть від трьох «Заражень»',
+            en: 'Death from three Infected cards',
+        },
+    },
+    'deathFromFour': {
+        title: {
+            ru: 'Смерть с четырёх «Заражений»',
+            ua: 'Смерть від чотирьох «Заражень»',
+            en: 'Death from four Infected cards',
+        },
+    },
+    'switchHint': {
+        title: {
+            ru: 'Нажмите, чтобы сменить',
+            ua: 'Натисніть, щоб змінити',
+            en: 'Click to switch',
+        },
+    },
+    'hostOnlyHint': {
+        title: {
+            ru: 'Режим меняет хост между партиями',
+            ua: 'Режим змінює хост між партіями',
+            en: 'Only the host can switch it, between games',
+        },
+    },
 } satisfies Record<string, ButtonMetaData>
 const hintTexts: Record<string, ActionMetaData> = {
     'Выбирает карту для обмена': {

@@ -25,9 +25,12 @@ describe('Нижнее меню', () => {
             await screen.clickIcon(icon)
             expect(screen.sent(event), icon).toEqual([args])
         }
-        // «старт с Нечто» — картинка вместо значка
-        expect(screen.wrapper.findAll('img.button-icon')).toHaveLength(1)
-        await screen.wrapper.get('img.button-icon').trigger('click')
+        // «старт с Нечто» и режим смерти от «Заражений» — картинки вместо значков
+        expect(screen.wrapper.findAll('img.button-icon').map((image) => image.attributes('src'))).toEqual([
+            '/nechto/icons/nechto_home.svg',
+            '/nechto/icons/infection_death_4.svg',
+        ])
+        await screen.wrapper.get('img.button-icon[src$="nechto_home.svg"]').trigger('click')
         expect(screen.sent('start-with-nechto')).toEqual([[]])
     })
 
@@ -35,10 +38,10 @@ describe('Нижнее меню', () => {
         const screen = await openScreen()
         await screen.state({ teamsLocked: true, startWithNechto: false })
         expect(menuIcons(screen)).toContain('lock_outline')
-        expect(screen.wrapper.get('img.button-icon').attributes('src')).toContain('nechto_home_off.svg')
+        expect(screen.wrapper.get('img.button-icon[src*="nechto_home"]').attributes('src')).toContain('nechto_home_off.svg')
         await screen.state({ teamsLocked: false, startWithNechto: true })
         expect(menuIcons(screen)).toContain('lock_open')
-        expect(screen.wrapper.get('img.button-icon').attributes('src')).toContain('nechto_home.svg')
+        expect(screen.wrapper.get('img.button-icon[src*="nechto_home"]').attributes('src')).toContain('nechto_home.svg')
     })
 
     it('кнопка звука ничего не шлёт серверу, а значок и запомненный выбор меняются', async () => {
@@ -52,6 +55,38 @@ describe('Нижнее меню', () => {
         expect(menuIcons(screen)).toContain('volume_up')
         expect(localStorage.getItem('offZvuk')).toBe('false')
         localStorage.removeItem('offZvuk')
+    })
+})
+
+describe('Смерть с трёх «Заражений»: меню хоста', () => {
+    const modeIcon = (screen: Screen) => screen.wrapper.get('img.button-icon[src*="infection_death"]')
+
+    it('хост в лобби переключает режим, картинка и подсказка следят за ним', async () => {
+        const screen = await openScreen('p1')
+        await screen.state()
+        expect(modeIcon(screen).attributes('src')).toContain('infection_death_4.svg')
+        expect(modeIcon(screen).attributes('title')).toBe('Смерть с четырёх «Заражений». Нажмите, чтобы сменить')
+        await modeIcon(screen).trigger('click')
+        expect(screen.sent('toggle-death-from-three')).toEqual([[]])
+        await screen.state({ deathFromThreeInfections: true })
+        expect(modeIcon(screen).attributes('src')).toContain('infection_death_3.svg')
+        expect(modeIcon(screen).attributes('title')).toBe('Смерть с трёх «Заражений». Нажмите, чтобы сменить')
+    })
+
+    it('не-хост видит режим, но не переключает; во время партии не переключает и хост', async () => {
+        const other = await openScreen('p2')
+        await other.state({ hostId: 'p1' })
+        expect(modeIcon(other).attributes('src')).toContain('infection_death_4.svg')
+        expect(modeIcon(other).attributes('title')).toBe('Смерть с четырёх «Заражений». Режим меняет хост между партиями')
+        await modeIcon(other).trigger('click')
+        expect(other.sent('toggle-death-from-three')).toHaveLength(0)
+
+        const host = await openScreen('p1')
+        await host.state({ phase: 1 })
+        await modeIcon(host).trigger('click')
+        await host.state({ phase: 3 })
+        await modeIcon(host).trigger('click')
+        expect(host.sent('toggle-death-from-three')).toHaveLength(0)
     })
 })
 

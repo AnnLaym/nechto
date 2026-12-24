@@ -62,6 +62,10 @@ describe('Тексты кнопок', () => {
         'infectedNotice',
         'youWon',
         'youLost',
+        'deathFromThree',
+        'deathFromFour',
+        'switchHint',
+        'hostOnlyHint',
     ]
     it('у каждой кнопки есть название на трёх языках', () => {
         for (const key of BUTTONS) expectInAllLanguages(key, () => getButtonLabel(key as never), `кнопка ${key}`)
