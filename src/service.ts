@@ -17,8 +17,20 @@ export interface Card {
     endTurn?: boolean
     allReady?: boolean
     id: string
-    zNumber?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18
+    // Номер картинки «Заражения». В партиях, сохранённых до сокращения набора картинок, может быть больше существующих.
+    zNumber?: number
     target?: 'sosed' | 'any' | 'selfOrSosed'
+}
+
+// Разных картинок «Заражения» столько же, сколько файлов z0… в public/cards (см. INFECTION_PICTURE_COUNT в utils.cjs).
+const INFECTION_PICTURE_COUNT = 8
+
+// Адрес картинки карты: у событий и «Паники» файл назван по id, у «Заражения» — по номеру картинки.
+export function cardPicture(card: Card) {
+    if (card.type === 'panika') return '/nechto/cards/panika.png'
+    if (card.id !== 'zarajenie') return `/nechto/cards/${card.id}.png`
+    const number = card.zNumber ?? 0
+    return `/nechto/cards/z${number >= 0 && number < INFECTION_PICTURE_COUNT ? number : 0}.png`
 }
 
 export interface NechtoState {

@@ -115,12 +115,12 @@
 <style scoped>
     @font-face {
         font-family: 'matToni123';
-        src: url('/src/shrifty/Montserrat-Bold.ttf');
+        src: url('/src/fonts/Montserrat-Bold.ttf');
     }
 
     @font-face {
         font-family: 'matToni1234';
-        src: url('/src/shrifty/Montserrat-Light.ttf');
+        src: url('/src/fonts/Montserrat-Light.ttf');
     }
 
     .offline {
@@ -132,14 +132,10 @@
         position: absolute;
         height: 61px;
         width: 50px;
-        background-image: url(./img/dver1.png);
+        background-image: url(./img/door.png);
         background-size: contain;
         background-repeat: no-repeat;
         z-index: 2;
-    }
-
-    .dver.svoya {
-        background-image: url(./img/dver2.png);
     }
 
     .dver.top,

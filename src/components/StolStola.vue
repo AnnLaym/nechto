@@ -5,7 +5,7 @@
                 <div class="deka-wrapper" style="position: relative; display: inline-block">
                     <div
                         :style="{
-                            'background-image': state.isNextCardPanika ? `url(/nechto/img/panika.png)` : `url(/nechto/cards/4.png)`,
+                            'background-image': state.isNextCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/4.png)`,
                         }"
                         class="deka"
                         @click="state.phase !== 0 && (showCardList = !showCardList)">
@@ -25,7 +25,7 @@
                 </div>
                 <div
                     :style="{
-                        'background-image': state.isPrevCardPanika ? `url(/nechto/img/panika.png)` : `url(/nechto/cards/4.png)`,
+                        'background-image': state.isPrevCardPanika ? `url(/nechto/cards/panika.png)` : `url(/nechto/cards/4.png)`,
                     }"
                     class="deka">
                     <div class="deka-count" title="Discard">{{ state.discardSize }}</div>
@@ -385,7 +385,7 @@
     @font-face {
         font-family: 'matToni1234';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Montserrat-Regular.ttf');
+        src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
     .pizda {

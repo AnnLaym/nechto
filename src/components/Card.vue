@@ -7,7 +7,7 @@
             v-if="!vLoge || (vLoge && zoomed)"
             class="kartinka"
             :style="{
-                'background-image': `url(/nechto/cards/${card.type !== 'panika' ? (card.id !== 'zarajenie' ? card.id : `z${card.zNumber}`) : 'panika'}.png)`,
+                'background-image': `url(${cardPicture(card)})`,
             }">
             <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
             <div v-if="selected || zoomed" class="podkladka">
@@ -22,10 +22,8 @@
 <script lang="ts" setup>
     import { ref } from 'vue'
     import { getCardDescription, getCardName } from '../log'
-    import { Card, useNechtoService, useNechtoState } from '../service'
+    import { Card, cardPicture } from '../service'
 
-    const service = useNechtoService()
-    const state = useNechtoState()
     const zoomed = ref(false)
     let cardTimer: number
 
@@ -52,35 +50,35 @@
     @font-face {
         font-family: 'matToni';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/asphalticscratchrusbylyajka.otf') format('opentype');
+        src: url('/src/fonts/AsphalticScratchRus.otf') format('opentype');
     }
 
     @font-face {
         font-family: 'matToni3';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/BebasNeue Bold.otf') format('opentype');
+        src: url('/src/fonts/BebasNeue-Bold.otf') format('opentype');
     }
 
     @font-face {
         font-family: 'matToni5';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Bebas_Neue_Cyrillic.ttf');
+        src: url('/src/fonts/BebasNeueCyrillic.ttf');
     }
 
     @font-face {
         font-family: 'matToni2';
-        src: url('/src/shrifty/HeadingPro-Regular.woff2') format('woff2'), url('/src/shrifty/HeadingPro-Regular.woff') format('woff');
+        src: url('/src/fonts/HeadingPro-Regular.woff2') format('woff2'), url('/src/fonts/HeadingPro-Regular.woff') format('woff');
     }
 
     @font-face {
         font-family: 'matToni10';
-        src: url('/src/shrifty/HeadingPro-Light.ttf');
+        src: url('/src/fonts/HeadingPro-Light.ttf');
     }
 
     @font-face {
         font-family: 'matToni1234';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Montserrat-Regular.ttf');
+        src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
     .kartinka {

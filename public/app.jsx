@@ -1,16 +1,6 @@
-//import React from "react";
-//import ReactDOM from "react-dom"
-//import io from "socket.io"
-function makeId() {
-    let text = "";
-    const possible = "abcdefghijklmnopqrstuvwxyz0123456789";
-
-    for (let i = 0; i < 5; i++)
-        text += possible.charAt(Math.floor(Math.random() * possible.length));
-    return text;
-}
-
-
+// Оболочка комнаты на React: её собирает платформа, а не Vite. React, ReactDOM, CommonRoom и popup
+// приходят глобалами из зависимостей платформы, сокет комнаты — в this.socket.
+/* global React, ReactDOM, CommonRoom, popup */
 class Game extends React.Component {
     componentDidMount() {
         this.gameName = "nechto";

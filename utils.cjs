@@ -164,28 +164,13 @@ for (let card in cardsDeck) {
 // Колоды рассчитаны на 4–12 игроков.
 const MIN_PLAYERS = 4
 const MAX_PLAYERS = 12
-// У «Заражения» 19 разных картинок; когда карт в колоде больше, номер картинки повторяется.
-const INFECTION_PICTURE_COUNT = 19
+// У «Заражения» 8 разных картинок — файлы z0…z7 в public/cards; когда карт в колоде больше, номер картинки повторяется.
+const INFECTION_PICTURE_COUNT = 8
 
-const createDeck = (players, startWithNechto, promo = {}, testMode) => {
+const createDeck = (players, startWithNechto, promo = {}) => {
     if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
         throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
     }
-    if (testMode) {
-        const testDeck = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.podozrenie }))
-        const testDeck2 = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.lovecraft }))
-        const testDeck3 = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.necronomicon }))
-        return [
-            ...shuffleArray([...testDeck, ...testDeck2, ...testDeck3]),
-            ...[cardsDeck.analiz],
-            ...[cardsDeck.nechto],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-        ]
-    }
-
     let deck = [], playersCardWillbe = players * 4 - 1, result = []
     for (let card in cardsDeck) {
         const cardCount = cardsDeck[card].count[players]

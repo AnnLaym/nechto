@@ -59,7 +59,6 @@ describe('Тексты кнопок', () => {
         'win',
         'win-ebanati',
         'карты',
-        'yourTurn',
         'zarajen',
         'tiPobedil',
         'tiProigral',

@@ -1,6 +1,8 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 const utils = require('../../../utils.cjs')
 
 const OFF = { lovecraft: false, necronomicon: false, dynamite: false }
@@ -43,7 +45,7 @@ const COUNTS = {
 }
 const PROMO = { lovecraft: [0, 0, 1, 1, 1, 1, 1, 1, 1], dynamite: [0, 0, 0, 0, 1, 1, 1, 1, 1], necronomicon: [0, 0, 0, 0, 0, 0, 1, 1, 1] }
 
-const deck = (players, promo = OFF, startWithNechto = true) => utils.createDeck(players, startWithNechto, promo, false)
+const deck = (players, promo = OFF, startWithNechto = true) => utils.createDeck(players, startWithNechto, promo)
 const tally = (cards) => cards.reduce((result, item) => ({ ...result, [item.id]: (result[item.id] ?? 0) + 1 }), {})
 const first = (cards, count) => cards.slice(0, count)
 
@@ -55,14 +57,22 @@ for (const players of NUMBERS) {
         for (const id of Object.keys(COUNTS)) assert.equal(actual[id] ?? 0, COUNTS[id][players - 4], id)
     })
 
-    test(`Колода на ${players} игроков: одна «Нечто», у каждой карты «Заражение» номер от 0 до 18`, () => {
+    test(`Колода на ${players} игроков: одна «Нечто», у каждой карты «Заражение» номер от 0 до 7`, () => {
         const cards = deck(players)
         assert.equal(cards.filter(item => item.id === 'nechto').length, 1)
         const numbers = cards.filter(item => item.id === 'zarajenie').map(item => item.zNumber)
         assert.equal(numbers.length, COUNTS.zarajenie[players - 4])
-        // картинок у «Заражения» 19: пока карт не больше, номера не повторяются
-        assert.equal(new Set(numbers).size, Math.min(numbers.length, 19))
-        assert.equal(numbers.every(number => Number.isInteger(number) && number >= 0 && number <= 18), true)
+        // картинок у «Заражения» 8: пока карт не больше, номера не повторяются
+        assert.equal(new Set(numbers).size, Math.min(numbers.length, 8))
+        assert.equal(numbers.every(number => Number.isInteger(number) && number >= 0 && number <= 7), true)
+    })
+
+    test(`Колода на ${players} игроков: у каждой карты есть картинка в public/cards`, () => {
+        const pictures = new Set(fs.readdirSync(path.join(__dirname, '..', '..', '..', 'public', 'cards')))
+        for (const item of deck(players, ON)) {
+            const name = item.id === 'zarajenie' ? `z${item.zNumber}` : item.type === 'panika' ? 'panika' : item.id
+            assert.equal(pictures.has(`${name}.png`), true, `нет картинки для карты ${item.id}`)
+        }
     })
 
     test(`Колода на ${players} игроков, «старт с Нечто»: среди первых четырёх карт на игрока нет «Заражения» и «Паники», а «Нечто» там есть`, () => {

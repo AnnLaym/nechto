@@ -704,14 +704,7 @@ const actionsData: Record<string, ActionMetaData> = {
         log: {
             ru: 'умирает от кринжа',
             ua: 'вмер від крінжі',
-            en: 'умирает от кринжа',
-        },
-    },
-    'test-mode': {
-        log: {
-            ru: 'Тест-мод включен',
-            ua: 'Тест-мод включений',
-            en: 'Test-mod is enabled',
+            en: 'dies of cringe',
         },
     },
     'pizdets': {
@@ -868,13 +861,6 @@ const knopki = {
             ru: 'Карты',
             ua: 'Карти',
             en: 'Cards',
-        },
-    },
-    'yourTurn': {
-        title: {
-            ru: 'Ваш ход',
-            ua: 'Ваш хід',
-            en: 'Your turn',
         },
     },
 } satisfies Record<string, KnopkaMetaData>

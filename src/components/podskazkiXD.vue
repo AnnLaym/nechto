@@ -220,7 +220,7 @@
 <style scoped>
     @font-face {
         font-family: 'matToni1234';
-        src: url('/src/shrifty/Montserrat-Regular.ttf');
+        src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
     .hueer {

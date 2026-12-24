@@ -19,6 +19,14 @@ describe('Рука игрока', () => {
         expect(screen.wrapper.findAll('.ruka .card .name').map((name) => name.text())).toEqual(['ОГНЕМЁТ', 'ТОПОР', 'ЗАРАЖЕНИЕ', 'УУПС'])
     })
 
+    it('партия, сохранённая со старым номером картинки «Заражения», показывает запасную картинку', async () => {
+        const screen = await openScreen()
+        await screen.state(myTurn)
+        // до сокращения набора картинок номера были до 18: таких файлов больше нет
+        await screen.own({ cards: [card('zarajenie', { zNumber: 15 }), card('zarajenie', { zNumber: 7 })] })
+        expect(screen.handIds()).toEqual(['z0', 'z7'])
+    })
+
     it('карты, показанные на столе, в руку не попадают', async () => {
         const screen = await openScreen()
         await screen.state(myTurn)

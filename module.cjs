@@ -1,20 +1,8 @@
-const { read } = require('fs')
-const { start } = require('repl')
 const utils = require('./utils.cjs')
-const { get } = require('http')
-const { isNumber } = require('util')
-const { pid } = require('process')
-const indexOf = require('@vitejs/plugin-vue')
-const { shuffleArray } = require('./utils.cjs')
 
 function init(wsServer, path) {
-    const
-        app = wsServer.app,
-        registry = wsServer.users,
-        EventEmitter = require('events'),
-        channel = 'citadels',
-        //testMode = process.argv[2] === "debug";
-        testMode = false
+    const app = wsServer.app
+    const registry = wsServer.users
     // Столько карт «Заражение» в руке выбивает игрока, который не является Нечто.
     const LETHAL_INFECTIONS = 3
 
@@ -23,13 +11,13 @@ function init(wsServer, path) {
 
     class GameState extends wsServer.users.RoomState {
         constructor(hostId, hostData, userRegistry, registry) {
+            // Ключ citadels — так игра записана в реестре платформы, у самого модуля другой записи нет.
             super(hostId, hostData, userRegistry, registry.games.citadels.id, path)
             let interval
             const flags = {
                 selfKarantin: false,
                 vremyaPriznaniyEnd: false,
             }
-            let testUserId = []
             const room = {
                 ...this.room,
                 inited: true,
@@ -74,13 +62,6 @@ function init(wsServer, path) {
                 deckList: [],
                 winner: null,
             }
-            if (testMode) {
-                [0, 2, 4, 6].forEach(ind => {
-                    room.playerSlots[ind] = `kek${ind}`
-                    room.playerNames[`kek${ind}`] = `kek${ind}`
-                    room.karantin[ind] = 10
-                })
-            }
             this.room = room
             this.lastInteraction = new Date()
             const state = {
@@ -101,19 +82,6 @@ function init(wsServer, path) {
 
             // initiate
             const startTimer = () => {
-                //TODO: в мозиле не роботает. и прокрутка на мозиле справа - удоли
-                if (testMode) {
-                    if (
-                        testUserId.includes(room.playerSlots[room.waitMoveSlot])
-                        || testUserId.includes(room.playerSlots[room.vremyaPriznaniySlot])
-                    ) {
-                        room.smallTimer = 10
-                        room.bigTimer = 15
-                    } else {
-                        room.smallTimer = 0.4
-                        room.bigTimer = 0.4
-                    }
-                }
                 const needTimer = room.action === utils.cardsDeck.strah.id
                     || room.action === utils.cardsDeck.viski.id
                     || (room.currentPanika?.id === utils.cardsDeck.uups.id && room.showAllHand !== null)
@@ -173,10 +141,8 @@ function init(wsServer, path) {
                     room.teamsLocked = true
                     state.tsepnayaReaksiaObmenKard = {}
                     room.currentPanika = null
-                    if (!testMode) {
-                        shufflePlayerSLots()
-                        room.karantin = {}
-                    }
+                    shufflePlayerSLots()
+                    room.karantin = {}
                     room.currentPlayer = utils.shuffleArray(room.playerSlots.map((it, index) => index).filter(inx => room.playerSlots[inx]))[0]
                     room.isNextCardPanika = null
                     room.invertDirection = (Math.floor(Math.random() * 10) + 1) % 2 !== 0
@@ -206,7 +172,7 @@ function init(wsServer, path) {
                     room.dveri = []
                     room.showAllHand = null
                     room.vremyaPriznaniySlot = null
-                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, testMode)
+                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo)
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)
@@ -217,16 +183,6 @@ function init(wsServer, path) {
                     room.playerSlots.forEach((player, slot) => {
                         room.startSlotColor[player] = slot
                     })
-                    if (testMode) {
-                        room.gameLog.push({ action: 'test-mode' })
-                        Object.entries(room.playerNames).forEach(([k, v]) => {
-                            if (v.includes('test')) testUserId.push(k)
-                        })
-                        if (testUserId.length > 0 && testUserId.some(id => room.playerSlots.includes(id))) {
-                            room.currentPlayer = room.playerSlots.indexOf(testUserId[0])
-                        }
-                    }
-
                     if (room.startWithNechto) {
                         Object.keys(state.playerHand).map(Number).forEach(slot => {
                             state.playerHand[slot].forEach(card => {
@@ -384,15 +340,7 @@ function init(wsServer, path) {
                         chekCards: null,
                     })
                 } else if (room.playerSlots.includes(user)) {
-                    if (testMode && testUserId.includes(user)) {
-                        userRegistry.send(user, 'player-state', {
-                            nechto: state.nechto,
-                            zarajennie: state.zarajennie,
-                            umerZarajennim: state.umerZarajennim,
-                            cards: state.playerHand[slot],
-                            chekCards: state.showCard[slot] ? state.showCard[slot] : null,
-                        })
-                    } else if (state.nechto === slot) {
+                    if (state.nechto === slot) {
                         userRegistry.send(user, 'player-state', {
                             nechto: state.nechto,
                             zarajennie: state.zarajennie,

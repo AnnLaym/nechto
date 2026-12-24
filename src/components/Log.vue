@@ -105,7 +105,7 @@
     @font-face {
         font-family: 'matToni1234';
         /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Montserrat-Regular.ttf');
+        src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
     .plusik {
