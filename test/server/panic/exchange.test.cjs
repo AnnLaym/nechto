@@ -2,7 +2,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { atPanic, current, target, shown } = require('./scenario.cjs')
-const { disposeGames, withInfections, LETHAL_INFECTIONS_VARIANTS } = require('../../kit/game.cjs')
+const { disposeGames, players, withInfections, LETHAL_INFECTIONS_VARIANTS } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -35,6 +35,25 @@ test('«Давай дружить»: Нечто заражает через эт
     h.panic('p1', { target: 'p3', index: 0 })
     h.panic('p3', { index: 2 })
     assert.equal(h.isInfected('p3'), true)
+})
+
+test('«Давай дружить»: полученная карта отмечена после каждого обмена — у партнёра осталась от первого, у соседа от второго', () => {
+    const h = atPanic('davaiDrujit')
+    h.panic('p1', { target: 'p3', index: 0 })
+    h.panic('p3', { index: 2 })
+    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 1 })
+    assert.deepEqual(h.view('p3').receivedCard, { index: 2, exchange: 1 })
+    assert.equal(h.view('p2').receivedCard, null)
+
+    // обычный обмен после «Паники»: p1 меняется с соседом p2
+    h.put('p1', 'smativayUdochki')
+    h.answer('p2', 'analiz')
+    assert.deepEqual(h.hand('p1'), ['analiz', 'analiz', 'topor', 'viski'])
+    assert.deepEqual(h.hand('p2'), ['smativayUdochki', 'viski', 'glyadiPoStoronam', 'mimo'])
+    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 2 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 0, exchange: 2 })
+    // у партнёра по «Панике» осталась отметка его обмена
+    assert.deepEqual(h.view('p3').receivedCard, { index: 2, exchange: 1 })
 })
 
 // Смертельное число карт зависит от фичафлага модуля. Оба варианта прогоняются одними тестами.
@@ -131,4 +150,14 @@ test('«Цепная реакция»: отказаться нельзя, кар
     h.unchanged('p2', 'panic-action', null, 0, null, null, null)
     h.unchanged('p4', 'panic-action', null, 0, null, null, null)
     assert.equal(h.common().currentPanika.id, 'tsepnayaReaksia')
+})
+
+test('«Цепная реакция»: у каждого отмечена пришедшая карта — она последняя в руке', () => {
+    const h = atPanic('tsepnayaReaksia', { hands: CHAIN })
+    for (const user of players(4)) h.panic(user, { index: 0 })
+    const received = { p1: 'strah', p2: 'topor', p3: 'ognemet', p4: 'karantin' }
+    for (const user of players(4)) {
+        assert.deepEqual(h.view(user).receivedCard, { index: 3, exchange: 1 }, user)
+        assert.equal(h.hand(user)[3], received[user], user)
+    }
 })

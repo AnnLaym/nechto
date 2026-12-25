@@ -64,7 +64,7 @@ export function roomState(overrides: object = {}) {
 
 // Личное состояние игрока по умолчанию: человек без ролей.
 export function ownState(overrides: object = {}) {
-    return { nechto: null, zarajennie: null, cards: [], chekCards: null, ...overrides }
+    return { nechto: null, zarajennie: null, cards: [], chekCards: null, receivedCard: null, ...overrides }
 }
 
 const screens: Screen[] = []
@@ -153,6 +153,10 @@ export class Screen {
     // Карты в руке: обозначение по картинке; «Заражение» показывается как z<номер>.
     handIds() {
         return this.wrapper.findAll('.ruka .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
+    }
+    // Номера карт в руке, которые торчат как выбранные.
+    raisedCards() {
+        return this.wrapper.findAll('.ruka .card').flatMap((item, index) => (item.classes().includes('selectedCard') ? [index] : []))
     }
     // Карты, показанные на столе лично игроку или всем.
     shownIds() {

@@ -73,6 +73,29 @@ test('Снимок: после восстановления список под�
     assert.equal(h.game.getActivePlayerCount(), 1)
 })
 
+test('Снимок: отметка полученной в обмене карты восстанавливается вместе с партией; следующий обмен — не снова первый', () => {
+    const original = createGame().table(players(4)).start()
+    original.fresh({ hands: { p2: ['analiz', 'viski', 'glyadiPoStoronam', 'uups'] } })
+    original.toExchange()
+    original.put('p1', 'analiz')
+    original.answer('p2', 'glyadiPoStoronam')
+    assert.deepEqual(original.view('p1').receivedCard, { index: 1, exchange: 1 })
+
+    const h = restoredFrom(snapshotOf(original))
+    for (const user of players(4)) h.join(user)
+    h.sync()
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 2, exchange: 1 })
+
+    // обмены считаются дальше: этот в восстановленной партии — второй, а не снова первый
+    h.turn('p1')
+    h.toExchange('p1')
+    h.put('p1', 'glyadiPoStoronam')
+    h.answer('p2', 'uups')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 2 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 3, exchange: 2 })
+})
+
 test('Снимок: пустой снимок и снимок другой партии не роняют игру', () => {
     const h = createGame().table(players(3))
     h.game.setSnapshot({})

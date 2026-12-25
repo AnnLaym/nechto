@@ -5,7 +5,7 @@
             <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
                 <Card
                     :card="card"
-                    :selected="service.selectedCard.value === index || service.extraSelection.value.includes(index)" />
+                    :selected="service.selectedCard.value === index || service.extraSelection.value.includes(index) || service.receivedCard.value === index" />
             </div>
         </template>
     </div>
@@ -20,6 +20,12 @@
     const state = useNechtoState()
 
     function cardClick(index: number) {
+        // Клик по подсвеченной полученной карте только гасит подсветку — в любой момент и без команды серверу.
+        // Выбрать эту карту можно следующим кликом, как любую другую.
+        if (service.receivedCard.value === index) {
+            service.dismissReceivedCard()
+            return
+        }
         if (
             ((state.value.phase === 2 ||
                 (state.value.phase === 3 && state.value.userSlot === state.value.currentPlayer && !state.value.isObmenReady) ||
@@ -35,7 +41,7 @@
                 // «Время признаний»: тот, чей круг, показывает до четырёх карт.
                 service.toggleForPanic(index, true)
             } else if (panic !== 'vremyaPriznaniy') {
-                service.selectedCard.value = service.selectedCard.value === index ? null : index
+                service.toggleCard(index)
             }
         }
     }

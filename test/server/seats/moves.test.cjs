@@ -37,6 +37,27 @@ test('Пересадка: следующий ход считается от но
     assert.equal(current(h), 'p4')
 })
 
+test('Пересадка: отметка полученной в обмене карты едет вместе с игроком', () => {
+    const h = started().fresh({
+        hands: { p1: ['smativayUdochki', 'topor', 'viski', 'analiz'], p2: ['analiz', 'viski', 'glyadiPoStoronam', 'uups'] },
+    })
+    h.toExchange()
+    h.put('p1', 'topor')
+    h.answer('p2', 'uups')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.equal(h.view('p3').receivedCard, null)
+
+    // следующий ход p1: пересаживается на место p3
+    h.turn('p1')
+    h.toPlay()
+    h.play('p1', 'smativayUdochki', 'p3')
+    h.ok('p3')
+    assert.equal(h.slot('p1'), 2)
+    assert.equal(h.slot('p3'), 0)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.equal(h.view('p3').receivedCard, null)
+})
+
 test('Пересадка: дверь остаётся между местами и с игроком не переезжает', () => {
     // «Убирайся прочь» пересаживает через дверь — она дверей не считает
     const h = atPanic('ubiraysyaProch')

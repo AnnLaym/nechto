@@ -80,6 +80,9 @@ export interface NechtoState {
     isObmenReady: boolean
     cards?: Card[]
     chekCards?: Card[]
+    // Карта, полученная в последнем обмене: место в руке и номер обмена. Уходит только тому, кто её получил;
+    // null — отметки нет. На экране карта торчит, как будто на неё нажали, но выбранной не считается.
+    receivedCard?: { index: number; exchange: number } | null
     discardSize: number
     deckSize: number
     userId: User
@@ -153,6 +156,9 @@ export function createNechtoService() {
     const selectedCard = ref<number | null>(null)
     const selectedTarget = ref<Slot | null>(null)
     const extraSelection = ref<(number | null)[]>([null, null, null])
+    // Карта, полученная в последнем обмене: торчит в руке, как будто на неё нажали. Это только подсветка:
+    // выбранной картой для стола она не считается — чтобы сыграть или отдать её, нужно выбрать её кликом.
+    const receivedCard = ref<number | null>(null)
     const clearCards = () => {
         selectedCard.value = null
         extraSelection.value = [null, null, null]
@@ -161,15 +167,26 @@ export function createNechtoService() {
         selectedCard,
         selectedTarget,
         extraSelection,
+        receivedCard,
         clearCards,
         // Снять выбор карт и цели.
         clearSelection: () => {
             clearCards()
             selectedTarget.value = null
         },
+        // Клик по карте в руке: подсветка полученной гаснет, карта выбирается; повторный клик снимает выбор.
+        toggleCard: (index: number) => {
+            receivedCard.value = null
+            selectedCard.value = selectedCard.value === index ? null : index
+        },
+        // Клик по подсвеченной полученной карте: подсветка гаснет, серверу ничего не уходит.
+        dismissReceivedCard: () => {
+            receivedCard.value = null
+        },
         // Клик по карте в «Панике», где выбирают несколько: повторный клик снимает выделение,
         // иначе карта занимает первое свободное место. Основное место — карта, которая выбирается и в обычном ходу.
         toggleForPanic: (index: number, useMainCard: boolean) => {
+            receivedCard.value = null
             const places = useMainCard ? [selectedCard.value, ...extraSelection.value] : [...extraSelection.value]
             const chosen = places.indexOf(index)
             if (chosen !== -1) {
@@ -273,6 +290,18 @@ function maintainState() {
             }
             if (panicOver) service.extraSelection.value = [null, null, null]
 
+            // Подсветка полученной в обмене карты живёт, пока рука та же: место в отметке верно только для той руки,
+            // в которую карта пришла. Новое сообщение с той же рукой подсветку не трогает.
+            if (service.receivedCard.value !== null && !sameHand(before.cards, state.cards)) service.receivedCard.value = null
+            // Новый обмен подсвечивает полученную карту: номер обмена отличает его от прежнего, даже если карта легла
+            // на то же место. Состояние, пришедшее при открытии страницы, подсветки не даёт: обмен был раньше, и рука
+            // с тех пор могла измениться.
+            const received = state.receivedCard
+            if (received === null) service.receivedCard.value = null
+            if (received && before.receivedCard !== undefined && received.exchange !== before.receivedCard?.exchange) {
+                service.receivedCard.value = received.index
+            }
+
             if (service.selectedTarget.value !== null) {
                 if (turnPassed || (before.phase === 1 && state.phase === 2) || (before.phase === 2 && state.phase === 3)) {
                     service.selectedTarget.value = null
@@ -281,6 +310,12 @@ function maintainState() {
             playStateSounds(before, state)
         })
     }
+}
+
+// Одна и та же рука по картам: те же карты в том же порядке. Сама рука могла прийти новым сообщением.
+function sameHand(before: Card[] | undefined, after: Card[] | undefined) {
+    if (before === after) return true
+    return before?.length === after?.length && (before ?? []).every((card, index) => card.id === after?.[index].id && card.zNumber === after?.[index].zNumber)
 }
 
 function getUserSlot(state: NechtoState) {

@@ -103,6 +103,8 @@ function init(wsServer, path) {
                 showCard: {},
                 uporstvoCards: [],
                 tsepnayaReaksiaObmenKard: {},
+                // По местам за столом: какая карта пришла игроку в последнем обмене — { index, exchange }.
+                receivedCard: {},
             }
             this.state = state
 
@@ -195,6 +197,7 @@ function init(wsServer, path) {
                     room.dveri = []
                     room.showAllHand = null
                     room.vremyaPriznaniySlot = null
+                    state.receivedCard = {}
                     // Картинки «Заражения» берутся из папки карт на старте партии: файл, добавленный между партиями, попадает в колоду сам.
                     room.infectionPictures = utils.infectionPictures()
                     state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true, room.infectionPictures)
@@ -359,7 +362,7 @@ function init(wsServer, path) {
                     isPrevCardPanika: prevCardIsPanika(),
                 })
             }
-            // Личное состояние игрока: его рука, показанные лично ему карты и роли, которые он знает.
+            // Личное состояние игрока: его рука, показанные лично ему карты, роли, которые он знает, и карта, полученная в обмене.
             const sendPersonalState = (user) => {
                 if (room.phase === 0) {
                     // В лобби роли раскрыты всем — так показывается итог партии.
@@ -370,6 +373,7 @@ function init(wsServer, path) {
                         umerChelovekom: state.umerChelovekom,
                         cards: null,
                         chekCards: null,
+                        receivedCard: null,
                     })
                     return
                 }
@@ -387,6 +391,7 @@ function init(wsServer, path) {
                         umerZarajennim: state.umerZarajennim,
                         cards: state.playerHand[slot],
                         chekCards: state.showCard[slot] ?? null,
+                        receivedCard: state.receivedCard[slot] ?? null,
                     })
                     return
                 }
@@ -398,6 +403,7 @@ function init(wsServer, path) {
                     zarajennie: isNechto ? state.zarajennie : isInfected ? [slot] : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
+                    receivedCard: state.receivedCard[slot] ?? null,
                 })
             }
             const sendPersonalStates = () => [...room.onlinePlayers].forEach(user => sendPersonalState(user))
@@ -430,8 +436,16 @@ function init(wsServer, path) {
                     endRound()
                 }
             }
+            // Полученная в обмене карта торчит на экране того, кто её получил, как будто на неё нажали, — выбранной
+            // картой для стола она от этого не становится. Игроку уходит только место этой карты в руке.
+            // places — пары «место за столом, карта в руке». Место верно сразу после обмена; с новым обменом отметка
+            // сменяется. Номер обмена растёт с каждым обменом: так экран отличает новый обмен от прежнего,
+            // даже если карта легла на то же место.
+            const noteReceivedCards = (places) => {
+                const exchange = 1 + Math.max(0, ...Object.values(state.receivedCard).map(received => received.exchange))
+                for (const [slot, index] of places) state.receivedCard[slot] = { index, exchange }
+            }
             const completeExchange = (index, bot) => {
-                //TODO: добавить на обмене чтобы не падал карт
                 room.gameLog.push({
                     action: 'obmen',
                     actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
@@ -456,6 +470,8 @@ function init(wsServer, path) {
                     }
                     state.playerHand[room.currentPlayer][state.obmenCardIndex] = secondCard
                     state.playerHand[room.target][index] = firstCard
+                    // Карты поменялись местами: у каждого на месте отданной лежит полученная.
+                    noteReceivedCards([[room.currentPlayer, state.obmenCardIndex], [room.target, index]])
                     // После «Давай дружить» идёт обычный обмен. Взявший смертельное число «Заражений» до него не доживает.
                     const hasSecondExchange = room.currentPanika?.id === utils.cardsDeck.davaiDrujit.id
                         && !hasLethalInfections(room.currentPlayer)
@@ -484,6 +500,8 @@ function init(wsServer, path) {
                 }
                 state.discard.push(...state.playerHand[target])
                 delete state.playerHand[target]
+                // Руки больше нет — отмечать полученную карту нечего.
+                delete state.receivedCard[target]
                 if (room.dveri.includes(target)) {
                     room.dveri.splice(room.dveri.indexOf(target), 1)
                     const prevPlayer = getNextPlayer(true, target)
@@ -887,6 +905,20 @@ function init(wsServer, path) {
                     delete room.karantin[slot2]
                 }
 
+                // Отметка полученной карты — про руку игрока: едет вместе с ней.
+                const received1 = state.receivedCard[slot1]
+                const received2 = state.receivedCard[slot2]
+                if (received2 !== undefined) {
+                    state.receivedCard[slot1] = received2
+                } else {
+                    delete state.receivedCard[slot1]
+                }
+                if (received1 !== undefined) {
+                    state.receivedCard[slot2] = received1
+                } else {
+                    delete state.receivedCard[slot2]
+                }
+
                 const wasInfectedFirst = state.zarajennie.includes(slot1)
                 const wasInfectedSecond = state.zarajennie.includes(slot2)
                 if (wasInfectedFirst && !wasInfectedSecond) {
@@ -1158,6 +1190,8 @@ function init(wsServer, path) {
                     state.playerHand[nextPlayer].push(firstCard)
                     state.playerHand[slot].splice(state.tsepnayaReaksiaObmenKard[slot], 1)
                 })
+                // Когда все отдали и получили, у каждого пришедшая карта — последняя в руке.
+                noteReceivedCards(Object.keys(state.playerHand).map(Number).map(slot => [slot, state.playerHand[slot].length - 1]))
                 Object.keys(state.playerHand).map(Number).forEach(slot => {
                     checkInfectionDeath(slot)
                 })

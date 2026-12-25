@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, withInfections } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -104,6 +104,83 @@ test('Обмен: «Мимо!» — вместо соседа меняется �
     h.answer('p3', 'karantin')
     assert.deepEqual(h.hand('p1'), ['podozrenie', 'analiz', 'karantin', 'viski'])
     assert.deepEqual(h.hand('p3'), ['topor', 'glyadiPoStoronam', 'topor', 'strah'])
+})
+
+// Полученная в обмене карта: сервер отмечает каждому из обменявшихся, какая карта к нему пришла, — на экране она торчит,
+// как будто на неё нажали (только подсветка: выбранной картой для стола она не становится).
+// Отметка — место в руке и номер обмена; номер растёт с каждым обменом.
+const DEFAULT_HAND = ['podozrenie', 'analiz', 'topor', 'viski']
+
+test('Обмен: полученная карта отмечена у обоих на месте отданной; остальным отмечать нечего, в общем состоянии её нет', () => {
+    const h = atExchange()
+    h.put('p1', 'analiz')
+    h.answer('p2', 'glyadiPoStoronam')
+    assert.deepEqual(h.hand('p1'), ['podozrenie', 'glyadiPoStoronam', 'topor', 'viski'])
+    assert.deepEqual(h.hand('p2'), ['analiz', 'viski', 'analiz', 'uups'])
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 2, exchange: 1 })
+    assert.equal(h.view('p3').receivedCard, null)
+    assert.equal(h.view('p4').receivedCard, null)
+    assert.equal('receivedCard' in h.common(), false)
+})
+
+test('Обмен: отметка полученной карты держится до следующего обмена, номер обмена растёт — даже если карта легла на то же место', () => {
+    const h = atExchange()
+    h.put('p1', 'analiz')
+    h.answer('p2', 'glyadiPoStoronam')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    // состояние рассылается заново — отметка о старом обмене на месте, пока не случится новый обмен
+    h.sync()
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+
+    // следующий ход p1: он отдаёт назад ту же карту, полученную в прошлом обмене
+    h.turn('p1')
+    h.toExchange('p1')
+    h.put('p1', 'glyadiPoStoronam')
+    h.answer('p2', 'uups')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 2 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 3, exchange: 2 })
+    // не участвовавший в обменах игрок так и не получил отметки
+    assert.equal(h.view('p3').receivedCard, null)
+})
+
+test('Обмен: обмен по таймеру отмечает полученные карты так же, как обмен игроками', () => {
+    const h = atExchange()
+    h.tick(35000)
+    h.tick(35000)
+    assert.equal(h.common().phase, 1)
+    const origins = { p1: DEFAULT_HAND, p2: HANDS.p2 }
+    for (const [user, partner] of [['p1', 'p2'], ['p2', 'p1']]) {
+        const marked = h.view(user).receivedCard
+        assert.equal(marked.exchange, 1, user)
+        const hand = h.hand(user)
+        // отмечена карта, которая пришла от партнёра, а остальные карты — свои прежние
+        assert.equal(origins[partner].includes(hand[marked.index]), true, user)
+        assert.deepEqual(hand.filter((_, index) => index !== marked.index), origins[user].filter(id => hand.includes(id)), user)
+    }
+})
+
+test('Обмен: не выживший в обмене полученную карту не получает — отмечать нечего, выживший получает', () => {
+    const h = atExchange({
+        hands: { p1: [['zarajenie', 0], 'analiz', 'topor', 'viski'], p2: withInfections(3, 'analiz') },
+        roles: { nechto: 'p1' },
+    })
+    h.put('p1', 'zarajenie')
+    h.answer('p2', 'analiz')
+    assert.equal(h.isAlive('p2'), false)
+    assert.equal(h.view('p2').receivedCard, null)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 1 })
+    assert.deepEqual(h.hand('p1'), ['analiz', 'analiz', 'topor', 'viski'])
+})
+
+test('Обмен: в новой партии отметок от прежней партии нет', () => {
+    const h = atExchange()
+    h.put('p1', 'topor')
+    h.answer('p2', 'glyadiPoStoronam')
+    h.act(h.common().hostId, 'abort-game')
+    h.start()
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.equal(h.view('p2').receivedCard, null)
 })
 
 test('Обмен: «Мимо!» — если следующий за соседом сам инициатор, обмена нет и ход заканчивается', () => {

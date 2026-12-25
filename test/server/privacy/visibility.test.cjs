@@ -50,11 +50,23 @@ test('Приватность: показанную лично карту пол�
 
 test('Приватность: общее состояние не содержит чужих рук и колоды', () => {
     const h = atPlay({ hands: { p2: ['mimo', 'viski', 'uups', 'strah'] } })
-    for (const field of ['deck', 'discard', 'showCard', 'obmenCardIndex', 'uporstvoCards', 'zarajennie']) {
+    for (const field of ['deck', 'discard', 'showCard', 'obmenCardIndex', 'uporstvoCards', 'zarajennie', 'receivedCard']) {
         assert.equal(field in h.common(), false, field)
     }
     const wire = JSON.stringify(h.common())
     for (const id of ['mimo', 'strah']) assert.equal(wire.includes(`"id":"${id}"`), false, id)
+})
+
+test('Приватность: отметка полученной в обмене карты уходит только тому, кто её получил', () => {
+    const h = started().fresh({ hands: { p2: ['analiz', 'viski', 'glyadiPoStoronam', 'uups'] } })
+    h.toExchange()
+    h.put('p1', 'analiz')
+    h.answer('p2', 'glyadiPoStoronam')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 2, exchange: 1 })
+    assert.equal(h.view('p3').receivedCard, null)
+    assert.equal(h.view('p4').receivedCard, null)
+    assert.equal('receivedCard' in h.common(), false)
 })
 
 test('Приватность: в общем состоянии нет поля playerHand', () => {

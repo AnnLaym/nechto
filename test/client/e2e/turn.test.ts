@@ -63,6 +63,40 @@ describe('Сквозные: ход через экран', () => {
         expect(p2.buttons()).toContain('взять карту')
     })
 
+    it('после обмена пришедшие карты торчат у обоих — это подсветка, а не выбор: клик снимает её без команды серверу', async () => {
+        const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('strah')
+        await p2.clickButton('положить карту на обмен')
+
+        // у каждого на месте отданной лежит полученная — и торчит; не участвовавшим подсвечивать нечего
+        expect(p1.handIds()).toEqual(['strah', 'viski', 'analiz', 'karantin'])
+        expect(p2.handIds()).toEqual(['topor', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam'])
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p2.raisedCards()).toEqual([0])
+        expect(table.screens.p3.raisedCards()).toEqual([])
+        expect(table.screens.p4.raisedCards()).toEqual([])
+        // торчащая карта не считается выбранной: ход у p2, сыграть или скинуть её p1 не может
+        expect(p1.buttons()).not.toContain('сыграть')
+        expect(p1.buttons()).not.toContain('скинуть')
+        // клик по ней только снимает подсветку
+        const sent = p1.sent().length
+        await p1.clickCard(0)
+        expect(p1.raisedCards()).toEqual([])
+        expect(p1.sent()).toHaveLength(sent)
+        // у p2 рука изменилась, когда он взял карту, — подсветка снялась сама
+        expect(p2.raisedCards()).toEqual([0])
+        await p2.clickButton('взять карту')
+        expect(p2.raisedCards()).toEqual([])
+    })
+
     it('клик по недопустимой цели ничего не меняет: команду отклоняет сервер', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz']))
         await sitDown(table)
