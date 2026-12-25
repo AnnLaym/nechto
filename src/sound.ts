@@ -181,11 +181,14 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
         playSound('click')
     }
 
-    // TODO: сделать звук на каждое уменьшение карантина?
     if (!soundOff.value) {
         // Смотрим на новые записи: прежнего списка может вообще не быть, и тогда проверять нечего.
-        for (const [slot, turns] of Object.entries(after.karantin)) {
-            if (turns === 2 && before.karantin?.[Number(slot)] !== 2) {
+        // Карантин звучит, когда его поставили, и на каждый шаг отсчёта — до последнего.
+        const quarantines = new Set([...Object.keys(before.karantin ?? {}), ...Object.keys(after.karantin ?? {})])
+        for (const slot of quarantines) {
+            const now = after.karantin?.[Number(slot)] ?? 0
+            const was = before.karantin?.[Number(slot)] ?? 0
+            if ((now === 2 && was !== 2) || now === was - 1) {
                 playSound('karantin')
             }
         }

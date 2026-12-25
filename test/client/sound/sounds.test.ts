@@ -67,6 +67,18 @@ describe('Звуки на события игры', () => {
         expect(await soundsBetween({}, { karantin: { 1: 2 } })).toContain('karantin.mp3')
     })
 
+    it('карантин уменьшился на шаг — звук на каждом шаге, до последнего', async () => {
+        expect(await soundsBetween({ karantin: { 1: 2 } }, { karantin: { 1: 1 } })).toEqual(['karantin.mp3'])
+        // последний шаг: карантина больше нет
+        expect(await soundsBetween({ karantin: { 1: 1 } }, { karantin: {} })).toEqual(['karantin.mp3'])
+    })
+
+    it('карантин не уменьшался на шаг — звука нет: не изменился или снят целиком', async () => {
+        expect(await soundsBetween({ karantin: { 1: 1 } }, { karantin: { 1: 1 } })).toEqual([])
+        // «Топор» или «Старые верёвки» снимают карантин сразу, не дожидаясь отсчёта
+        expect(await soundsBetween({ karantin: { 1: 2 } }, { karantin: {} })).toEqual([])
+    })
+
     it('сожгли игрока', async () => {
         const log = [{ action: 'start-round' }, { action: 'grab-card' }, { action: 'grab-card' }]
         const heard = await soundsBetween({ phase: 2, action: 'ognemet', gameLog: log }, { umerSlots: [2], gameLog: [...log, { actors: ['p1', 'p3'] }] })
