@@ -281,11 +281,10 @@
                     (state.action === 'strah' && state.userSlot !== state.target)
                 "
                 class="uporstvo1">
-                <!--TODO: сделать рамку для карточек-->
-                <div class="uporstvo1 pizda" :style="CARD_BACK" />
+                <div class="uporstvo1 pizda" :style="{ backgroundImage: CARD_BACK }" />
             </div>
             <div v-if="state.action === 'uporstvo' && state.userSlot !== state.currentPlayer" class="uporstvo1">
-                <div v-for="position in [0, 1, 2]" :key="position" class="uporstvo1 pizda" :style="CARD_BACK" />
+                <div v-for="position in [0, 1, 2]" :key="position" class="uporstvo1 pizda" :style="{ backgroundImage: CARD_BACK }" />
             </div>
             <div
                 v-if="
@@ -293,7 +292,7 @@
                     ((state.action === 'analiz' || state.action === 'lovecraft') && state.userSlot !== state.currentPlayer)
                 "
                 class="uporstvo1">
-                <div v-for="position in [0, 1, 2, 3]" :key="position" class="uporstvo1 pizda" :style="CARD_BACK" />
+                <div v-for="position in [0, 1, 2, 3]" :key="position" class="uporstvo1 pizda" :style="{ backgroundImage: CARD_BACK }" />
             </div>
         </div>
     </div>
@@ -418,10 +417,15 @@
         src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
+    /* Закрытая карта («рубашкой вверх»): та же чёрная рамка в 3 пикселя, что у карт, лежащих на столе. Рубашка не заходит
+       под рамку и, не совпадая по пропорциям с картой, обрезается по центру — с двух сторон поровну. */
     .pizda {
         width: 88px;
         height: 115px;
+        background-color: black;
+        background-clip: padding-box;
         background-size: cover;
+        background-position: center;
         font-size: 30px;
         display: flex;
         justify-content: center;

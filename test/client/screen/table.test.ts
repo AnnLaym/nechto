@@ -96,3 +96,36 @@ describe('Стол: колода и сброс', () => {
         expect(screen.text).toContain('Бета-версия игры Нечто')
     })
 })
+
+describe('Стол: закрытые карты', () => {
+    // Карты рубашкой вверх видны тому, кто не играет действие и не цель: сколько их лежит на столе.
+    const closed = [
+        ['«Подозрение»', { action: 'podozrenie', target: 1 }, 1],
+        ['«Страх»', { action: 'strah', target: 1 }, 1],
+        ['«Упорство»', { action: 'uporstvo', target: null }, 3],
+        ['«Анализ»', { action: 'analiz', target: 1 }, 4],
+        ['«Лавкрафт»', { action: 'lovecraft', target: 1 }, 4],
+        ['«Только между нами»', { action: null, currentPanika: { type: 'panika', id: 'tolkoMejduNami' }, target: 1 }, 4],
+    ]
+
+    it.each(closed)('на %s постороннему игроку они нарисованы рубашкой', async (_, action, count) => {
+        const screen = await openScreen('p3')
+        await screen.state({ phase: 2, currentPlayer: 0, ...action })
+        expect(screen.closedCardPictures()).toEqual(Array(count).fill('cardBack'))
+    })
+
+    it.each([
+        ['тот, кто играет «Подозрение»', 'p1', { action: 'podozrenie', target: 1 }],
+        ['цель «Страха»', 'p2', { action: 'strah', target: 1 }],
+    ])('тому, кто карты видит открытыми (%s), закрытые не показываются', async (_, user, action) => {
+        const screen = await openScreen(user)
+        await screen.state({ phase: 2, currentPlayer: 0, ...action })
+        expect(screen.closedCardPictures()).toEqual([])
+    })
+
+    it('без действия на столе нет закрытых карт', async () => {
+        const screen = await openScreen('p3')
+        await screen.state({ phase: 2, currentPlayer: 0 })
+        expect(screen.closedCardPictures()).toEqual([])
+    })
+})

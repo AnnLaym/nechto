@@ -158,6 +158,10 @@ export class Screen {
     raisedCards() {
         return this.wrapper.findAll('.ruka .card').flatMap((item, index) => (item.classes().includes('selectedCard') ? [index] : []))
     }
+    // Закрытые карты на столе («рубашкой вверх»): по какой картинке каждая нарисована.
+    closedCardPictures() {
+        return this.wrapper.findAll('.pizda').map((item) => (item.attributes('style')?.match(/cards\/([^/)]+)\.png/) ?? [])[1])
+    }
     // Карты, показанные на столе лично игроку или всем.
     shownIds() {
         return this.wrapper.findAll('.uporstvo .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
