@@ -266,10 +266,6 @@
         flex-flow: row;
     }
 
-    .text {
-        display: flex;
-    }
-
     .popitka {
         display: flex;
         flex-wrap: wrap;

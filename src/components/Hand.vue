@@ -64,11 +64,6 @@
         pointer-events: none;
     }
 
-    @media screen and (max-width: 600px) {
-        .ruka {
-        }
-    }
-
     @media screen and (max-width: 900px) {
         .ruka {
             position: relative;

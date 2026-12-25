@@ -15,3 +15,15 @@
     const state = useNechtoState()
     const slot = computed(() => state.value.playerSlots.indexOf(props.user ?? ''))
 </script>
+
+<style scoped>
+    .actor {
+        text-overflow: ellipsis;
+        max-width: 90px;
+        overflow: hidden;
+        max-height: 19px;
+        display: inline-block;
+        align-items: flex-start;
+        white-space: nowrap;
+    }
+</style>

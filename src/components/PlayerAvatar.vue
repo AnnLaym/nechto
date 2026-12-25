@@ -118,14 +118,6 @@
         margin-top: 5px;
     }
 
-    .timerbar {
-        position: absolute;
-        height: 100%;
-        background-color: #ceb5b57a;
-        transition: all 0.2s;
-        top: 4px;
-    }
-
     .skokaSidet {
         position: absolute;
         background-color: #6c6c6c;

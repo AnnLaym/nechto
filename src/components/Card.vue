@@ -100,6 +100,10 @@
         background-position: center;
         flex: 1;
         user-select: none;
+        display: flex;
+        flex-flow: column;
+        justify-content: space-between;
+        padding-bottom: 5px;
     }
 
     .zoomed {
@@ -217,12 +221,5 @@
         .name {
             font-size: 17px;
         }
-    }
-
-    .kartinka {
-        display: flex;
-        flex-flow: column;
-        justify-content: space-between;
-        padding-bottom: 5px;
     }
 </style>

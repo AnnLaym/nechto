@@ -492,11 +492,6 @@
         height: 50%;
     }
 
-    .jopa {
-        max-height: 60px;
-        max-width: 60px;
-    }
-
     .deki {
         padding: 20px;
         display: flex;

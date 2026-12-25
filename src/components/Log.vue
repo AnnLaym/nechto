@@ -65,12 +65,6 @@
         src: url('/src/fonts/Montserrat-Regular.ttf');
     }
 
-    .plusik {
-        display: flex;
-        max-width: 10px;
-        flex-direction: row;
-    }
-
     .bodyLog {
         position: fixed;
         height: 300px;
@@ -84,16 +78,6 @@
         -webkit-mask-image: none;
     }
 
-    .button {
-        position: absolute;
-        bottom: 10px;
-        right: 10px;
-        width: 30px;
-        height: 30px;
-        cursor: pointer;
-        background-color: gray;
-    }
-
     .messageCard {
         display: flex;
         flex-flow: row;
@@ -105,17 +89,6 @@
 
     .messageCard.panika {
         flex-wrap: nowrap;
-    }
-
-    .actor {
-        text-overflow: ellipsis;
-        max-width: 90px;
-        overflow: hidden;
-        display: flex;
-        max-height: 19px;
-        display: inline-block;
-        align-items: flex-start;
-        white-space: nowrap;
     }
 
     .startScroll {
@@ -137,7 +110,6 @@
             height: auto;
             width: auto;
             bottom: 0px;
-            height: auto;
         }
     }
 </style>

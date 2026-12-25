@@ -173,18 +173,9 @@
         bottom: initial;
     }
 
-    .sosed {
-        box-shadow: 1px 1px 9px 0px white;
-    }
-
-    .any {
-        box-shadow: 1px 1px 9px 0px white;
-    }
-
-    .thirdplayer {
-        box-shadow: 1px 1px 9px 0px white;
-    }
-
+    .sosed,
+    .any,
+    .thirdplayer,
     .selfOrSosed {
         box-shadow: 1px 1px 9px 0px white;
     }
@@ -227,10 +218,7 @@
         pointer-events: auto;
     }
 
-    .suka.can-hide:hover .text {
-        opacity: 0;
-    }
-
+    .suka.can-hide:hover .text,
     .suka[data-host='true']:hover .text {
         opacity: 0;
     }
@@ -246,8 +234,6 @@
     }
 
     .chel {
-        border-radius: 31px;
-        overflow: hidden;
         border-radius: 36px;
         position: relative;
         overflow: visible;
@@ -263,11 +249,6 @@
     }
 
     @media screen and (max-width: 1200) {
-        .kartinka {
-            height: 114px;
-            width: 114px;
-        }
-
         .chel {
             width: 130px;
             height: 148px;
@@ -280,11 +261,6 @@
     }
 
     @media screen and (max-width: 1115px) {
-        .kartinka {
-            width: 90px;
-            height: 90px;
-        }
-
         .chel {
             width: 100px;
             height: 122px;
@@ -301,13 +277,6 @@
     }
 
     @media screen and (max-width: 900px) {
-        .kartinka {
-            height: 56px;
-            width: 60px;
-            border-radius: 17px;
-            margin-top: 2px;
-        }
-
         .chel {
             width: 66px;
             height: 69px;
@@ -321,12 +290,6 @@
     }
 
     @media screen and (max-width: 800px) {
-        .kartinka {
-            height: 45px;
-            width: 45px;
-            border-radius: 10px;
-        }
-
         .chel {
             width: 50px;
             height: 69px;

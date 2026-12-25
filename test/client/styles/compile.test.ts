@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileStyle, parse } from 'vue/compiler-sfc'
 
@@ -34,14 +34,24 @@ function clientTables(): string[] {
               .sort()
         : []
 }
+// Компонент игры: имя, шаблон, скрипт и стили.
+type Component = { name: string; template: string; script: string; styles: { css: string; scoped: boolean }[] }
+function components(): Component[] {
+    return vueFiles(SRC).map((file) => {
+        const { descriptor } = parse(read(file), { filename: file })
+        return {
+            name: basename(file, '.vue'),
+            template: descriptor.template?.content ?? '',
+            script: [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean).join('\n'),
+            styles: descriptor.styles.map((style) => ({ css: style.content, scoped: style.scoped })),
+        }
+    })
+}
 // Каждый стиль игры — текстом: стили компонентов, общие таблицы клиента и таблица страницы.
 function styleSources(): { file: string; css: string }[] {
-    const components = vueFiles(SRC).flatMap((file) =>
-        parse(read(file), { filename: file }).descriptor.styles.map((style) => ({ file, css: style.content })),
-    )
-    return [...components, ...clientTables(), PAGE].map((source) =>
-        typeof source === 'string' ? { file: source, css: read(source) } : source,
-    )
+    const own = components().map((component) => ({ file: `${component.name}.vue`, css: component.styles.map((style) => style.css).join('\n') }))
+    const shared = [...clientTables(), PAGE].map((file) => ({ file: basename(file), css: read(file) }))
+    return [...own, ...shared]
 }
 // Имена переменных, на которые ссылается текст: в таблице, во встроенном стиле разметки, в строке кода.
 function variableUses(text: string): string[] {
@@ -53,20 +63,29 @@ function selectorClasses(css: string): string[] {
         [...match[1].matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((part) => part[1]),
     )
 }
-// Слова, которые игра может поставить классами: все слова-идентификаторы из значений class и :class (у оболочки —
-// className) и из classList в коде. Набор взят с запасом: в него попадают и слова выражений внутри условий.
-// Лишнее слово оставит в таблице лишнее правило, а пропущенное выбросило бы действующее.
-function gameClassWords(): Set<string> {
-    const files = [...allFiles(SRC).filter((path) => /\.(vue|ts)$/.test(path)), join(ROOT, 'public', 'index.html'), join(ROOT, 'public', 'app.jsx')]
+// Слова, которые разметка или код могут поставить классами: слова-идентификаторы из всего, что стоит в кавычках, —
+// значений class, условий (`:class="{ 'can-hide': on }"`), свойств компонента (`:class="position"`), шаблонных строк
+// (`slot-color-${…}`). Набор взят с запасом: в него попадают и слова выражений внутри условий.
+// Лишнее слово оставит лишнее правило, а пропущенное выбросило бы действующее.
+function quotedWords(text: string): Set<string> {
     const names = new Set<string>()
-    for (const file of files) {
-        const text = read(file)
-        for (const match of text.matchAll(/[:\s]class(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-            for (const word of (match[1] ?? match[2]).matchAll(/[\w-]+/g)) names.add(word[0])
-        }
-        for (const match of text.matchAll(/classList\.(?:add|toggle|remove)\(\s*['"]([\w-]+)['"]/g)) names.add(match[1])
+    for (const match of text.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)) {
+        for (const word of (match[1] ?? match[2] ?? match[3]).matchAll(/[\w-]+/g)) names.add(word[0])
     }
     return names
+}
+// Открывающий тег корня шаблона — без комментариев перед ним.
+function rootTag(template: string): string {
+    const markup = template.replace(/<!--[\s\S]*?-->/g, '')
+    return markup
+        .slice(markup.search(/<[A-Za-z]/))
+        .match(/<[A-Za-z][\w.:-]*(?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=`]+))?)*\s*\/?>/)?.[0]
+}
+// Слова разметки и кода всей игры: компоненты, код клиента, разметка страницы и его оболочка.
+function gameWords(): Set<string> {
+    const files = [...allFiles(SRC).filter((path) => /\.ts$/.test(path)), join(ROOT, 'public', 'index.html'), join(ROOT, 'public', 'app.jsx')]
+    const markup = components().map((component) => `${component.template}\n${component.script}`)
+    return quotedWords([...markup, ...files.map(read)].join('\n'))
 }
 
 describe('Стили компонентов', () => {
@@ -84,6 +103,83 @@ describe('Стили компонентов', () => {
         // компонентов в игре больше десятка: пустой список означал бы, что поиск ничего не нашёл
         expect(files.length).toBeGreaterThan(10)
         expect(broken).toEqual([])
+    })
+
+    it('нет правил для классов, которых никто не ставит', () => {
+        const list = components().map((component) => {
+            const kebab = component.name.replace(/[A-Z]/g, (cap, at) => (at ? `-${cap}` : cap).toLowerCase())
+            return {
+                component,
+                markup: `${component.template}\n${component.script}`,
+                tag: new RegExp(`<(${component.name}|${kebab})(?=[\\s/>])`),
+            }
+        })
+        const game = gameWords()
+        const dead: string[] = []
+        for (const { component, markup, tag } of list) {
+            // Стиль компонента помечает только его разметку, глобальный — всю страницу. Родитель ставит классы
+            // на корень компонента — прямо или через его свойство (`:class="position"`), — а корень дочернего
+            // компонента получает метку стиля родителя: их разметка и код — тоже источник классов.
+            const near = [
+                markup,
+                ...list.filter((other) => tag.test(other.component.template)).map((other) => other.markup),
+                ...list
+                    .filter((other) => other.component.name !== component.name && other.tag.test(component.template))
+                    .map((other) => rootTag(other.component.template)),
+            ]
+            for (const style of component.styles) {
+                const known = style.scoped ? quotedWords(near.join('\n')) : game
+                const isKnown = (name: string) =>
+                    [...known].some((word) => word === name || (word.endsWith('-') && name.startsWith(word)))
+                for (const name of new Set(selectorClasses(style.css))) {
+                    if (!isKnown(name) && !SHELL_CLASSES.includes(name)) dead.push(`${component.name}: .${name}`)
+                }
+            }
+        }
+        // разбор находит и мёртвое, и живое: иначе пустой список выше ничего не доказывал бы
+        const sample = quotedWords('<i class="material-icons host-button" :class="{ \'can-hide\': on }"></i>')
+        expect(sample.has('host-button') && sample.has('can-hide')).toBe(true)
+        const root = quotedWords(rootTag('<!-- комментарий --><div class="a" :class="{ b: on }"><i class="c" /></div>'))
+        // корень шаблона — только первый тег: вложенные элементы метку родителя не получают
+        expect(root.has('a') && root.has('b') && !root.has('c')).toBe(true)
+        expect(dead).toEqual([])
+    })
+
+    it('нет пустых правил', () => {
+        // Пустое правило ничего не делает: остаётся от удалённого класса или от заготовки.
+        const empty = styleSources()
+            .filter((style) => /\{\s*\}/.test(style.css.replace(/\/\*[\s\S]*?\*\//g, '')))
+            .map((style) => style.file)
+        expect(empty).toEqual([])
+    })
+
+    it('свойство не повторяется в правиле, а селектор — на своём уровне', () => {
+        // Второе объявление перекрывает первое, и первое ничего не делает. Правило с повторным селектором рядом
+        // ничего не добавляет: объявления можно свести в одно правило.
+        const doubled: string[] = []
+        for (const { file, css } of styleSources()) {
+            const root = compileStyle({ source: css, filename: file, id: 'data-v-check' }).rawResult?.root
+            root?.walkRules((rule) => {
+                const props: string[] = []
+                rule.walkDecls((decl) => {
+                    if (decl.parent === rule) props.push(decl.prop)
+                })
+                const again = props.filter((name, at) => props.indexOf(name) !== at)
+                for (const prop of again) doubled.push(`${file}: в правиле "${rule.selector}" дважды ${prop}`)
+            })
+            const siblings = new Map<object, Map<string, number>>()
+            root?.walkRules((rule) => {
+                const parent = rule.parent
+                if (!parent) return
+                const counts = siblings.get(parent) ?? new Map<string, number>()
+                counts.set(rule.selector, (counts.get(rule.selector) ?? 0) + 1)
+                siblings.set(parent, counts)
+            })
+            for (const [selector, times] of [...siblings.values()].flatMap((counts) => [...counts])) {
+                if (times > 1) doubled.push(`${file}: селектор "${selector}" ×${times}`)
+            }
+        }
+        expect(doubled).toEqual([])
     })
 })
 
@@ -117,7 +213,7 @@ describe('Общие таблицы', () => {
     it('в таблице страницы нет правил для классов, которых никто не ставит', () => {
         // Правило, класс которого не появляется ни на одном элементе, не действует никогда: таблица страницы
         // пришла из другой игры. Классы ставит игра (разметка и код) или оболочка платформы.
-        const game = gameClassWords()
+        const game = gameWords()
         const unknown = [...new Set(selectorClasses(read(PAGE)))].filter((name) => !game.has(name) && !SHELL_CLASSES.includes(name))
         // разбор находит и мёртвое, и живое: иначе пустой список ниже ничего не доказывал бы
         expect(selectorClasses('/* .вКомментарии */ .a, .b:hover > .c-d {} @media (max-width: 900px) { .e { width: 0.5px } }')).toEqual([
