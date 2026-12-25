@@ -1,5 +1,4 @@
 import { mount, VueWrapper } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
 import { created, FakeSocket, played, soundNames } from './fake-socket'
@@ -202,7 +201,7 @@ export async function openScreen(user = 'p1'): Promise<Screen> {
     ;(window as any).socket = socket
     document.body.innerHTML = '<div id="app"></div>'
     const { default: App } = await import('../../../src/App.vue')
-    const wrapper = mount(App, { attachTo: '#app', global: { plugins: [PrimeVue] } })
+    const wrapper = mount(App, { attachTo: '#app' })
     const screen = new Screen(wrapper, socket, user)
     screens.push(screen)
     return screen
