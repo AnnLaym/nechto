@@ -411,20 +411,24 @@
 </script>
 
 <style scoped>
-    /* Закрытая карта («рубашкой вверх»): та же чёрная рамка в 3 пикселя, что у карт, лежащих на столе. Рубашка не заходит
-       под рамку и, не совпадая по пропорциям с картой, обрезается по центру — с двух сторон поровну. */
-    .face-down-card {
-        width: 88px;
-        height: 115px;
+    /* Закрытая карта («рубашкой вверх»), колода и сброс: та же чёрная рамка в 3 пикселя, что у карт, лежащих на столе.
+       Картинка не заходит под рамку и, не совпадая по пропорциям с местом, обрезается по центру — с двух сторон поровну. */
+    .face-down-card,
+    .pile {
         background-color: black;
         background-clip: padding-box;
         background-size: cover;
         background-position: center;
+        padding: 3px;
+    }
+
+    .face-down-card {
+        width: 88px;
+        height: 115px;
         font-size: 30px;
         display: flex;
         justify-content: center;
         align-items: center;
-        padding: 3px;
         margin: 4px;
     }
 
