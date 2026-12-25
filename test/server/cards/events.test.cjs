@@ -91,14 +91,65 @@ test('«Подозрение»: открыта одна случайная ка�
     assert.equal(h.common().phase, 3)
 })
 
-test('«Виски»: руку видят все игроки; показ держится, пока не выйдет время', () => {
+const SHOWN_HAND = ['analiz', 'topor', 'viski', 'podozrenie']
+// Партия, в которой p1 сыграл «Виски»: его рука открыта всем.
+const viskiShown = () => {
     const h = atPlay({ hands: { p1: ['viski', 'analiz', 'topor', 'viski'] } })
     h.play('p1', 'viski')
-    const expected = ['analiz', 'topor', 'viski', 'podozrenie']
-    assert.deepEqual(h.common().showAllHand.map(item => item.id), expected)
-    assert.deepEqual(h.last('p3', 'state').showAllHand.map(item => item.id), expected)
-    assert.deepEqual(h.last('p4', 'state').showAllHand.map(item => item.id), expected)
+    assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
+    return h
+}
+
+test('«Виски»: руку видят все игроки', () => {
+    const h = viskiShown()
+    assert.deepEqual(h.last('p3', 'state').showAllHand.map(item => item.id), SHOWN_HAND)
+    assert.deepEqual(h.last('p4', 'state').showAllHand.map(item => item.id), SHOWN_HAND)
     assert.equal(h.common().fullTimer, 15000)
+})
+
+test('«Виски»: показ закрывается, как только «ок» нажмут все живые, и сразу идёт обмен', () => {
+    const h = viskiShown()
+    for (const user of ['p1', 'p2', 'p3']) {
+        h.seen(user)
+        assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
+        assert.equal(h.common().phase, 2)
+    }
+    h.seen('p4')
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().action, null)
+    assert.equal(h.common().phase, 3)
+})
+
+test('«Виски»: подтверждение ждёт только от живого игрока, один раз и только пока показ открыт', () => {
+    const h = atPlay({ hands: { p1: ['viski', 'analiz', 'topor', 'viski'] } })
+    // показа нет — команда ничего не делает
+    h.unchanged('p1', 'confirm-view')
+    h.play('p1', 'viski')
+    // зритель и выбывший не считаются
+    h.watch('s1')
+    h.unchanged('s1', 'confirm-view')
+    kill(h, 'p4')
+    h.unchanged('p4', 'confirm-view')
+    // кто уже нажал, второй раз ничего не меняет
+    h.seen('p2')
+    h.unchanged('p2', 'confirm-view')
+    assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
+    // выбывшего не ждут: трое живых нажали — показ закрыт
+    h.seen('p1')
+    h.seen('p3')
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().phase, 3)
+    // показ закрыт — подтверждение больше ничего не делает
+    h.unchanged('p1', 'confirm-view')
+})
+
+test('«Виски»: подтверждения собираются заново, готовность с прошлого показа не считается', () => {
+    const h = atPlay({ hands: { p1: ['viski', 'analiz', 'topor', 'viski'] } })
+    h.game.room.readyPlayers = { 0: true, 1: true, 2: true, 3: true }
+    h.play('p1', 'viski')
+    assert.deepEqual(h.common().readyPlayers, {})
+    h.seen('p2')
+    assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
 })
 
 test('«Топор»: убирает дверь между игроком и соседом', () => {

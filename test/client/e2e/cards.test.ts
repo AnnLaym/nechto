@@ -68,6 +68,37 @@ describe('Сквозные: карты через экран', () => {
         expect(table.view('p1').phase).toBe(3)
     })
 
+    it('«Виски» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен', async () => {
+        const table = await openTable(4, deckOf(['viski', 'topor', 'analiz', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        const p4 = table.screens.p4
+        await p1.clickButton('взять карту')
+        await p1.clickHand('viski')
+        await p1.clickButton('сыграть')
+
+        expect(p2.shownIds()).toEqual(p1.handIds())
+        expect(table.view('p2').fullTimer).toBe(15000)
+        // как и у других просмотров, кнопка «ок» появляется не сразу
+        expect(p2.buttons()).not.toContain('ок')
+        await table.tick(1100)
+        expect(p2.buttons()).toContain('ок')
+
+        // нажали не все — показ держится, у нажавших кнопки больше нет
+        for (const user of [p1, p2, p3]) {
+            await user.clickButton('ок')
+            expect(user.buttons()).not.toContain('ок')
+            expect(p4.shownIds()).toHaveLength(4)
+        }
+        await p4.clickButton('ок')
+
+        expect(p4.shownIds()).toEqual([])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
+    })
+
     it('Нечто передаёт «Заражение» через экран: у соседа появился значок заражённого', async () => {
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)

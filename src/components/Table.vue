@@ -185,7 +185,7 @@
                 @click="service.panicAction(service.selectedCard.value, service.selectedTarget.value!)">
                 {{ getButtonLabel('offerCard') }}
             </div>
-            <div v-if="showOk" class="knopka" @click="service.resolvePassAction()">
+            <div v-if="showOk" class="knopka" @click="okClick">
                 <div>{{ getButtonLabel('ok') }}</div>
             </div>
             <div
@@ -357,11 +357,32 @@
         if (dynamiteChoice.value) service.throwDynamite(dynamiteChoice.value[side])
     }
 
+    // «Виски»: руку показывают всем, «ок» нажимает каждый живой, кто ещё не нажал.
+    // Своё место за столом игрок узнаёт из первого сообщения от сервера: до него кнопки нет.
+    const shouldConfirmViski = computed(() => {
+        const me = state.value.userSlot ?? null
+        return (
+            me !== null &&
+            state.value.phase === 2 &&
+            state.value.action === 'viski' &&
+            Boolean(state.value.showAllHand) &&
+            !state.value.umerSlots?.includes(me) &&
+            !state.value.readyPlayers[me]
+        )
+    })
+    // «Ок» закрывает просмотр. На «Виски» его нажимает каждый: показ закроется, когда нажмут все живые.
+    function okClick() {
+        if (shouldConfirmViski.value) service.confirmView()
+        else service.resolvePassAction()
+    }
+
     const showOk = ref(false)
     // Кнопка «ок» появляется с задержкой в секунду, чтобы просмотр не закрыли случайным нажатием.
-    // Если показ закончился раньше, отложенный показ отменяется.
+    // Если показ закончился раньше, отложенный показ отменяется. Таблица может открыться посреди показа,
+    // поэтому условие проверяется и в первый раз.
     const shouldShowOk = computed(
         () =>
+            shouldConfirmViski.value ||
             Boolean(
                 (state.value.userSlot === state.value.currentPlayer &&
                     state.value.chekCards?.length &&
@@ -372,11 +393,15 @@
             ),
     )
     let okTimer: number | undefined
-    watch(shouldShowOk, (visible) => {
-        window.clearTimeout(okTimer)
-        showOk.value = false
-        if (visible) okTimer = window.setTimeout(() => (showOk.value = true), 1000)
-    })
+    watch(
+        shouldShowOk,
+        (visible) => {
+            window.clearTimeout(okTimer)
+            showOk.value = false
+            if (visible) okTimer = window.setTimeout(() => (showOk.value = true), 1000)
+        },
+        { immediate: true },
+    )
 
     watch(
         () => state.value.phase,

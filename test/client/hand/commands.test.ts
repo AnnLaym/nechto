@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { card, closeScreens, openScreen } from '../kit/screen'
+import { card, closeScreens, openScreen, roomState } from '../kit/screen'
 
 afterEach(() => {
     closeScreens()
@@ -156,6 +156,68 @@ describe('Кнопки-ответы', () => {
         vi.advanceTimersByTime(1100)
         await vi.advanceTimersByTimeAsync(0)
         expect(screen.buttons()).not.toContain('ок')
+    })
+
+    it('на «Виски» кнопка «ок» у каждого живого: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
+        vi.useFakeTimers()
+        const shown = { ...myTurn, action: 'viski', showAllHand: HAND }
+        const me = await openScreen()
+        await me.state(shown)
+        const other = await openScreen('p2')
+        await other.state(shown)
+        expect(other.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
+        expect(me.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).toContain('ок')
+        expect(other.buttons()).toContain('ок')
+
+        await me.clickButton('ок')
+        expect(me.sent('confirm-view')).toEqual([[]])
+        expect(me.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у остальных на месте
+        await me.state({ readyPlayers: { 0: true } })
+        await other.state({ readyPlayers: { 0: true } })
+        expect(me.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).toContain('ок')
+
+        await other.clickButton('ок')
+        expect(other.sent('confirm-view')).toEqual([[]])
+        // показ закрыт — кнопки нет ни у кого
+        await other.state({ action: null, showAllHand: null, phase: 3 })
+        expect(other.buttons()).not.toContain('ок')
+    })
+
+    it('на «Виски» кнопки «ок» нет у выбывшего и у зрителя', async () => {
+        vi.useFakeTimers()
+        const shown = { ...myTurn, action: 'viski', showAllHand: HAND, readyPlayers: {}, umerSlots: [1] }
+        const dead = await openScreen('p2')
+        await dead.state(shown)
+        const watcher = await openScreen('p5')
+        await watcher.state(shown)
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(dead.buttons()).not.toContain('ок')
+        expect(watcher.buttons()).not.toContain('ок')
+    })
+
+    it('страница открыта во время показа «Виски»: после первого сообщения от сервера кнопка «ок» появляется', async () => {
+        vi.useFakeTimers()
+        const shown = { ...myTurn, action: 'viski', showAllHand: HAND }
+        // состояние комнаты приходит вместе со страницей, а своё место за столом игрок узнаёт из первого сообщения
+        ;(window as any).gameState = roomState(shown)
+        try {
+            const screen = await openScreen()
+            await screen.state(shown)
+            vi.advanceTimersByTime(1100)
+            await vi.advanceTimersByTimeAsync(0)
+            expect(screen.buttons()).toContain('ок')
+        } finally {
+            delete (window as any).gameState
+        }
     })
 
     it('«Упорство»: выбор одной из трёх карт', async () => {

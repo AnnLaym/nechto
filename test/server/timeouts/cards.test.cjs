@@ -111,6 +111,16 @@ test('Таймер: показ всем («Виски», «Уупс») закр�
     assert.equal(uups.common().phase, 3)
 })
 
+test('Таймер: на «Виски» нажали не все — показ закрывается сам, как и вовсе без нажатий', () => {
+    const h = afterPlay({ card: 'viski', hand: ['topor', 'viski', 'analiz'] })
+    h.seen('p2')
+    h.seen('p3')
+    h.tick(15000)
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().action, null)
+    assert.equal(h.common().phase, 3)
+})
+
 test('Таймер: «Страх» не подтверждён — ход заканчивается, обмена не было', () => {
     const h = atPanic('triChetyre', { hands: { p2: ['strah', 'analiz', 'viski', 'mimo'] } })
     h.act('p1', 'panic-action')

@@ -627,7 +627,7 @@ function init(wsServer, path) {
                             endRound()
                         }
                     } else if (room.action === utils.cardsDeck.viski.id) {
-                        // TODO: Запускать, когда все нажали кнопку
+                        // Время показа вышло: кто не успел нажать «ок», уже не считается.
                         room.showAllHand = null
                         startExchange()
                     } else if (room.action === utils.cardsDeck.uporstvo.id) {
@@ -1447,6 +1447,8 @@ function init(wsServer, path) {
                             } else if (card.id === utils.cardsDeck.viski.id) {
                                 room.showAllHand = state.playerHand[room.currentPlayer]
                                 room.action = utils.cardsDeck.viski.id
+                                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                                room.readyPlayers = {}
                                 logCard()
                                 discardPlayedCard()
                                 startTimer()
@@ -1596,6 +1598,19 @@ function init(wsServer, path) {
                     const sides = Object.values(room.dynamiteChoice ?? {})
                     if (room.phase === 2 && slot === room.currentPlayer && sides.includes(middle)) {
                         throwDynamite(middle)
+                    }
+                },
+                'confirm-view': (slot) => {
+                    // «Ок» на показ всем нажимает каждый живой игрок один раз; последний закрывает показ,
+                    // и обмен начинается, не дожидаясь таймера.
+                    if (room.phase === 2 && room.action === utils.cardsDeck.viski.id && room.showAllHand && state.playerHand[slot] && !room.readyPlayers[slot]) {
+                        room.readyPlayers[slot] = true
+                        if (isAllPlayersReady()) {
+                            room.showAllHand = null
+                            startExchange()
+                        } else {
+                            broadcast()
+                        }
                     }
                 },
                 'panic-action': (slot, target, index, index1, index2, index3) => {

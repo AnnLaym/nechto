@@ -191,6 +191,8 @@ export function createNechtoService() {
         offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
         resolvePassAction: () => socket.emit('resolve-pass-action'),
+        // «Ок» на показ всем: игрок подтвердил, что посмотрел руку.
+        confirmView: () => socket.emit('confirm-view'),
         // Сторона броска «Динамита»: через какого соседа бросок летит в цель.
         throwDynamite: (middle: Slot) => socket.emit('throw-dynamite', middle),
         // Событие всегда несёт пять аргументов: незаданные номера карт заменяются на null.

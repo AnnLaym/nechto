@@ -79,14 +79,23 @@ export class Screen {
     // Общее состояние от сервера.
     async state(overrides: object = {}) {
         this.roomOverrides = { ...this.roomOverrides, ...overrides }
-        this.socket.receive('state', roomState(this.roomOverrides))
+        this.receive('state', roomState(this.roomOverrides))
         await nextTick()
     }
     // Личное состояние игрока от сервера.
     async own(overrides: object = {}) {
         this.ownOverrides = { ...this.ownOverrides, ...overrides }
-        this.socket.receive('player-state', ownState(this.ownOverrides))
+        this.receive('player-state', ownState(this.ownOverrides))
         await nextTick()
+    }
+    // Экран узнаёт себя через window.gameApp: на время сообщения окно считает себя его игроком.
+    // В одном тесте несколько экранов, и иначе все они считали бы себя последним открытым.
+    private receive(event: string, data: unknown) {
+        const game = window.gameApp as { userId: string }
+        const previous = game.userId
+        game.userId = this.user
+        this.socket.receive(event, data)
+        game.userId = previous
     }
     get text() {
         return this.wrapper.text()
