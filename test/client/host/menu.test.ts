@@ -11,11 +11,11 @@ afterEach(() => {
 
 type Screen = Awaited<ReturnType<typeof openScreen>>
 // Значки кнопок нижнего меню.
-const menuIcons = (screen: Screen) => screen.wrapper.findAll('.wrap i.material-icons.button').map((icon) => icon.text())
+const menuIcons = (screen: Screen) => screen.wrapper.findAll('.host-menu i.material-icons.button').map((icon) => icon.text())
 // Все кнопки нижнего меню по порядку: значок или имя картинки и подсказка при наведении.
 const menuHints = (screen: Screen) =>
     screen.wrapper
-        .findAll('.wrap i.material-icons.button, .wrap img.button-icon')
+        .findAll('.host-menu i.material-icons.button, .host-menu img.button-icon')
         .map((node) => `${node.element.tagName === 'IMG' ? node.attributes('src')?.split('/').pop() : node.text()} → ${node.attributes('title') ?? 'нет подсказки'}`)
 // По возрастанию числа игроков, с которого промокарта входит в колоду.
 const PROMO = ['Лавкрафт', 'Динамит', 'Некрономикон']

@@ -1,7 +1,7 @@
 <template>
-    <div class="fixed bottom-0 right-0 wrap bg-panel p-2 surface-card flex flex-column gap-2 hui">
-        <div class="flex gap-2 justify-content-end">
-            <div v-for="(button, index) of buttons" :key="index" class="hidden-part flex gap-2">
+    <div class="host-menu">
+        <div class="host-menu-row">
+            <div v-for="(button, index) of buttons" :key="index" class="host-menu-buttons">
                 <template v-if="button.icon.endsWith('.svg')">
                     <img :src="button.icon" class="button-icon" :title="button.title" @click="button.onClick" />
                 </template>
@@ -24,15 +24,29 @@
 </script>
 
 <style scoped>
-    .wrap:hover .hidden-part {
-        display: block;
-    }
-
-    .hidden-part {
-        flex-flow: row;
-    }
-
-    .hui {
+    /* Меню хоста прижато к правому нижнему углу поверх стола и журнала. */
+    .host-menu {
+        position: fixed;
+        right: 0;
+        bottom: 0;
         z-index: 200;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        background-color: var(--surface-card);
+    }
+
+    .host-menu-row,
+    .host-menu-buttons {
+        position: relative;
+        z-index: 5;
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    /* Кнопки выстроены от правого края. */
+    .host-menu-row {
+        justify-content: flex-end;
     }
 </style>
