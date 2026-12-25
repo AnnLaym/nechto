@@ -14,36 +14,59 @@ const stylesOf = (file: string) =>
 // Правила стиля: список селекторов и объявления. Селекторы одного правила перечислены через запятую.
 const rules = (css: string) =>
     [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => ({ selectors: match[1].split(',').map((part) => part.trim()), body: match[2] }))
-// Объявления правила с таким селектором.
-const declarations = (css: string, selector: string) => rules(css).find((rule) => rule.selectors.includes(selector))?.body ?? ''
+// Объявления правила, где этот селектор — единственный: общее правило нескольких селекторов несёт только общее.
+const declarations = (css: string, selector: string) => rules(css).find((rule) => rule.selectors.length === 1 && rule.selectors[0] === selector)?.body ?? ''
 const value = (rule: string, property: string) => rule.match(new RegExp(`(?:^|[;\\s])${property}\\s*:\\s*([^;]+)`))?.[1]?.trim()
+// Светлота краски: доля яркости от белой (0 — чёрная, 1 — белая). Краска не цветом — чёрная.
+const lightness = (color: string) => {
+    const [red, green, blue] = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)?.slice(1).map((hex) => parseInt(hex, 16)) ?? [0, 0, 0]
+    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+}
 
 describe('Рамка рубашек на столе: закрытые карты, колода, сброс', () => {
     const table = stylesOf('Table.vue')
     const card = stylesOf('Card.vue')
-    // Рамку даёт одно общее правило: у закрытых карт, колоды и сброса она одинаковая.
-    const framed = rules(table).filter((rule) => rule.selectors.includes('.face-down-card') && rule.selectors.includes('.pile'))
-    const frame = framed[0]?.body ?? ''
+    // Толщину и обрезку рубашки даёт одно общее правило: у закрытых карт, колоды и сброса рамка одной толщины.
+    // Краску каждое берёт из своего правила.
+    const shared = rules(table).filter((rule) => rule.selectors.includes('.face-down-card') && rule.selectors.includes('.pile'))
+    const frame = shared[0]?.body ?? ''
+    const faceDown = declarations(table, '.face-down-card')
+    const pile = declarations(table, '.pile')
 
     it('закрытой карте, колоде и сбросу рамку даёт одно общее правило', () => {
-        expect(framed).toHaveLength(1)
+        expect(shared).toHaveLength(1)
     })
 
-    it('рамка той же краски и той же толщины, что у карт, лежащих на столе', () => {
-        // у карты рамка — это чёрный фон под отступом вокруг картинки
-        const paint = value(declarations(card, '.game-card'), 'background-color')
+    it('рамка — сплошной бордер той же толщины, что у карт, лежащих на столе', () => {
+        // у карты рамка — это фон под отступом вокруг картинки
         const thickness = value(declarations(card, '.table-card:not(.zoomed)'), 'padding')
-        expect(paint).toBe('black')
         expect(thickness).toBe('3px')
-        expect(value(frame, 'background-color')).toBe(paint)
-        expect(value(frame, 'padding')).toBe(thickness)
+        expect(value(frame, 'border')).toBe(`${thickness} solid`)
+    })
+
+    it('рамка — бордер, а не цвет под отступом: цвет срезался бы вместе с рубашкой', () => {
+        // Рубашка — фон самого элемента, и обрезка фона по внутреннему краю рамки обрезает заодно и цвет фона.
+        // Так уже было: цвет рамки стоял в правилах, на экране рамки не было.
+        expect([frame, faceDown, pile].map((rule) => value(rule, 'background-color'))).toEqual([undefined, undefined, undefined])
     })
 
     it('рамка не заходит на картинку: рубашка обрезается по внутреннему краю рамки', () => {
         expect(value(frame, 'background-clip')).toBe('padding-box')
     })
 
-    it('рубашка, не совпадающая по пропорциям с картой, обрезается по центру, а не с одного края', () => {
+    it('рубашка, не совпадающая по пропорциям с местом, обрезается по центру, а не с одного края', () => {
         expect(value(frame, 'background-position')).toBe('center')
+    })
+
+    it('закрытая карта — в чёрной рамке, как карты на столе', () => {
+        // у карты рамка — это фон под отступом вокруг картинки
+        const paint = value(declarations(card, '.game-card'), 'background-color')
+        expect(paint).toBe('black')
+        expect(value(faceDown, 'border-color')).toBe(paint)
+    })
+
+    it('колода и сброс — в светлой рамке: тёмная рубашка в чёрной рамке сливается с тёмным столом', () => {
+        // светлой считается светлее середины между чёрным и белым
+        expect(lightness(value(pile, 'border-color'))).toBeGreaterThan(0.5)
     })
 })
