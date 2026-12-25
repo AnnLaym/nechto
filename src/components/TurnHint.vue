@@ -1,5 +1,5 @@
 <template>
-    <div class="main">
+    <div class="turn-hint">
         <div class="avatar">
             <img
                 v-if="
@@ -15,7 +15,7 @@
                     (state.phase === 2 && state.action === 'dynamite' && !!state.dynamiteChoice)
                 "
                 :src="avatarUrl(state.playerSlots[state.currentPlayer!]!)"
-                class="otdelnii" />
+                class="image" />
             <img
                 v-if="
                     (state.isObmenReady && state.phase === 3) ||
@@ -27,15 +27,15 @@
                         (state.action === 'ognemet' || state.action === 'necronomicon' || (state.action === 'dynamite' && !state.dynamiteChoice)))
                 "
                 :src="avatarUrl(state.playerSlots[state.target!]!)"
-                class="otdelnii" />
+                class="image" />
         </div>
         <div class="text">
-            <span v-if="state.phase === 3 && state.action !== 'strah'" class="obmen">
-                <span v-if="!state.isObmenReady" class="current hueer nick">
+            <span v-if="state.phase === 3 && state.action !== 'strah'" class="exchange">
+                <span v-if="!state.isObmenReady" class="player nick">
                     &nbsp;
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
-                <span v-if="state.isObmenReady" class="obmen">
+                <span v-if="state.isObmenReady" class="exchange">
                     <span class="nick">
                         {{ playerNameAt(state.target) }}
                     </span>
@@ -51,21 +51,21 @@
                         &nbsp;
                     </span>
                 </span>
-                <span v-if="state.isObmenReady" class="current hueer nick">
+                <span v-if="state.isObmenReady" class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
-                <span v-if="!state.isObmenReady" class="obmen">
+                <span v-if="!state.isObmenReady" class="exchange">
                     <span class="nick">
                         {{ playerNameAt(state.target) }}
                     </span>
                 </span>
             </span>
-            <span v-if="state.phase === 2 && state.action === 'soblazn' && !state.isObmenReady" class="popitka">
+            <span v-if="state.phase === 2 && state.action === 'soblazn' && !state.isObmenReady" class="phrase">
                 <span class="nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
                 <span>{{ getHintText('Выбирает карту для обмена') }}</span>
-                <span class="obmen1">
+                <span class="exchange-pair">
                     <span>{{ getHintText('c') }}</span>
                     <span class="nick">
                         {{ playerNameAt(state.target) }}
@@ -77,81 +77,81 @@
                     (state.phase === 2 && state.action === 'soblazn' && state.isObmenReady) ||
                     (state.phase === 2 && state.currentPanika?.id === 'davaiDrujit' && state.isObmenReady && state.action !== 'strah')
                 "
-                class="popitka">
+                class="phrase">
                 <span class="nick">{{ playerNameAt(state.target) }}</span>
                 {{ getHintText('Выбирает карту для обмена') }}
                 {{ getHintText('c') }}
                 <span class="nick">{{ playerNameAt(state.currentPlayer) }}</span>
             </span>
-            <span v-if="state.phase === 1" class="popitka">
-                <span class="current hueer nick">
+            <span v-if="state.phase === 1" class="phrase">
+                <span class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
                 &nbsp;
                 {{ getHintText('взять карту') }}
             </span>
-            <span v-if="state.action === 'strah'" class="popitka">
-                <span class="current hueer nick">
+            <span v-if="state.action === 'strah'" class="phrase">
+                <span class="player nick">
                     {{ playerNameAt(state.target) }}
                 </span>
                 &nbsp;
                 {{ getHintText('смотрит карту') }}
             </span>
-            <span v-if="state.phase === 2 && state.action === null && !state.karantin[state.currentPlayer!]" class="popitka">
-                <span class="current hueer nick">
+            <span v-if="state.phase === 2 && state.action === null && !state.karantin[state.currentPlayer!]" class="phrase">
+                <span class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
                 &nbsp;
                 {{ getHintText('играть') }}
             </span>
-            <span v-if="state.phase === 2 && state.action === null && state.karantin[state.currentPlayer!]" class="popitka">
-                <span class="current hueer nick">
+            <span v-if="state.phase === 2 && state.action === null && state.karantin[state.currentPlayer!]" class="phrase">
+                <span class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </span>
                 &nbsp;
                 {{ getHintText('сбросить') }}
             </span>
-            <span v-if="state.phase === 2 && (state.action === 'menyaemsyaMestami' || state.action === 'smativayUdochki')" class="popitka">
-                <span class="current hueer nick">
+            <span v-if="state.phase === 2 && (state.action === 'menyaemsyaMestami' || state.action === 'smativayUdochki')" class="phrase">
+                <span class="player nick">
                     {{ playerNameAt(state.target) }}
                 </span>
                 &nbsp;
                 {{ getHintText('свап местом') }}
             </span>
-            <div v-if="state.phase === 2 && state.action === 'uporstvo'" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && state.action === 'uporstvo'" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </div>
                 &nbsp;
                 {{ getHintText('упорство') }}
             </div>
-            <div v-if="state.phase === 2 && (state.action === 'analiz' || state.action === 'podozrenie' || state.action === 'lovecraft')" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && (state.action === 'analiz' || state.action === 'podozrenie' || state.action === 'lovecraft')" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </div>
                 &nbsp;
                 {{ getHintText('просмотр карты') }}
-                <div class="current hueer nick">
+                <div class="player nick">
                     {{ playerNameAt(state.target) }}
                 </div>
             </div>
-            <div v-if="state.phase === 2 && state.action === 'ognemet'" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && state.action === 'ognemet'" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.target) }}
                 </div>
                 &nbsp;
                 {{ getHintText('сгореть') }}
             </div>
             <!-- Пока инициатор «Динамита» выбирает сторону, показан он; цель — второй и слева, и справа — ждёт. -->
-            <div v-if="state.phase === 2 && state.action === 'dynamite' && !!state.dynamiteChoice" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && state.action === 'dynamite' && !!state.dynamiteChoice" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </div>
                 &nbsp;
                 {{ getHintText('выбирает, куда кинуть «Динамит»') }}
             </div>
-            <div v-if="state.phase === 2 && (state.action === 'necronomicon' || (state.action === 'dynamite' && !state.dynamiteChoice))" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && (state.action === 'necronomicon' || (state.action === 'dynamite' && !state.dynamiteChoice))" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.target) }}
                 </div>
                 &nbsp;
@@ -168,36 +168,36 @@
                         (state.currentPanika?.id === 'davaiDrujit' && !state.isObmenReady && state.target === null) ||
                         (state.currentPanika?.id === 'uups' && state.showAllHand === null))
                 "
-                class="popitka">
-                <div class="current hueer nick">
+                class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </div>
                 &nbsp;
                 {{ getHintText('панику') }}
             </div>
-            <div v-if="state.phase === 2 && state.currentPanika?.id === 'vremyaPriznaniy'" class="popitka">
-                <div class="current hueer nick">
+            <div v-if="state.phase === 2 && state.currentPanika?.id === 'vremyaPriznaniy'" class="phrase">
+                <div class="player nick">
                     {{ playerNameAt(state.vremyaPriznaniySlot ?? state.currentPlayer) }}
                 </div>
                 {{ getHintText('панику') }}
             </div>
             <div v-if="(state.currentPanika?.id === 'uups' && state.showAllHand !== null) || state.action === 'viski'">
-                <div class="current hueer nick">
+                <div class="player nick">
                     {{ playerNameAt(state.currentPlayer) }}
                 </div>
                 {{ getHintText('Показывает руку') }}
             </div>
-            <div v-if="state.phase === 2 && state.currentPanika && state.currentPanika.id === 'tsepnayaReaksia'" class="popitka">
+            <div v-if="state.phase === 2 && state.currentPanika && state.currentPanika.id === 'tsepnayaReaksia'" class="phrase">
                 {{ getHintText('панику-цепи') }}
             </div>
             <div
                 v-if="state.phase === 0 && seatedPlayers < MIN_PLAYERS"
-                class="popitka">
+                class="phrase">
                 {{ getHintText('для начала') }}
             </div>
             <div
                 v-if="state.phase === 0 && seatedPlayers >= MIN_PLAYERS"
-                class="popitka">
+                class="phrase">
                 {{ getHintText('хост начать') }}
                 <span v-if="state.startWithNechto">{{ getActionLog('s-nechto') }}</span>
                 <span v-else>{{ getActionLog('bez-nechto') }}</span>
@@ -218,14 +218,14 @@
 </script>
 
 <style scoped>
-    .hueer {
+    .player {
         white-space: nowrap;
         justify-content: center;
         display: flex;
         align-items: center;
     }
 
-    .main {
+    .turn-hint {
         right: 0px;
         height: 100px;
         width: 300px;
@@ -238,7 +238,7 @@
         display: flex;
     }
 
-    .obmen {
+    .exchange {
         gap: 2px;
         flex-flow: column;
     }
@@ -250,18 +250,18 @@
         padding: 0 2%;
     }
 
-    .otdelnii {
+    .image {
         height: 65px;
         width: 65px;
     }
 
-    .obmen1 {
+    .exchange-pair {
         display: flex;
         gap: 5px;
         flex-flow: row;
     }
 
-    .popitka {
+    .phrase {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
@@ -277,7 +277,7 @@
     }
 
     @media screen and (max-width: 1200px) {
-        .main {
+        .turn-hint {
             height: auto;
             width: auto;
             margin-bottom: 0px;

@@ -1,7 +1,7 @@
 <template>
-    <div class="root-plashki">
-        <div class="plashka">{{ getButtonLabel('bannerLine1') }}</div>
-        <div class="plashka">{{ getButtonLabel('bannerLine2') }}</div>
+    <div class="banner">
+        <div class="banner-line">{{ getButtonLabel('bannerLine1') }}</div>
+        <div class="banner-line">{{ getButtonLabel('bannerLine2') }}</div>
     </div>
 </template>
 <script lang="ts" setup>
@@ -9,7 +9,7 @@
 </script>
 
 <style scoped>
-    .plashka {
+    .banner-line {
         display: flex;
         position: relative;
         top: 10px;

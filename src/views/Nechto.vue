@@ -1,5 +1,5 @@
 <template>
-    <div v-if="state.inited" class="bigMain">
+    <div v-if="state.inited" class="game-screen">
         <ScreenFrame />
         <BetaBanner />
         <Spectators />
@@ -167,7 +167,7 @@
 </script>
 
 <style scoped>
-    .bigMain {
+    .game-screen {
         display: flex;
         flex-flow: column;
         justify-content: space-between;
@@ -235,7 +235,7 @@
     }
 
     @media screen and (max-width: 900px) {
-        .bigMain {
+        .game-screen {
             height: 100vh;
             overflow: hidden;
         }

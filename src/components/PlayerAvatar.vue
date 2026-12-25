@@ -1,8 +1,8 @@
 <template>
-    <div class="mamaMami">
-        <div class="kartinka">
-            <div v-if="state.karantin[slot]" class="karantin">
-                <div class="skokaSidet">
+    <div class="avatar-holder">
+        <div class="avatar-frame">
+            <div v-if="state.karantin[slot]" class="quarantine">
+                <div class="quarantine-count">
                     {{ state.karantin[slot] }}
                 </div>
             </div>
@@ -17,19 +17,19 @@
                           (state.currentPanika?.id === 'uups' && state.showAllHand !== null && state.waitMoveSlot === slot) ||
                           (state.currentPanika?.id === 'vremyaPriznaniy' && state.showAllHand !== null && state.waitMoveSlot === slot)
                 "
-                class="newTimer"
+                class="timer"
                 :style="{ 'background-position': `${timerWidth}px ${FRAME_WIDTH}px` }">
                 <div class="timer-wrapper">
                     <i class="material-icons">person</i>
                 </div>
             </div>
-            <img :src="avatarUrl(state.playerSlots[slot]!)" class="otdelnii" />
-            <img v-if="state.nechto === slot" :src="'/nechto/img/nechto.png'" class="umer" />
-            <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="umer" />
-            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/dead.png'" class="umer" />
-            <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="umer" />
-            <img v-if="state.umerZarajennim?.includes(slot) && state.phase === 0" :src="'/nechto/img/deadInfected.png'" class="umer" />
-            <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="umer" />
+            <img :src="avatarUrl(state.playerSlots[slot]!)" class="image" />
+            <img v-if="state.nechto === slot" :src="'/nechto/img/nechto.png'" class="status-mark" />
+            <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="status-mark" />
+            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/dead.png'" class="status-mark" />
+            <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="status-mark" />
+            <img v-if="state.umerZarajennim?.includes(slot) && state.phase === 0" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
+            <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="status-mark" />
         </div>
     </div>
 </template>
@@ -68,19 +68,19 @@
 </script>
 
 <style scoped>
-    .mamaMami {
+    .avatar-holder {
         display: flex;
         justify-content: center;
         align-items: center;
     }
 
-    .otdelnii {
+    .image {
         height: 100%;
         object-fit: fill;
         width: 100%;
     }
 
-    .umer {
+    .status-mark {
         height: 100%;
         object-fit: fill;
         width: 100%;
@@ -88,12 +88,12 @@
         transition: opacity 0.5s ease;
     }
 
-    .kartinka:hover .umer {
+    .avatar-frame:hover .status-mark {
         opacity: 0;
         pointer-events: none;
     }
 
-    .karantin {
+    .quarantine {
         background-image: url(./img/quarantine.png);
         position: absolute;
         height: 100%;
@@ -103,7 +103,7 @@
         pointer-events: none;
     }
 
-    .kartinka {
+    .avatar-frame {
         width: 124px;
         height: 124px;
         border-radius: 27px;
@@ -118,7 +118,7 @@
         margin-top: 5px;
     }
 
-    .skokaSidet {
+    .quarantine-count {
         position: absolute;
         background-color: #6c6c6c;
         color: white;
@@ -131,7 +131,7 @@
         cursor: pointer;
     }
 
-    .newTimer {
+    .timer {
         position: absolute;
         height: 100%;
         background-image: url(./img/timerAvatar.png);
@@ -145,21 +145,21 @@
     }
 
     @media screen and (max-width: 1200) {
-        .kartinka {
+        .avatar-frame {
             height: 114px;
             width: 114px;
         }
     }
 
     @media screen and (max-width: 1115px) {
-        .kartinka {
+        .avatar-frame {
             width: 90px;
             height: 90px;
         }
     }
 
     @media screen and (max-width: 900px) {
-        .kartinka {
+        .avatar-frame {
             height: 56px;
             width: 60px;
             border-radius: 17px;
@@ -168,7 +168,7 @@
     }
 
     @media screen and (max-width: 800px) {
-        .kartinka {
+        .avatar-frame {
             height: 45px;
             width: 45px;
             border-radius: 10px;

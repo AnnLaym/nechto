@@ -11,7 +11,7 @@ afterEach(disposeTables)
 async function sitDown(table: Table) {
     for (const user of Object.keys(table.screens)) {
         const seat = table.screens[user].freeSeat()
-        await seat.find('.mini-roditel').trigger('click')
+        await seat.find('.join-seat').trigger('click')
     }
     await table.screens.p1.clickIcon('play_arrow')
 }
@@ -19,7 +19,7 @@ async function sitDown(table: Table) {
 const marks = (screen: Screen, name: string) =>
     screen
         .seatOf(name)
-        .findAll('img.umer')
+        .findAll('img.status-mark')
         .map((image) => image.attributes('src'))
 const seatOf = (screen: Screen, name: string) => screen.seatOf(name)
 

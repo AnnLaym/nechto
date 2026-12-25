@@ -1,13 +1,13 @@
 <template>
-    <div class="section">
+    <div class="spectators">
         <!-- Пока стол не закреплён, клик по списку сажает игрока в зрители; при закреплённом столе список только показывается -->
         <div
             v-if="!state.teamsLocked || state.spectators.length"
-            class="speki"
+            class="spectators-list"
             :title="state.teamsLocked ? undefined : getButtonLabel('joinSpectators')"
             @click="join()">
-            <span class="spek">{{ getButtonLabel('spectators') }}</span>
-            <span v-for="spectator in state.spectators" :key="spectator" class="spek">{{ playerName(spectator) }}</span>
+            <span class="spectator">{{ getButtonLabel('spectators') }}</span>
+            <span v-for="spectator in state.spectators" :key="spectator" class="spectator">{{ playerName(spectator) }}</span>
         </div>
     </div>
 </template>
@@ -25,10 +25,10 @@
 </script>
 
 <style scoped>
-    .spek {
+    .spectator {
         padding-left: 3px;
     }
-    .speki {
+    .spectators-list {
         display: inline-block;
         height: 28px;
         padding: 4px 6px;
@@ -41,7 +41,7 @@
         box-shadow: none;
     }
 
-    .section {
+    .spectators {
         text-align: center;
         position: fixed;
         right: 0;

@@ -1,33 +1,33 @@
 <template>
     <div
-        class="chel"
+        class="seat"
         :class="{
             'selected': service.selectedTarget.value === slot && state.phase === 2,
-            'sosed': state.cards && state.phase === 2 && state.action === null
+            'neighbour': state.cards && state.phase === 2 && state.action === null
                 ? state.cards![service.selectedCard.value!]?.target === 'sosed' && state.normSosed.includes(slot)
                 : false,
             'any': state.cards && state.phase === 2 && state.action === null && state.currentPanika?.id !== 'tsepnayaReaksia'
                 ? state.cards![service.selectedCard.value!]?.target === 'any'
                 && state.normPlayer.includes(slot) : false,
-            'selfOrSosed': state.cards && state.phase === 2 && state.action === null && state.currentPanika?.id !== 'tsepnayaReaksia'
+            'self-or-neighbour': state.cards && state.phase === 2 && state.action === null && state.currentPanika?.id !== 'tsepnayaReaksia'
                 ? state.cards![service.selectedCard.value!]?.target === 'selfOrSosed'
                 && (state.normSosed.includes(slot) || slot === state.userSlot)
                 : false,
-            'thirdplayer': state.currentPanika?.id !== 'tsepnayaReaksia' && state.action === null &&
+            'third-player': state.currentPanika?.id !== 'tsepnayaReaksia' && state.action === null &&
                 state.currentPanika?.id === 'razDva' && state.currentPlayer === state.userSlot && state.phase === 2
                 ? state.normThirdPlayers.includes(slot) : false,
         }"
         :data-slot-color="colorSlot"
         :style="{ '--slot-color': `var(--slot-color-${colorSlot})` }"
         @click="slotClick(slot)">
-        <div v-if="state.currentPlayer === slot" class="backgroundJ" />
-        <div class="roditel">
-            <div v-if="state.playerSlots[slot] === null && !state.teamsLocked" class="mini-roditel" @click="service.playersJoin(slot)">
+        <div v-if="state.currentPlayer === slot" class="turn-marker" />
+        <div class="label-holder">
+            <div v-if="state.playerSlots[slot] === null && !state.teamsLocked" class="join-seat" @click="service.playersJoin(slot)">
                 {{ getButtonLabel('sitDown') }}
             </div>
             <div v-else>
                 <div
-                    class="suka"
+                    class="player-label"
                     :class="{ 'can-hide': state.hostId === state.userId || slot === state.userSlot }"
                     :data-host="state.playerSlots[slot] === state.hostId"
                     @click="slotClick(slot)">
@@ -41,7 +41,7 @@
                             </span>
                         </span>
                     </span>
-                    <div class="host-cntrols">
+                    <div class="seat-controls">
                         <span v-if="state.hostId === state.userId && state.playerSlots[slot] !== null" @click="service.removePlayer(state.playerSlots[slot])">
                             <i class="material-icons host-button settings-button" :title="getButtonLabel('removePlayer')">delete_forever</i>
                         </span>
@@ -61,8 +61,8 @@
             </div>
         </div>
         <PlayerAvatar :slot="slot" />
-        <div v-if="state.dveriClient[slot]?.next" :class="position" class="dver svoya" />
-        <div v-if="state.dveriClient[slot]?.prev" :class="position" class="dver chujaya" />
+        <div v-if="state.dveriClient[slot]?.next" :class="position" class="door next" />
+        <div v-if="state.dveriClient[slot]?.prev" :class="position" class="door prev" />
     </div>
 </template>
 
@@ -119,7 +119,7 @@
         text-decoration-thickness: 2px;
     }
 
-    .dver {
+    .door {
         position: absolute;
         height: 61px;
         width: 50px;
@@ -129,58 +129,58 @@
         z-index: 2;
     }
 
-    .dver.top,
-    .dver.bottom {
+    .door.top,
+    .door.bottom {
         top: 40px;
     }
 
-    .dver.top.svoya,
-    .dver.bottom.chujaya,
-    .dver.left {
+    .door.top.next,
+    .door.bottom.prev,
+    .door.left {
         right: -30px;
     }
 
-    .dver.top.chujaya,
-    .dver.bottom.svoya,
-    .dver.right {
+    .door.top.prev,
+    .door.bottom.next,
+    .door.right {
         left: -20px;
     }
 
-    .dver.right.chujaya,
-    .dver.left.svoya {
+    .door.right.prev,
+    .door.left.next {
         top: 20px;
     }
 
-    .dver.right.svoya,
-    .dver.left.chujaya {
+    .door.right.next,
+    .door.left.prev {
         bottom: -20px;
     }
 
-    .chel:first-child .dver.top.chujaya,
-    .chel:last-child .dver.top.svoya {
+    .seat:first-child .door.top.prev,
+    .seat:last-child .door.top.next {
         bottom: -20px;
         top: initial;
     }
 
-    .chel:first-child .dver.bottom.svoya,
-    .chel:last-child .dver.bottom.chujaya {
+    .seat:first-child .door.bottom.next,
+    .seat:last-child .door.bottom.prev {
         top: 20px;
         bottom: initial;
     }
 
-    .sosed,
+    .neighbour,
     .any,
-    .thirdplayer,
-    .selfOrSosed {
+    .third-player,
+    .self-or-neighbour {
         box-shadow: 1px 1px 9px 0px white;
     }
 
-    .mini-roditel {
+    .join-seat {
         text-decoration: underline;
         cursor: pointer;
     }
 
-    .suka {
+    .player-label {
         top: 4px;
         position: relative;
         display: inline-block;
@@ -189,7 +189,7 @@
         pointer-events: none;
     }
 
-    .suka .text {
+    .player-label .text {
         max-width: 100px;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -200,7 +200,7 @@
         opacity: 1;
     }
 
-    .host-cntrols {
+    .seat-controls {
         position: absolute;
         top: 0;
         left: 50%;
@@ -213,22 +213,22 @@
         pointer-events: auto;
     }
 
-    .suka.can-hide:hover .text,
-    .suka[data-host='true']:hover .text {
+    .player-label.can-hide:hover .text,
+    .player-label[data-host='true']:hover .text {
         opacity: 0;
     }
 
-    .suka:hover .host-cntrols {
+    .player-label:hover .seat-controls {
         opacity: 1;
     }
 
-    .host-cntrols span,
-    .host-cntrols i {
+    .seat-controls span,
+    .seat-controls i {
         background: none;
         outline: none;
     }
 
-    .chel {
+    .seat {
         border-radius: 36px;
         position: relative;
         overflow: visible;
@@ -237,7 +237,7 @@
         background: linear-gradient(180deg, var(--slot-color) 0%, transparent 100%);
     }
 
-    .backgroundJ {
+    .turn-marker {
         width: 90%;
         position: absolute;
         height: 90%;
@@ -245,65 +245,65 @@
     }
 
     @media screen and (max-width: 1200) {
-        .chel {
+        .seat {
             width: 130px;
             height: 148px;
             max-width: 100px;
         }
 
-        .suka {
+        .player-label {
             font-size: 16px;
         }
     }
 
     @media screen and (max-width: 1115px) {
-        .chel {
+        .seat {
             width: 100px;
             height: 122px;
         }
 
-        .suka {
+        .player-label {
             font-size: 16px;
             max-width: 100px;
         }
 
-        .roditel {
+        .label-holder {
             margin-top: 4px;
         }
     }
 
     @media screen and (max-width: 900px) {
-        .chel {
+        .seat {
             width: 66px;
             height: 69px;
             border-radius: 19px;
         }
 
-        .suka {
+        .player-label {
             font-size: 10px;
             max-width: 66px;
         }
     }
 
     @media screen and (max-width: 800px) {
-        .chel {
+        .seat {
             width: 50px;
             height: 69px;
             border-radius: 15px;
         }
 
-        .suka {
+        .player-label {
             font-size: 10px;
             max-width: 50px;
         }
     }
 
-    .chel.selected {
+    .seat.selected {
         box-shadow: 1px 1px 6px 4px var(--slot-color);
     }
 
     /* Ореол выбранного места с цветом 2 не свой, а цвет 1: так нарисовано изначально. */
-    .chel[data-slot-color='2'].selected {
+    .seat[data-slot-color='2'].selected {
         box-shadow: 1px 1px 6px 4px var(--slot-color-1);
     }
 </style>

@@ -16,7 +16,7 @@ describe('Рука игрока', () => {
         await screen.state(myTurn)
         await screen.own({ cards: HAND })
         expect(screen.handIds()).toEqual(['ognemet', 'topor', 'z3', 'panika'])
-        expect(screen.wrapper.findAll('.ruka .card .name').map((name) => name.text())).toEqual(['ОГНЕМЁТ', 'ТОПОР', 'ЗАРАЖЕНИЕ', 'УУПС'])
+        expect(screen.wrapper.findAll('.hand .game-card .name').map((name) => name.text())).toEqual(['ОГНЕМЁТ', 'ТОПОР', 'ЗАРАЖЕНИЕ', 'УУПС'])
     })
 
     it('картинка «Заражения» — файл z<номер>.png с номером, который поставил сервер: номер может быть любым (z999)', async () => {
@@ -47,17 +47,17 @@ describe('Рука игрока', () => {
         await screen.state(myTurn)
         await screen.own({ cards: HAND })
         await screen.clickCard(1)
-        expect(screen.wrapper.findAll('.ruka .card')[1].classes()).toContain('selectedCard')
-        expect(screen.wrapper.findAll('.ruka .card')[1].find('.opisanie').exists()).toBe(true)
+        expect(screen.wrapper.findAll('.hand .game-card')[1].classes()).toContain('picked')
+        expect(screen.wrapper.findAll('.hand .game-card')[1].find('.description').exists()).toBe(true)
         await screen.clickCard(1)
-        expect(screen.wrapper.findAll('.ruka .card')[1].classes()).not.toContain('selectedCard')
+        expect(screen.wrapper.findAll('.hand .game-card')[1].classes()).not.toContain('picked')
     })
 
     it('долгое нажатие приближает карту, отпускание возвращает', async () => {
         const screen = await openScreen()
         await screen.state(myTurn)
         await screen.own({ cards: HAND })
-        const picture = screen.wrapper.findAll('.ruka .card')[0]
+        const picture = screen.wrapper.findAll('.hand .game-card')[0]
         await picture.trigger('mousedown')
         await new Promise((resolve) => setTimeout(resolve, 150))
         expect(picture.classes()).not.toContain('zoomed')
@@ -72,7 +72,7 @@ describe('Рука игрока', () => {
         const screen = await openScreen()
         await screen.state({ ...myTurn, umerSlots: [0] })
         await screen.own({ cards: HAND })
-        expect(screen.wrapper.findAll('.ruka .card')).toHaveLength(0)
+        expect(screen.wrapper.findAll('.hand .game-card')).toHaveLength(0)
     })
 
     it('выделение сбрасывается, когда пришла новая рука или началась фаза взятия', async () => {
@@ -81,10 +81,10 @@ describe('Рука игрока', () => {
         await screen.own({ cards: HAND })
         await screen.clickCard(1)
         await screen.own({ cards: [...HAND] })
-        expect(screen.wrapper.findAll('.ruka .card.selectedCard')).toHaveLength(0)
+        expect(screen.wrapper.findAll('.hand .game-card.picked')).toHaveLength(0)
         await screen.clickCard(2)
         await screen.state({ phase: 1 })
-        expect(screen.wrapper.findAll('.ruka .card.selectedCard')).toHaveLength(0)
+        expect(screen.wrapper.findAll('.hand .game-card.picked')).toHaveLength(0)
     })
 
     it('карту нельзя выбрать, когда не твой ход', async () => {
@@ -92,7 +92,7 @@ describe('Рука игрока', () => {
         await screen.state({ ...myTurn, currentPlayer: 0 })
         await screen.own({ cards: HAND })
         await screen.clickCard(1)
-        expect(screen.wrapper.findAll('.ruka .card.selectedCard')).toHaveLength(0)
+        expect(screen.wrapper.findAll('.hand .game-card.picked')).toHaveLength(0)
     })
 })
 
@@ -113,7 +113,7 @@ describe('Карта, полученная в обмене', () => {
     it('после обмена полученная карта торчит как нажатая: выделена и с описанием', async () => {
         const screen = await exchanged()
         expect(screen.raisedCards()).toEqual([1])
-        expect(screen.wrapper.findAll('.ruka .card')[1].find('.opisanie').exists()).toBe(true)
+        expect(screen.wrapper.findAll('.hand .game-card')[1].find('.description').exists()).toBe(true)
     })
 
     it('подсветка — не выбор: кнопок хода нет и цели не подсвечены, пока карту не выберут кликом', async () => {
@@ -126,7 +126,7 @@ describe('Карта, полученная в обмене', () => {
         expect(screen.raisedCards()).toEqual([1])
         expect(screen.buttons()).not.toContain('сыграть')
         expect(screen.buttons()).not.toContain('скинуть')
-        for (const name of ['p2', 'p4']) expect(screen.seatClasses(name), name).not.toContain('sosed')
+        for (const name of ['p2', 'p4']) expect(screen.seatClasses(name), name).not.toContain('neighbour')
 
         // первый клик снимает подсветку, второй выбирает карту — как любую другую
         await screen.clickCard(1)
@@ -134,7 +134,7 @@ describe('Карта, полученная в обмене', () => {
         await screen.clickCard(1)
         expect(screen.raisedCards()).toEqual([1])
         expect(screen.buttons()).toEqual(expect.arrayContaining(['сыграть', 'скинуть']))
-        for (const name of ['p2', 'p4']) expect(screen.seatClasses(name), name).toContain('sosed')
+        for (const name of ['p2', 'p4']) expect(screen.seatClasses(name), name).toContain('neighbour')
     })
 
     it('клик по торчащей карте только снимает подсветку и ничего не шлёт серверу — в свой ход и в чужой', async () => {

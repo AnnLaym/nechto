@@ -1,7 +1,7 @@
 <template>
-    <div class="corner" :style="{ height: isLogCollapsed ? '168px' : '450px' }">
+    <div class="side-panel" :style="{ height: isLogCollapsed ? '168px' : '450px' }">
         <TurnHint />
-        <button class="toggleLog" :title="getButtonLabel(isLogCollapsed ? 'expandLog' : 'collapseLog')" @click="isLogCollapsed = !isLogCollapsed">
+        <button class="log-toggle" :title="getButtonLabel(isLogCollapsed ? 'expandLog' : 'collapseLog')" @click="isLogCollapsed = !isLogCollapsed">
             {{ isLogCollapsed ? '▲' : '▼' }}
         </button>
         <Log v-if="!isLogCollapsed" />
@@ -18,7 +18,7 @@
 </script>
 
 <style scoped>
-    .corner {
+    .side-panel {
         position: fixed;
         right: 0;
         height: 450px;
@@ -28,7 +28,7 @@
         z-index: 200;
     }
 
-    .toggleLog {
+    .log-toggle {
         position: absolute;
         bottom: 60px;
         right: 10px;
@@ -40,7 +40,7 @@
     }
 
     @media screen and (max-width: 1115px) and (min-height: 700px) {
-        .corner {
+        .side-panel {
             position: relative;
             width: 100%;
             flex: 1;

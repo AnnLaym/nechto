@@ -33,7 +33,7 @@ describe('Стол: колода и сброс', () => {
             phase: 1,
             deckList: [{ ognemet: 2 }, { topor: 1 }, { analiz: 1 }, { podozrenie: 4 }, { zarajenie: 8 }, { nechto: 1 }, { strah: 1 }],
         })
-        await screen.wrapper.findAll('.deka')[0].trigger('click')
+        await screen.wrapper.findAll('.pile')[0].trigger('click')
         expect(screen.wrapper.get('.card-list-popup').findAll('li').map((row) => row.text())).toEqual([
             'Заражение: 8',
             'Нечто: 1',
@@ -49,17 +49,17 @@ describe('Стол: колода и сброс', () => {
     it('значок «Паника» на колоде, только когда следующая карта — «Паника»', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 1, isNextCardPanika: true })
-        expect(screen.wrapper.findAll('.deka')[0].attributes('style')).toContain('panika.png')
+        expect(screen.wrapper.findAll('.pile')[0].attributes('style')).toContain('panika.png')
         await screen.state({ phase: 1, isNextCardPanika: false })
-        expect(screen.wrapper.findAll('.deka')[0].attributes('style')).toContain('cards/cardBack.png')
+        expect(screen.wrapper.findAll('.pile')[0].attributes('style')).toContain('cards/cardBack.png')
     })
 
     it('значок «Паника» на сбросе, только когда последняя карта была «Паникой»', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 1, isPrevCardPanika: true })
-        expect(screen.wrapper.findAll('.deka')[1].attributes('style')).toContain('panika.png')
+        expect(screen.wrapper.findAll('.pile')[1].attributes('style')).toContain('panika.png')
         await screen.state({ phase: 1, isPrevCardPanika: null })
-        expect(screen.wrapper.findAll('.deka')[1].attributes('style')).toContain('cards/cardBack.png')
+        expect(screen.wrapper.findAll('.pile')[1].attributes('style')).toContain('cards/cardBack.png')
     })
 
     it('клик по колоде открывает список карт партии и закрывает его', async () => {
@@ -69,7 +69,7 @@ describe('Стол: колода и сброс', () => {
             deckList: [{ ognemet: 2 }, { topor: 1 }],
         })
         expect(screen.wrapper.find('.card-list-popup').exists()).toBe(false)
-        await screen.wrapper.findAll('.deka')[0].trigger('click')
+        await screen.wrapper.findAll('.pile')[0].trigger('click')
         expect(screen.wrapper.get('.card-list-popup').text()).toContain('Огнемёт: 2')
         expect(screen.wrapper.get('.card-list-popup').text()).toContain('Топор: 1')
         expect(screen.wrapper.get('.card-list-popup').text()).toContain('3')
@@ -80,14 +80,14 @@ describe('Стол: колода и сброс', () => {
     it('в лобби список карт по клику не открывается', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 0, deckList: [{ ognemet: 2 }] })
-        await screen.wrapper.findAll('.deka')[0].trigger('click')
+        await screen.wrapper.findAll('.pile')[0].trigger('click')
         expect(screen.wrapper.find('.card-list-popup').exists()).toBe(false)
     })
 
     it('текущая «Паника» лежит на столе с названием', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 2, currentPlayer: 0, currentPanika: card('triChetyre', { type: 'panika' }) })
-        expect(screen.wrapper.get('.action .card').text()).toContain('ТРИ, ЧЕТЫРЕ')
+        expect(screen.wrapper.get('.panic-card .game-card').text()).toContain('ТРИ, ЧЕТЫРЕ')
     })
 
     it('на экране есть плашка о бета-версии', async () => {

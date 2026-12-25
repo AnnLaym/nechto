@@ -11,7 +11,7 @@ afterEach(disposeTables)
 async function sitDown(table: Table) {
     for (const user of Object.keys(table.screens)) {
         const seat = table.screens[user].freeSeat()
-        await seat.find('.mini-roditel').trigger('click')
+        await seat.find('.join-seat').trigger('click')
     }
     await table.screens.p1.clickIcon('play_arrow')
     await vi.advanceTimersByTimeAsync(0)
@@ -24,9 +24,9 @@ describe('Сквозные: ход через экран', () => {
         const p2 = table.screens.p2
         for (const [index, user] of Object.keys(table.screens).entries()) {
             // в лобби на всех пустых местах есть кнопка «сесть», с каждым севшим их на одного меньше
-            expect(table.screens[user].wrapper.findAll('.mini-roditel')).toHaveLength(12 - index)
+            expect(table.screens[user].wrapper.findAll('.join-seat')).toHaveLength(12 - index)
             const seat = table.screens[user].freeSeat()
-            await seat.find('.mini-roditel').trigger('click')
+            await seat.find('.join-seat').trigger('click')
         }
         expect(table.game.room.playerSlots.slice(0, 4)).toEqual(['p1', 'p2', 'p3', 'p4'])
         // играть может только хост
@@ -134,9 +134,9 @@ describe('Сквозные: ход через экран', () => {
 describe('Сквозные: экран без сервера не рисуется', () => {
     it('пока комната не прислала состояние, экран пуст', async () => {
         const screen = await openScreen()
-        expect(screen.wrapper.find('.bigMain').exists()).toBe(false)
+        expect(screen.wrapper.find('.game-screen').exists()).toBe(false)
         await screen.state()
-        expect(screen.wrapper.find('.bigMain').exists()).toBe(true)
+        expect(screen.wrapper.find('.game-screen').exists()).toBe(true)
         closeScreens()
     })
 })

@@ -19,10 +19,10 @@ describe('Выбор цели', () => {
         await screen.state(myTurn)
         await screen.own({ cards: HAND })
         await screen.clickHand('ognemet')
-        expect(screen.seatClasses('p2')).toContain('sosed')
-        expect(screen.seatClasses('p4')).toContain('sosed')
-        expect(screen.seatClasses('p3')).not.toContain('sosed')
-        expect(screen.seatClasses('p1')).not.toContain('sosed')
+        expect(screen.seatClasses('p2')).toContain('neighbour')
+        expect(screen.seatClasses('p4')).toContain('neighbour')
+        expect(screen.seatClasses('p3')).not.toContain('neighbour')
+        expect(screen.seatClasses('p1')).not.toContain('neighbour')
     })
 
     it('карта «на любого» подсвечивает всех игроков не на карантине', async () => {
@@ -39,8 +39,8 @@ describe('Выбор цели', () => {
         await screen.state(myTurn)
         await screen.own({ cards: HAND })
         await screen.clickHand('karantin')
-        for (const name of ['p1', 'p2', 'p4']) expect(screen.seatClasses(name), name).toContain('selfOrSosed')
-        expect(screen.seatClasses('p3')).not.toContain('selfOrSosed')
+        for (const name of ['p1', 'p2', 'p4']) expect(screen.seatClasses(name), name).toContain('self-or-neighbour')
+        expect(screen.seatClasses('p3')).not.toContain('self-or-neighbour')
     })
 
     it('клик по месту выбирает его, повторный снимает выбор; без карты место не выбирается', async () => {

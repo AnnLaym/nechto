@@ -1,6 +1,6 @@
 <template>
     <InfectionNotice />
-    <div class="ruka">
+    <div class="hand">
         <template v-for="(card, index) in state.cards" :key="index">
             <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
                 <Card
@@ -48,7 +48,7 @@
 </script>
 
 <style scoped>
-    .ruka {
+    .hand {
         display: flex;
         padding: 19px;
         align-items: center;
@@ -65,7 +65,7 @@
     }
 
     @media screen and (max-width: 900px) {
-        .ruka {
+        .hand {
             position: relative;
             margin-bottom: 0;
             height: auto;

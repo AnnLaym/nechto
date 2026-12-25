@@ -1,22 +1,22 @@
 <template>
-    <div ref="bodyLog" class="bodyLog" @scroll="handleScroll()">
-        <div v-if="scrolledUp" class="startScroll" @click="resumeScroll()">лог на паузе</div>
+    <div ref="body" class="log" @scroll="handleScroll()">
+        <div v-if="scrolledUp" class="resume-scroll" @click="resumeScroll()">лог на паузе</div>
         <div v-for="(message, index) in state.gameLog" :key="index" class="message">
             <!-- Обычная запись: кто и что сделал, либо начало партии или хода -->
-            <span v-if="(message.action || message.card) && !message.panika" class="messageCard">
+            <span v-if="(message.action || message.card) && !message.panika" class="entry">
                 <LogActor :user="message.actors?.[0]" />
                 <span>{{ message.card ? getCardLog(message.card.id) : getActionLog(message.action!) }}</span>
                 <span v-if="message.action === 'start-game'">{{ getActionLog(message.nechto ? 's-nechto' : 'bez-nechto') }}</span>
                 <LogActor :user="message.actors?.[1]" />
-                <span v-if="message.card" class="podskazkaLoga">
-                    <Card :v-loge="true" :card="message.card" />
+                <span v-if="message.card" class="entry-card">
+                    <Card :in-log="true" :card="message.card" />
                 </span>
             </span>
-            <span v-if="message.card && message.panika" class="messageCard panika" :style="{ color: '#C71585' }">
+            <span v-if="message.card && message.panika" class="entry panic" :style="{ color: '#C71585' }">
                 {{ getButtonLabel('panika') }}&nbsp;
-                <Card :v-loge="true" :card="message.card" />
+                <Card :in-log="true" :card="message.card" />
             </span>
-            <span v-if="message.smetKrinj" class="messageCard">
+            <span v-if="message.smetKrinj" class="entry">
                 <LogActor :user="message.actors?.[0]" />
                 {{ getActionLog('smertKring') }}
             </span>
@@ -32,7 +32,7 @@
     import Card from './Card.vue'
     import LogActor from './LogActor.vue'
 
-    const bodyLog = ref<HTMLElement>()
+    const body = ref<HTMLElement>()
     const scrolledUp = ref(false)
     const atBottom = computed(() => !scrolledUp.value)
     let lastScroll = 0
@@ -42,16 +42,16 @@
         scrolledUp.value = false
     }
     const handleScroll = () => {
-        if (bodyLog.value!.scrollTop < lastScroll && bodyLog.value!.scrollTop > 0) {
+        if (body.value!.scrollTop < lastScroll && body.value!.scrollTop > 0) {
             scrolledUp.value = true
         }
-        lastScroll = bodyLog.value!.scrollTop
+        lastScroll = body.value!.scrollTop
     }
     const scrollBottom = () => {
-        bodyLog.value!.scrollTop = bodyLog.value!.scrollHeight
+        body.value!.scrollTop = body.value!.scrollHeight
     }
     watch(state, async () => {
-        if (atBottom.value && bodyLog.value) {
+        if (atBottom.value && body.value) {
             await nextTick()
             scrollBottom()
         }
@@ -59,7 +59,7 @@
 </script>
 
 <style scoped>
-    .bodyLog {
+    .log {
         position: fixed;
         height: 300px;
         width: 320px;
@@ -72,7 +72,7 @@
         -webkit-mask-image: none;
     }
 
-    .messageCard {
+    .entry {
         display: flex;
         flex-flow: row;
         justify-content: left;
@@ -81,11 +81,11 @@
         overflow-x: hidden;
     }
 
-    .messageCard.panika {
+    .entry.panic {
         flex-wrap: nowrap;
     }
 
-    .startScroll {
+    .resume-scroll {
         position: fixed;
         bottom: 50px;
         right: 100px;
@@ -93,13 +93,13 @@
         z-index: 1;
     }
 
-    .podskazkaLoga {
+    .entry-card {
         font-size: 16px;
         cursor: pointer;
     }
 
     @media screen and (max-width: 1200px) {
-        .bodyLog {
+        .log {
             position: relative;
             height: auto;
             width: auto;

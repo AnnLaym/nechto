@@ -220,9 +220,9 @@ describe('Промокарты: меню хоста', () => {
         expect(screen.wrapper.find('.promo-preview').exists()).toBe(false)
         await promoButtons(screen)[0].trigger('mouseenter')
         const preview = previewOf(screen)
-        expect(preview.get('.kartinka').attributes('style')).toContain('cards/lovecraft.png')
+        expect(preview.get('.art').attributes('style')).toContain('cards/lovecraft.png')
         expect(preview.get('.name').text()).toBe('ЛАВКРАФТ')
-        expect(preview.get('.opisanie').text()).toBe('Посмотрите карты на руке любого выбранного игрока')
+        expect(preview.get('.description').text()).toBe('Посмотрите карты на руке любого выбранного игрока')
         expect(preview.get('.promo-preview-note').text()).toBe('От 6 игроков')
         // Курсор ушёл с окна — предпросмотр исчезает.
         await screen.wrapper.get('.promo-popup').trigger('mouseleave')
@@ -240,9 +240,9 @@ describe('Промокарты: меню хоста', () => {
         for (const [index, [id, name, description, note]] of expected.entries()) {
             await promoButtons(screen)[index + 1].trigger('mouseenter')
             const preview = previewOf(screen)
-            expect(preview.get('.kartinka').attributes('style')).toContain(`cards/${id}.png`)
+            expect(preview.get('.art').attributes('style')).toContain(`cards/${id}.png`)
             expect(preview.get('.name').text()).toBe(name)
-            expect(preview.get('.opisanie').text()).toBe(description)
+            expect(preview.get('.description').text()).toBe(description)
             expect(preview.get('.promo-preview-note').text()).toBe(note)
         }
     })
@@ -255,7 +255,7 @@ describe('Промокарты: меню хоста', () => {
         await screen.clickIcon('library_add')
         await promoButtons(screen)[0].trigger('mouseenter')
         const preview = previewOf(screen)
-        expect([preview.get('.name').text(), preview.get('.opisanie').text(), preview.get('.promo-preview-note').text()]).toEqual([
+        expect([preview.get('.name').text(), preview.get('.description').text(), preview.get('.promo-preview-note').text()]).toEqual([
             'LOVECRAFT',
             'The player of your choice must show you all of the cards in his hand',
             'From 6 players',
@@ -267,7 +267,7 @@ describe('Промокарты: меню хоста', () => {
         await screen.state()
         await screen.clickIcon('library_add')
         await promoButtons(screen)[0].trigger('mouseenter')
-        const card = screen.wrapper.get('.promo-preview .card')
+        const card = screen.wrapper.get('.promo-preview .game-card')
         await card.trigger('mousedown')
         // Удержание дольше четверти секунды приближает обычную карту.
         await new Promise((resolve) => setTimeout(resolve, 350))

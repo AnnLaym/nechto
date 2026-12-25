@@ -9,7 +9,7 @@ afterEach(disposeTables)
 async function sitDown(table: Table) {
     for (const user of Object.keys(table.screens)) {
         const seat = table.screens[user].freeSeat()
-        await seat.find('.mini-roditel').trigger('click')
+        await seat.find('.join-seat').trigger('click')
     }
 }
 
@@ -47,7 +47,7 @@ describe('Сквозные: функции хоста через экран', ()
         await p1.clickIcon('play_arrow')
         expect(table.view('p1').phase).toBe(1)
         // список карт партии открывается кликом по колоде
-        await p1.wrapper.findAll('.deka')[0].trigger('click')
+        await p1.wrapper.findAll('.pile')[0].trigger('click')
         expect(p1.wrapper.get('.card-list-popup').text()).toContain('Лавкрафт: 1')
         const inPlay = [...table.game.state.deck, ...Object.values(table.game.state.playerHand).flat()]
         expect(inPlay.some((item: any) => item.id === 'lovecraft')).toBe(true)
@@ -64,7 +64,7 @@ describe('Сквозные: функции хоста через экран', ()
         expect(table.view('p5').playerSlots.filter((slot: string | null) => slot !== null)).toHaveLength(0)
 
         await p1.clickIcon('lock_outline')
-        await p5.freeSeat().find('.mini-roditel').trigger('click')
+        await p5.freeSeat().find('.join-seat').trigger('click')
         expect(table.view('p5').playerSlots.filter((slot: string | null) => slot !== null)).toEqual(['p5'])
     })
 

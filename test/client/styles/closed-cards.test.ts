@@ -19,12 +19,12 @@ const value = (rule: string, property: string) => rule.match(new RegExp(`(?:^|[;
 describe('Закрытые карты на столе', () => {
     const table = stylesOf('Table.vue')
     const card = stylesOf('Card.vue')
-    const closed = declarations(table, '.pizda')
+    const closed = declarations(table, '.face-down-card')
 
     it('рамка той же краски и той же толщины, что у карт, лежащих на столе', () => {
         // у карты рамка — это чёрный фон под отступом вокруг картинки
-        const paint = value(declarations(card, '.card'), 'background-color')
-        const thickness = value(declarations(card, '.stolCard:not(.zoomed)'), 'padding')
+        const paint = value(declarations(card, '.game-card'), 'background-color')
+        const thickness = value(declarations(card, '.table-card:not(.zoomed)'), 'padding')
         expect(paint).toBe('black')
         expect(thickness).toBe('3px')
         expect(value(closed, 'background-color')).toBe(paint)

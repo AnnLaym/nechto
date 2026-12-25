@@ -1,18 +1,18 @@
 <template>
-    <div class="slotMain">
-        <div class="topovie" :class="{ full: activeSlots.top.length > 3 }">
+    <div class="seating">
+        <div class="row-top" :class="{ full: activeSlots.top.length > 3 }">
             <PlayerSeat v-for="slot in activeSlots.top" :key="slot" :slot="slot" position="top" />
         </div>
-        <div class="stolStolaStola">
-            <div v-for="slot in activeSlots.left" :key="slot" class="seredina">
+        <div class="middle-row">
+            <div v-for="slot in activeSlots.left" :key="slot" class="side-column">
                 <PlayerSeat :slot="slot" position="left" />
             </div>
-            <Table class="stol" />
-            <div v-for="slot in activeSlots.right" :key="slot" class="seredina">
+            <Table class="table-space" />
+            <div v-for="slot in activeSlots.right" :key="slot" class="side-column">
                 <PlayerSeat :slot="slot" position="right" />
             </div>
         </div>
-        <div class="nijnie" :class="{ full: activeSlots.bottom.length > 3 }">
+        <div class="row-bottom" :class="{ full: activeSlots.bottom.length > 3 }">
             <PlayerSeat v-for="slot in activeSlots.bottom" :key="slot" :slot="slot" position="bottom" />
         </div>
     </div>
@@ -117,21 +117,21 @@
 </script>
 
 <style scoped>
-    .seredina {
+    .side-column {
         display: flex;
         flex-flow: column;
         justify-content: center;
     }
 
-    .topovie,
-    .nijnie {
+    .row-top,
+    .row-bottom {
         display: flex;
         justify-content: space-around;
         width: 70%;
         margin: auto;
     }
 
-    .stolStolaStola {
+    .middle-row {
         display: flex;
     }
 
@@ -140,35 +140,35 @@
         justify-content: space-between;
     }
 
-    .topovie.full > div:first-child,
-    .topovie.full > div:last-child {
+    .row-top.full > div:first-child,
+    .row-top.full > div:last-child {
         position: relative;
         top: 50px;
     }
 
-    .nijnie.full > div:first-child,
-    .nijnie.full > div:last-child {
+    .row-bottom.full > div:first-child,
+    .row-bottom.full > div:last-child {
         position: relative;
         bottom: 50px;
     }
 
-    .stol {
+    .table-space {
         margin: 20px 40px;
     }
 
-    .slotMain {
+    .seating {
         z-index: 100;
         user-select: none;
     }
 
     @media screen and (max-width: 1200px) {
-        .stol {
+        .table-space {
             margin: 10px 20px;
         }
     }
 
     @media screen and (max-width: 600px) {
-        .stol {
+        .table-space {
             margin: 4px 8px;
         }
     }

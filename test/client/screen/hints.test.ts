@@ -49,7 +49,7 @@ describe('Подсказка: кто сейчас что должен сдела
     it('«Динамит»: пока инициатор выбирает сторону — его аватар и подсказка о выборе, после — цель решает, соглашаться ли на смерть', async () => {
         const screen = await openScreen()
         const avatars = window.commonRoom
-        const shownAvatars = () => screen.wrapper.findAll('.corner .avatar img').map((image) => image.attributes('src'))
+        const shownAvatars = () => screen.wrapper.findAll('.side-panel .avatar img').map((image) => image.attributes('src'))
         // у игроков разные аватары — видно, чей показан
         const playerAvatar = (user: string) => '/avatar/' + user + '.png'
         avatars.getPlayerAvatarURL = playerAvatar

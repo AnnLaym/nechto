@@ -21,27 +21,27 @@ describe('Места за столом', () => {
         const screen = await openScreen()
         for (let count = 4; count <= 12; count++) {
             await screen.state(locked(count))
-            expect(screen.wrapper.findAll('.chel'), `игроков: ${count}`).toHaveLength(count)
-            expect(screen.wrapper.findAll('.ruka .card')).toHaveLength(0)
+            expect(screen.wrapper.findAll('.seat'), `игроков: ${count}`).toHaveLength(count)
+            expect(screen.wrapper.findAll('.hand .game-card')).toHaveLength(0)
         }
     })
 
     it('текущий игрок выделен', async () => {
         const screen = await openScreen()
         await screen.state({ ...locked(), currentPlayer: 2 })
-        const current = screen.wrapper.findAll('.chel').find((seat) => seat.find('.backgroundJ').exists())
+        const current = screen.wrapper.findAll('.seat').find((seat) => seat.find('.turn-marker').exists())
         expect(current?.text()).toContain('p3')
     })
 
     it('в лобби видны все 12 мест, на пустых — кнопка «сесть»', async () => {
         const screen = await openScreen('p5')
         await screen.state()
-        expect(screen.wrapper.findAll('.chel')).toHaveLength(12)
-        expect(screen.wrapper.findAll('.chel').filter((seat) => seat.text().includes('сесть'))).toHaveLength(8)
+        expect(screen.wrapper.findAll('.seat')).toHaveLength(12)
+        expect(screen.wrapper.findAll('.seat').filter((seat) => seat.text().includes('сесть'))).toHaveLength(8)
         await screen.wrapper
-            .findAll('.chel')
+            .findAll('.seat')
             .filter((seat) => seat.text().includes('сесть'))[3]
-            .find('.mini-roditel')
+            .find('.join-seat')
             .trigger('click')
         const [slot] = screen.sent('players-join')[0]
         expect(slot).toBeGreaterThanOrEqual(4)
@@ -51,8 +51,8 @@ describe('Места за столом', () => {
     it('когда слоты заблокированы, пустых мест и кнопки «сесть» нет', async () => {
         const screen = await openScreen('p5')
         await screen.state({ teamsLocked: true })
-        expect(screen.wrapper.findAll('.chel')).toHaveLength(4)
-        expect(screen.wrapper.findAll('.mini-roditel')).toHaveLength(0)
+        expect(screen.wrapper.findAll('.seat')).toHaveLength(4)
+        expect(screen.wrapper.findAll('.join-seat')).toHaveLength(0)
     })
 
     it('игрок, который не в сети, показан зачёркнутым', async () => {
@@ -64,20 +64,20 @@ describe('Места за столом', () => {
     it('зрители: список и кнопка встать в зрители', async () => {
         const screen = await openScreen()
         await screen.state({ teamsLocked: true, spectators: ['p9'], playerNames: { ...Object.fromEntries(players(4).map((name) => [name, name])), p9: 'зритель' } })
-        const list = screen.wrapper.get('.section')
+        const list = screen.wrapper.get('.spectators')
         expect(list.text()).toContain('зрители:')
         expect(list.text()).toContain('зритель')
         // при закреплённом столе клик по списку ничего не делает — подсказки нет
-        expect(list.get('.speki').attributes('title')).toBeUndefined()
+        expect(list.get('.spectators-list').attributes('title')).toBeUndefined()
         await screen.state({ teamsLocked: false })
-        expect(list.get('.speki').attributes('title')).toBe('Сесть в зрители')
-        await list.get('.speki').trigger('click')
+        expect(list.get('.spectators-list').attributes('title')).toBe('Сесть в зрители')
+        await list.get('.spectators-list').trigger('click')
         expect(screen.sent('spectators-join')).toEqual([[]])
     })
 })
 
 describe('Управление хоста на местах', () => {
-    const hostIcons = (screen: Awaited<ReturnType<typeof openScreen>>) => screen.wrapper.findAll('.chel i.material-icons').map((icon) => icon.text())
+    const hostIcons = (screen: Awaited<ReturnType<typeof openScreen>>) => screen.wrapper.findAll('.seat i.material-icons').map((icon) => icon.text())
 
     it('хост видит кнопки «удалить» и «передать хоста» и значок хоста', async () => {
         const screen = await openScreen('p1')

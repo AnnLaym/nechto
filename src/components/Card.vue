@@ -1,17 +1,17 @@
 <template>
-    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge, preview }" @mousedown="pressCard()">
-        <span v-if="vLoge && !zoomed" class="logImya">
-            <div class="nameLog">{{ getCardName(card.id).toUpperCase() }}</div>
+    <div class="game-card" :class="{ picked: selected && !zoomed, zoomed, 'table-card': tableCard, 'in-log': inLog, preview }" @mousedown="pressCard()">
+        <span v-if="inLog && !zoomed" class="log-title">
+            <div class="log-name">{{ getCardName(card.id).toUpperCase() }}</div>
         </span>
         <div
-            v-if="!vLoge || (vLoge && zoomed)"
-            class="kartinka"
+            v-if="!inLog || (inLog && zoomed)"
+            class="art"
             :style="{
                 'background-image': `url(${cardPicture(card, state.infectionPictures)})`,
             }">
             <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
-            <div v-if="selected || zoomed || preview" class="podkladka">
-                <div v-if="selected || zoomed || preview" class="opisanie">
+            <div v-if="selected || zoomed || preview" class="description-backdrop">
+                <div v-if="selected || zoomed || preview" class="description">
                     {{ getCardDescription(card.id) }}
                 </div>
             </div>
@@ -28,8 +28,8 @@
     const props = defineProps<{
         card: Card
         selected?: boolean
-        stolCard?: boolean
-        vLoge?: boolean
+        tableCard?: boolean
+        inLog?: boolean
         preview?: boolean
     }>()
 
@@ -60,7 +60,7 @@
 </script>
 
 <style scoped>
-    .kartinka {
+    .art {
         /* Картинка заполняет карту целиком; не совпадая по пропорциям, обрезается с двух сторон поровну, а не с одного края. */
         background-size: cover;
         background-position: center;
@@ -80,37 +80,37 @@
         z-index: 230;
     }
 
-    .zoomed .podkladka {
+    .zoomed .description-backdrop {
         border-radius: 0px;
         bottom: 5px;
         padding-top: 10px;
     }
 
     /* Описание приближённой карты и предпросмотра — плотным шрифтом, чтобы длинный текст помещался. */
-    .zoomed .opisanie,
-    .preview .opisanie {
+    .zoomed .description,
+    .preview .description {
         font-family: 'Heading Pro Light';
         font-size: 10px;
     }
 
     /* Предпросмотр: карта вдвое крупнее обычной. */
-    .card.preview {
+    .game-card.preview {
         zoom: 2;
         margin: 0px;
     }
 
-    .card.selectedCard {
+    .game-card.picked {
         zoom: 1.5;
         margin-top: -50;
     }
 
-    .podkladka {
+    .description-backdrop {
         background-color: black;
         opacity: 0.7;
         bottom: 20px;
     }
 
-    .nameLog {
+    .log-name {
         font-family: 'Montserrat';
         font-size: 16px;
         padding: 0px;
@@ -118,7 +118,7 @@
     }
 
     /* Название карты в записи журнала: без фона и тени карты, как остальные слова записи. */
-    .card.vLoge:not(.zoomed) {
+    .game-card.in-log:not(.zoomed) {
         background: none;
         box-shadow: none;
         padding: 0px;
@@ -128,7 +128,7 @@
         cursor: pointer;
     }
 
-    .card.vLoge.zoomed {
+    .game-card.in-log.zoomed {
         z-index: 100;
         font-family: 'Heading Pro Light';
         font-size: 10px;
@@ -146,14 +146,14 @@
         filter: drop-shadow(2px 4px 6px black);
     }
 
-    .opisanie {
+    .description {
         font-size: 14px;
         font-family: 'Heading Pro';
         text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
         max-width: 100%;
     }
 
-    .card {
+    .game-card {
         background-color: black;
         padding: 4px;
         display: flex;
@@ -165,7 +165,7 @@
         z-index: 4;
     }
 
-    .stolCard:not(.zoomed) {
+    .table-card:not(.zoomed) {
         width: 88px;
         height: 115px;
         padding: 3px;
@@ -173,12 +173,12 @@
         z-index: 101;
     }
 
-    .stolCard .name {
+    .table-card .name {
         font-size: 18px;
     }
 
     @media screen and (max-width: 600px) {
-        .card {
+        .game-card {
             height: 129px;
             width: 84px;
             margin: 1px;

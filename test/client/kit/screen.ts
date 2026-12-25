@@ -100,10 +100,10 @@ export class Screen {
         return this.wrapper.text()
     }
     buttons() {
-        return this.wrapper.findAll('.knopka').map((button) => button.text())
+        return this.wrapper.findAll('.control').map((button) => button.text())
     }
     async clickButton(text: string) {
-        const button = this.wrapper.findAll('.knopka').find((item) => item.text() === text)
+        const button = this.wrapper.findAll('.control').find((item) => item.text() === text)
         if (!button) throw new Error(`кнопки «${text}» нет на экране; есть: ${this.buttons().join(', ')}`)
         await button.trigger('click')
         await nextTick()
@@ -117,20 +117,20 @@ export class Screen {
     }
     // Карта в руке по номеру.
     async clickCard(index: number) {
-        const item = this.wrapper.findAll('.ruka .card')[index]
+        const item = this.wrapper.findAll('.hand .game-card')[index]
         if (!item) throw new Error(`карты №${index} нет в руке`)
         await item.trigger('click')
         await nextTick()
     }
     // Место за столом, где сидит игрок.
     seatOf(name: string) {
-        const seat = this.wrapper.findAll('.chel').find((item) => item.text().includes(name))
+        const seat = this.wrapper.findAll('.seat').find((item) => item.text().includes(name))
         if (!seat) throw new Error(`игрока «${name}» нет за столом`)
         return seat
     }
     // Первое свободное место с кнопкой «сесть».
     freeSeat() {
-        const seat = this.wrapper.findAll('.chel').find((item) => item.text().includes('сесть'))
+        const seat = this.wrapper.findAll('.seat').find((item) => item.text().includes('сесть'))
         if (!seat) throw new Error('свободных мест нет')
         return seat
     }
@@ -145,29 +145,29 @@ export class Screen {
     // Где сидит игрок: ряд стола и место в нём, например «top#0» или «right#0».
     whereIs(name: string) {
         const seat = this.seatOf(name)
-        const row = seat.element.closest('.topovie, .nijnie, .seredina')
+        const row = seat.element.closest('.row-top, .row-bottom, .side-column')
         if (!row) return 'вне стола'
-        if (!row.classList.contains('seredina')) return `${row.classList.contains('topovie') ? 'top' : 'bottom'}#${[...row.children].indexOf(seat.element)}`
+        if (!row.classList.contains('side-column')) return `${row.classList.contains('row-top') ? 'top' : 'bottom'}#${[...row.children].indexOf(seat.element)}`
         const siblings = [...row.parentElement.children]
-        const table = siblings.findIndex((sibling) => sibling.classList.contains('stol'))
+        const table = siblings.findIndex((sibling) => sibling.classList.contains('table-space'))
         const side = siblings.indexOf(row) < table ? 'left' : 'right'
-        return `${side}#${siblings.filter((sibling, index) => sibling.classList.contains('seredina') && index < table === (side === 'left')).indexOf(row)}`
+        return `${side}#${siblings.filter((sibling, index) => sibling.classList.contains('side-column') && index < table === (side === 'left')).indexOf(row)}`
     }
     // Карты в руке: обозначение по картинке; «Заражение» показывается как z<номер>.
     handIds() {
-        return this.wrapper.findAll('.ruka .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
+        return this.wrapper.findAll('.hand .game-card .art').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
     }
     // Номера карт в руке, которые торчат как выбранные.
     raisedCards() {
-        return this.wrapper.findAll('.ruka .card').flatMap((item, index) => (item.classes().includes('selectedCard') ? [index] : []))
+        return this.wrapper.findAll('.hand .game-card').flatMap((item, index) => (item.classes().includes('picked') ? [index] : []))
     }
     // Закрытые карты на столе («рубашкой вверх»): по какой картинке каждая нарисована.
     closedCardPictures() {
-        return this.wrapper.findAll('.pizda').map((item) => (item.attributes('style')?.match(/cards\/([^/)]+)\.png/) ?? [])[1])
+        return this.wrapper.findAll('.face-down-card').map((item) => (item.attributes('style')?.match(/cards\/([^/)]+)\.png/) ?? [])[1])
     }
     // Карты, показанные на столе лично игроку или всем.
     shownIds() {
-        return this.wrapper.findAll('.uporstvo .card .kartinka').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
+        return this.wrapper.findAll('.shown-cards .game-card .art').map((picture) => (picture.attributes('style').match(/cards\/([^/)]+)\.png/) ?? [])[1])
     }
     // Карту в руке по обозначению.
     async clickHand(id: string) {
@@ -177,7 +177,7 @@ export class Screen {
     }
     // Подсказка: кто сейчас что должен сделать.
     hint() {
-        return this.wrapper.get('.corner .main .text').text().replace(/\s+/g, ' ').trim()
+        return this.wrapper.get('.side-panel .turn-hint .text').text().replace(/\s+/g, ' ').trim()
     }
     // Команды, которые интерфейс отправил серверу.
     sent(event?: string) {

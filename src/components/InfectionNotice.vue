@@ -1,5 +1,5 @@
 <template>
-    <div v-if="state.zarajennie?.includes(state.userSlot!) && !dismissed" class="texto" @click="dismiss()">
+    <div v-if="state.zarajennie?.includes(state.userSlot!) && !dismissed" class="notice" @click="dismiss()">
         {{ getButtonLabel('infectedNotice') }}
     </div>
 </template>
@@ -17,7 +17,7 @@
 </script>
 
 <style scoped>
-    .texto {
+    .notice {
         font-size: 20px;
         background-color: rgba(0, 0, 0, 0.8);
         color: white;
