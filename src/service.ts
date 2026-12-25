@@ -50,8 +50,8 @@ export interface NechtoState {
     deathFromThreeInfections: boolean // смерть с трёх карт «Заражение»; меняет хост в лобби
     promo: {
         lovecraft: boolean
-        necronomicon: boolean
         dynamite: boolean
+        necronomicon: boolean
     }
     currentPanika: Card | null
     action: CardId | null | string
@@ -269,8 +269,7 @@ function maintainState() {
             const service = nechtoService
             // Ход или роль цели ушла от игрока к другому.
             const turnPassed =
-                (before.target === before.userSlot && state.target !== state.userSlot) ||
-                (before.currentPlayer === before.userSlot && state.currentPlayer !== state.userSlot)
+                (before.target === before.userSlot && state.target !== state.userSlot) || (before.currentPlayer === before.userSlot && state.currentPlayer !== state.userSlot)
             const panicOver = Boolean(before.currentPanika && !state.currentPanika)
             const hasPanicCards = service.extraSelection.value.some((index) => index !== null)
 
