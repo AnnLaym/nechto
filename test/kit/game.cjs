@@ -134,6 +134,11 @@ function createGame(settings) {
         const order = h.order()
         return order[(order.indexOf(user) + 1) % order.length]
     }
+    // Сосед по часовой стрелке — следующий живый по возрастанию мест, независимо от направления хода.
+    const clockwiseNextOf = (user) => {
+        const alive = Object.keys(game.state.playerHand).map(Number).sort((a, b) => a - b)
+        return h.userAt(alive[(alive.indexOf(h.slot(user)) + 1) % alive.length])
+    }
 
     // --- расстановка партии --------------------------------------------------
 
@@ -163,16 +168,16 @@ function createGame(settings) {
         game.room.karantin[h.slot(user)] = turns
         return h
     }
-    // Дверь между двумя соседями.
+    // Дверь между двумя соседями. Как и сервер, хранится у того, кто в паре первый по часовой стрелке.
     h.door = (first, second) => {
-        if (h.nextOf(first) === second) game.room.dveri.push(h.slot(first))
-        else if (h.nextOf(second) === first) game.room.dveri.push(h.slot(second))
+        if (clockwiseNextOf(first) === second) game.room.dveri.push(h.slot(first))
+        else if (clockwiseNextOf(second) === first) game.room.dveri.push(h.slot(second))
         else throw new Error(`${first} и ${second} не соседи`)
         return h
     }
     h.hasDoor = (first, second) => {
-        const firstNext = h.nextOf(first) === second
-        const secondNext = h.nextOf(second) === first
+        const firstNext = clockwiseNextOf(first) === second
+        const secondNext = clockwiseNextOf(second) === first
         if (!firstNext && !secondNext) return false
         return game.room.dveri.includes(h.slot(firstNext ? first : second))
     }

@@ -123,3 +123,22 @@ test('«Заколоченная дверь»: дверь с одной стор
     h.draw('p1')
     h.unchanged('p1', 'play-card', h.indexOf('p1', 'ognemet'), h.slot('p4'))
 })
+
+test('«Заколоченная дверь» при обратном ходе: стоит между теми же соседями, «Топор» её сносит', () => {
+    const h = atPlay({ hands: { p1: ['zakolchennayDver', 'topor', 'viski', 'analiz'], p2: ['topor', 'analiz', 'mimo', 'strah'] } })
+    h.turn('p1', 'ccw')
+    h.play('p1', 'zakolchennayDver', 'p2')
+    // p2 для p1 теперь сосед позади: дверь видна с его стороны, обмена она не касается
+    assert.equal(h.common().dveriClient[h.slot('p2')].prev, true)
+    assert.equal(h.hasDoor('p1', 'p2'), true)
+    assert.equal(h.hasDoor('p1', 'p4'), false)
+    assert.equal(target(h), 'p4')
+
+    h.put('p1', 'analiz')
+    h.answer('p4', 'podozrenie')
+    h.turn('p2', 'ccw')
+    h.draw('p2')
+    h.play('p2', 'topor', 'p1')
+    assert.equal(h.hasDoor('p1', 'p2'), false)
+    assert.equal(h.discardIds().includes('zakolchennayDver'), true)
+})
