@@ -135,9 +135,13 @@ export class Screen {
         if (!seat) throw new Error('свободных мест нет')
         return seat
     }
-    // Классы места, где сидит игрок: цвет и подсветка цели.
+    // Классы места, где сидит игрок: подсветка цели.
     seatClasses(name: string) {
         return this.seatOf(name).classes()
+    }
+    // Цвет места, где сидит игрок: значение переменной, которое место ставит само из палитры по своему цвету.
+    seatColor(name: string) {
+        return this.seatOf(name).element.style.getPropertyValue('--slot-color').trim()
     }
     // Где сидит игрок: ряд стола и место в нём, например «top#0» или «right#0».
     whereIs(name: string) {

@@ -15,11 +15,13 @@ const started = {
 describe('Пересадка на экране', () => {
     it('игроки сидят по местам, цвет привязан к игроку', async () => {
         const screen = await openScreen()
-        await screen.state({ ...started, playerSlots: ['p1', 'p2', 'p3', 'p4', ...Array(8).fill(null)], startSlotColor: { p1: 0, p2: 1, p3: 2, p4: 3 } })
+        const startSlotColor = { p1: 0, p2: 1, p3: 2, p4: 3 }
+        await screen.state({ ...started, playerSlots: ['p1', 'p2', 'p3', 'p4', ...Array(8).fill(null)], startSlotColor })
         expect(screen.whereIs('p1')).toBe('top#0')
         expect(screen.whereIs('p2')).toBe('top#1')
         expect(screen.whereIs('p3')).toBe('right#0')
         expect(screen.whereIs('p4')).toBe('left#0')
+        for (const name of players(4)) expect(screen.seatColor(name), name).toBe(`var(--slot-color-${startSlotColor[name]})`)
     })
 
     it('после пересадки игроки на экране поменялись местами, цвет сохранился', async () => {
@@ -33,7 +35,7 @@ describe('Пересадка на экране', () => {
         expect(screen.whereIs('p3')).toBe('top#0')
         expect(screen.whereIs('p4')).toBe('top#1')
         expect(screen.whereIs('p2')).toBe('left#0')
-        for (const name of players(4)) expect(screen.seatClasses(name), name).toContain(`slot-color-${startSlotColor[name]}`)
+        for (const name of players(4)) expect(screen.seatColor(name), name).toBe(`var(--slot-color-${startSlotColor[name]})`)
         expect(before).toEqual(['top#0', 'top#1', 'right#0', 'left#0'])
     })
 

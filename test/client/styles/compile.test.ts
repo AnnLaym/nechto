@@ -59,9 +59,29 @@ function styleSources(): { file: string; css: string; dir: string }[] {
     const shared = [...clientTables(), PAGE].map((file) => ({ file: basename(file), dir: dirname(file), css: read(file) }))
     return [...own, ...shared]
 }
-// Имена переменных, на которые ссылается текст: в таблице, во встроенном стиле разметки, в строке кода.
-function variableUses(text: string): string[] {
-    return [...text.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1])
+// Ссылка на переменную в тексте: имя — целое либо начало семейства, номер которому дописывает шаблонная строка.
+type VariableUse = { name: string; family: boolean }
+// Переменные, на которые ссылается текст: в таблице, во встроенном стиле разметки, в строке кода.
+function variableUses(text: string): VariableUse[] {
+    return [...text.matchAll(/var\(\s*(--[\w-]+)(\$\{)?/g)].map((match) => ({ name: match[1], family: match[2] !== undefined }))
+}
+// Ссылка разрешается определением: целая — с тем же именем, семейство — хоть с одной переменной такого начала.
+function isUsed(name: string, uses: VariableUse[]): boolean {
+    return uses.some((use) => (use.family ? name.startsWith(use.name) : use.name === name))
+}
+// Серия правил: селекторы, отличающиеся только номером. Первое правило серии — образец, каждое следующее названо с ним.
+function ruleSeries(css: string, file: string): string[] {
+    const root = compileStyle({ source: css, filename: file, id: 'data-v-check' }).rawResult?.root
+    const series: string[] = []
+    const model = new Map<string, string>()
+    root?.walkRules((rule) => {
+        if (!/-\d+(?![\w%])/.test(rule.selector)) return
+        const shape = rule.selector.replace(/-?\d+(?![\w%])/g, '-N')
+        const first = model.get(shape)
+        if (first) series.push(`${file}: правило "${rule.selector}" повторяет "${first}" с другим номером`)
+        else model.set(shape, rule.selector)
+    })
+    return series
 }
 // Классы, которые селекторы стиля ожидают на элементах: из предысловий правил, без комментариев.
 function selectorClasses(css: string): string[] {
@@ -82,7 +102,7 @@ function styleFile(dir: string, url: string): string {
 }
 // Слова, которые разметка или код могут поставить классами: слова-идентификаторы из всего, что стоит в кавычках, —
 // значений class, условий (`:class="{ 'can-hide': on }"`), свойств компонента (`:class="position"`), шаблонных строк
-// (`slot-color-${…}`). Набор взят с запасом: в него попадают и слова выражений внутри условий.
+// (`a-${…}` даёт начало имени). Набор взят с запасом: в него попадают и слова выражений внутри условий.
 // Лишнее слово оставит лишнее правило, а пропущенное выбросило бы действующее.
 function quotedWords(text: string): Set<string> {
     const names = new Set<string>()
@@ -221,6 +241,17 @@ describe('Стили компонентов', () => {
         }
         expect(doubled).toEqual([])
     })
+
+    it('нет правил, повторяющих другое правило с другим номером', () => {
+        // Серия правил «класс с номером» — таблица значений, записанная правилами: каждое повторяет соседнее, меняя
+        // только номер и значение. Значения такой серии — переменные с номером, а правило одно на все номера.
+        const series = styleSources().flatMap(({ file, css }) => ruleSeries(css, file))
+        // разбор находит серию и не трогает одиночное правило с номером: иначе пустой список ниже ничего не доказывал бы
+        expect(ruleSeries('/* .a-9 {} */ .b-1 { top: 1px } .b-2 { top: 2px } .b-1.c {} .c-7 { left: 0 }', 'x.css')).toEqual([
+            'x.css: правило ".b-2" повторяет ".b-1" с другим номером',
+        ])
+        expect(series).toEqual([])
+    })
 })
 
 describe('Общие таблицы', () => {
@@ -262,10 +293,11 @@ describe('Общие таблицы', () => {
             'c-d',
             'e',
         ])
-        // класс в середине статической строки, ключ объекта в кавычках и начало шаблонной строки в вычисляемом ключе
+        // класс в середине статической строки и ключ объекта в кавычках
         expect(game.has('host-button')).toBe(true)
         expect(game.has('can-hide')).toBe(true)
-        expect(game.has('slot-color-')).toBe(true)
+        // класс с номером из шаблонной строки узнаётся по началу имени до номера
+        expect(quotedWords('<i :class="{ [`a-${n}`]: on }"></i>').has('a-')).toBe(true)
         expect(game.size).toBeGreaterThan(100)
         expect(unknown).toEqual([])
     })
@@ -361,19 +393,44 @@ describe('Шрифты', () => {
 })
 
 describe('Переменные стилей', () => {
-    it('на каждую переменную, на которую что-то ссылается, есть определение', () => {
-        // Ссылка на несуществующую переменную не ошибка ни для сборщика, ни для браузера: правило перестаёт
-        // действовать целиком. Ссылки собраны из стилей, разметки и кода клиента — строкой стиля бывает и шаблон.
+    // Определения — в таблицах и во встроенных стилях разметки (`:style="{ '--прогресс: 1 }"`); ссылки — там же и в коде.
+    const picture = () => {
         const code = allFiles(SRC)
             .filter((path) => /\.(ts|vue)$/.test(path))
             .map(read)
             .join('\n')
         const css = styleSources().map((style) => style.css).join('\n')
-        const defined = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]))
-        const unknown = [...new Set(variableUses(css + code))].filter((name) => !defined.has(name))
-        // поиск умеет находить неизвестное: иначе пустой список ниже ничего не доказывал бы
-        expect(variableUses('.a { color: var(--no-such-one) }').filter((name) => !defined.has(name))).toEqual(['--no-such-one'])
-        expect(variableUses(css + code).length).toBeGreaterThan(0)
+        const declared = [...css.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1])
+        const inline = [...(css + code).matchAll(/['"](--[\w-]+)['"]\s*:/g)].map((match) => match[1])
+        const defined = new Set([...declared, ...inline])
+        return { defined, uses: variableUses(css + code) }
+    }
+
+    it('на каждую переменную, на которую что-то ссылается, есть определение', () => {
+        // Ссылка на несуществующую переменную не ошибка ни для сборщика, ни для браузера: правило перестаёт
+        // действовать целиком. Ссылки собраны из стилей, разметки и кода клиента — строкой стиля бывает и шаблон.
+        const { defined, uses } = picture()
+        const unknown = [
+            ...new Set(
+                uses
+                    .filter((use) => !(use.family ? [...defined].some((name) => name.startsWith(use.name)) : defined.has(use.name)))
+                    .map((use) => use.name),
+            ),
+        ]
+        // поиск умеет находить неизвестное и узнаёт семейство: иначе пустой список ниже ничего не доказывал бы
+        expect(variableUses('.a { color: var(--no-such-one) }').filter((use) => !defined.has(use.name)).map((use) => use.name)).toEqual(['--no-such-one'])
+        expect(variableUses('.a { color: var(--part-${n}) }').filter((use) => use.family).map((use) => use.name)).toEqual(['--part-'])
+        expect(uses.length).toBeGreaterThan(0)
         expect(unknown).toEqual([])
+    })
+
+    it('каждая объявленная переменная используется', () => {
+        // Переменная, на которую ничто не ссылается, — остаток удалённого правила: её значение нигде не действует.
+        const { defined, uses } = picture()
+        const unused = [...defined].filter((name) => !isUsed(name, uses))
+        // проверка находит лишнее и отпускает переменную семейства: иначе пустой список ниже ничего не доказывал бы
+        expect(['--a', '--b-1', '--b-2', '--c'].filter((name) => !isUsed(name, variableUses('x { p: var(--a) q: var(--b-${n}) }')))).toEqual(['--c'])
+        expect(defined.size).toBeGreaterThan(0)
+        expect(unused).toEqual([])
     })
 })

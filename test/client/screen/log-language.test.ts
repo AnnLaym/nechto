@@ -22,9 +22,9 @@ describe('Журнал игры', () => {
         expect(log).toContain('сжигает')
         expect(log).toContain('p3')
         const actors = screen.wrapper.findAll('.bodyLog .actor')
-        // цвет игрока зависит от того, на каком слоте он сидит: p1 — слот 0, p3 — слот 2
-        expect(actors[1].attributes('style')).toContain('#B24A7C')
-        expect(actors[2].attributes('style')).toContain('#653E29')
+        // цвет имени — цвет места, где игрок сидит сейчас: p1 — место 0, p3 — место 2 (палитра мест в theme.css)
+        expect(actors[1].attributes('style')).toContain('color: var(--slot-color-0);')
+        expect(actors[2].attributes('style')).toContain('color: var(--slot-color-2);')
     })
 
     it('«Паника» в журнале подписана словом «паника»', async () => {

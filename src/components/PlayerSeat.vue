@@ -2,7 +2,6 @@
     <div
         class="chel"
         :class="{
-            [`slot-color-${state.startSlotColor[state.playerSlots[slot] ?? ''] ?? slot}`]: true,
             'selected': service.selectedTarget.value === slot && state.phase === 2,
             'sosed': state.cards && state.phase === 2 && state.action === null
                 ? state.cards![service.selectedCard.value!]?.target === 'sosed' && state.normSosed.includes(slot)
@@ -18,6 +17,8 @@
                 state.currentPanika?.id === 'razDva' && state.currentPlayer === state.userSlot && state.phase === 2
                 ? state.normThirdPlayers.includes(slot) : false,
         }"
+        :data-slot-color="colorSlot"
+        :style="{ '--slot-color': `var(--slot-color-${colorSlot})` }"
         @click="slotClick(slot)">
         <div v-if="state.currentPlayer === slot" class="backgroundJ" />
         <div class="roditel">
@@ -66,6 +67,7 @@
 </template>
 
 <script lang="ts" setup>
+    import { computed } from 'vue'
     import { getButtonLabel } from '../log'
     import { playerName, playerNameAt, Slot, useNechtoService, useNechtoState } from '../service'
     import PlayerAvatar from './PlayerAvatar.vue'
@@ -102,10 +104,13 @@
         )
     }
 
-    defineProps<{
+    const props = defineProps<{
         slot: Slot
         position: 'left' | 'right' | 'top' | 'bottom'
     }>()
+
+    // Цвет места — по месту, где сидящий начал партию: после пересадки цвет уезжает вместе с игроком.
+    const colorSlot = computed(() => state.value.startSlotColor[state.value.playerSlots[props.slot] ?? ''] ?? props.slot)
 </script>
 
 <style scoped>
@@ -229,6 +234,7 @@
         overflow: visible;
         width: 136px;
         height: 157px;
+        background: linear-gradient(180deg, var(--slot-color) 0%, transparent 100%);
     }
 
     .backgroundJ {
@@ -293,102 +299,11 @@
     }
 
     .chel.selected {
-        box-shadow: 1px 1px 8px 3px red;
+        box-shadow: 1px 1px 6px 4px var(--slot-color);
     }
 
-    .slot-color-1 {
-        background: linear-gradient(180deg, #a32a2a 0%, rgba(122, 52, 52, 0) 100%);
-    }
-
-    .slot-color-1.selected {
-        box-shadow: 1px 1px 6px 4px #a32a2a;
-    }
-
-    .slot-color-2 {
-        background: linear-gradient(180deg, #653e29 0%, rgba(101, 62, 41, 0) 100%);
-    }
-
-    .slot-color-2.selected {
-        box-shadow: 1px 1px 6px 4px #a32a2a;
-    }
-
-    .slot-color-3 {
-        background: linear-gradient(180deg, #c38144 0%, rgba(196, 129, 68, 0) 100%);
-    }
-
-    .slot-color-3.selected {
-        box-shadow: 1px 1px 6px 4px #c38144;
-    }
-
-    .slot-color-4 {
-        background: linear-gradient(180deg, #bdb35b 0%, rgba(132, 126, 79, 0) 100%);
-    }
-
-    .slot-color-4.selected {
-        box-shadow: 1px 1px 6px 4px #bdb35b;
-    }
-
-    .slot-color-5 {
-        background: linear-gradient(180deg, #6bb95e 0%, rgba(118, 157, 112, 0) 100%);
-    }
-
-    .slot-color-5.selected {
-        box-shadow: 1px 1px 6px 4px #6bb95e;
-    }
-
-    .slot-color-6 {
-        background: linear-gradient(180deg, #29572b 0%, rgba(41, 87, 43, 0) 100%);
-    }
-
-    .slot-color-6.selected {
-        box-shadow: 1px 1px 6px 4px #29572b;
-    }
-
-    .slot-color-7 {
-        background: linear-gradient(180deg, #227a80 0%, rgba(45, 110, 114, 0) 100%);
-    }
-
-    .slot-color-7.selected {
-        box-shadow: 1px 1px 6px 4px #227a80;
-    }
-
-    .slot-color-8 {
-        background: linear-gradient(180deg, #898989 0%, rgba(137, 137, 137, 0) 100%);
-    }
-
-    .slot-color-8.selected {
-        box-shadow: 1px 1px 6px 4px #898989;
-    }
-
-    .slot-color-9 {
-        background: linear-gradient(180deg, #318fc5 0%, rgba(44, 62, 124, 0) 100%);
-    }
-
-    .slot-color-9.selected {
-        box-shadow: 1px 1px 6px 4px #318fc5;
-    }
-
-    .slot-color-10 {
-        background: linear-gradient(180deg, #2c3e7c 0%, rgba(84, 59, 137, 0) 100%);
-    }
-
-    .slot-color-10.selected {
-        box-shadow: 1px 1px 6px 4px #2c3e7c;
-    }
-
-    .slot-color-11 {
-        background: linear-gradient(180deg, #543b89 0%, rgba(152, 75, 103, 0) 100%);
-    }
-
-    .slot-color-11.selected {
-        box-shadow: 1px 1px 6px 4px #543b89;
-    }
-
-    .slot-color-0 {
-        background: linear-gradient(180deg, #b24a7c 0%, rgba(213, 135, 135, 0) 100%);
-    }
-
-    .slot-color-0.selected {
-        box-shadow: 1px 1px 6px 4px #b24a7c;
+    /* Ореол выбранного места с цветом 2 не свой, а цвет 1: так нарисовано изначально. */
+    .chel[data-slot-color='2'].selected {
+        box-shadow: 1px 1px 6px 4px var(--slot-color-1);
     }
 </style>
