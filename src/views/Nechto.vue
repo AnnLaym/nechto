@@ -140,11 +140,11 @@
         service.setTimer(timers.small, timers.big)
     }
 
-    // Промокарты и с какого числа игроков они входят в колоду.
+    // Промокарты и с какого числа игроков они входят в колоду — по возрастанию этого числа.
     const PROMO_CARDS = [
         { id: 'lovecraft', fromPlayers: 6 },
-        { id: 'necronomicon', fromPlayers: 10 },
         { id: 'dynamite', fromPlayers: 8 },
+        { id: 'necronomicon', fromPlayers: 10 },
     ] as const
     // Промокарта, на которой стоит курсор: для неё показывается предпросмотр.
     const previewedPromo = ref<(typeof PROMO_CARDS)[number] | null>(null)

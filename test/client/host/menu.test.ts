@@ -17,7 +17,8 @@ const menuHints = (screen: Screen) =>
     screen.wrapper
         .findAll('.wrap i.material-icons.button, .wrap img.button-icon')
         .map((node) => `${node.element.tagName === 'IMG' ? node.attributes('src')?.split('/').pop() : node.text()} → ${node.attributes('title') ?? 'нет подсказки'}`)
-const PROMO = ['Лавкрафт', 'Некрономикон', 'Динамит']
+// По возрастанию числа игроков, с которого промокарта входит в колоду.
+const PROMO = ['Лавкрафт', 'Динамит', 'Некрономикон']
 
 describe('Подсказки нижнего меню', () => {
     it('у каждой кнопки есть короткая подсказка о том, что она делает', async () => {
@@ -194,10 +195,22 @@ describe('Промокарты: меню хоста', () => {
         await menu.findAll('.card-btn')[0].trigger('click')
         expect(screen.sent('set-promo')).toEqual([[true, false, false]])
         expect(menu.findAll('.card-btn')[0].classes()).toContain('active')
-        await menu.findAll('.card-btn')[2].trigger('click')
+        await menu.findAll('.card-btn')[1].trigger('click')
         expect(screen.sent('set-promo')[1]).toEqual([true, false, true])
         await menu.findAll('.card-btn')[0].trigger('click')
         expect(screen.sent('set-promo')[2]).toEqual([false, false, true])
+    })
+
+    it('промокарты идут по возрастанию числа игроков, с которого они входят в колоду', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        await screen.clickIcon('library_add')
+        const notes = []
+        for (const button of promoButtons(screen)) {
+            await button.trigger('mouseenter')
+            notes.push(previewOf(screen).get('.promo-preview-note').text())
+        }
+        expect(notes).toEqual(['От 6 игроков', 'От 8 игроков', 'От 10 игроков'])
     })
 
     it('при наведении на промокарту появляется предпросмотр: картинка, название и описание', async () => {
@@ -221,8 +234,8 @@ describe('Промокарты: меню хоста', () => {
         await screen.state()
         await screen.clickIcon('library_add')
         const expected: [string, string, string, string][] = [
-            ['necronomicon', 'НЕКРОНОМИКОН', 'Исключите игрока по вашему выбору из игры', 'От 10 игроков'],
             ['dynamite', 'ДИНАМИТ', "Выберите второго игрока слева или справа и исключите его из игры. Удалите все карты 'Заколоченная дверь' между вами", 'От 8 игроков'],
+            ['necronomicon', 'НЕКРОНОМИКОН', 'Исключите игрока по вашему выбору из игры', 'От 10 игроков'],
         ]
         for (const [index, [id, name, description, note]] of expected.entries()) {
             await promoButtons(screen)[index + 1].trigger('mouseenter')
