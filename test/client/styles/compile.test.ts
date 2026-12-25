@@ -10,6 +10,9 @@ const ROOT = join(SRC, '..')
 const SHARED = join(SRC, 'styles')
 // Таблица страницы: тело страницы и то, что рисует оболочка платформы.
 const PAGE = join(ROOT, 'public', 'style.css')
+// Классы, которые на элементы страницы ставит оболочка платформы: панели комнаты, её окна, значок говорящего.
+// Код оболочки в репозиторий не входит, поэтому её классы перечислены здесь.
+const SHELL_CLASSES = ['panel', 'panel-accent', 'popup_modals', 'modal_buttons', 'btn', 'btn_pmry', 'btn_sdry', 'user-audio-marker', 'speaking']
 
 function allFiles(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -44,6 +47,27 @@ function styleSources(): { file: string; css: string }[] {
 function variableUses(text: string): string[] {
     return [...text.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1])
 }
+// Классы, которые селекторы стиля ожидают на элементах: из предысловий правил, без комментариев.
+function selectorClasses(css: string): string[] {
+    return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap((match) =>
+        [...match[1].matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((part) => part[1]),
+    )
+}
+// Слова, которые игра может поставить классами: все слова-идентификаторы из значений class и :class (у оболочки —
+// className) и из classList в коде. Набор взят с запасом: в него попадают и слова выражений внутри условий.
+// Лишнее слово оставит в таблице лишнее правило, а пропущенное выбросило бы действующее.
+function gameClassWords(): Set<string> {
+    const files = [...allFiles(SRC).filter((path) => /\.(vue|ts)$/.test(path)), join(ROOT, 'public', 'index.html'), join(ROOT, 'public', 'app.jsx')]
+    const names = new Set<string>()
+    for (const file of files) {
+        const text = read(file)
+        for (const match of text.matchAll(/[:\s]class(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+            for (const word of (match[1] ?? match[2]).matchAll(/[\w-]+/g)) names.add(word[0])
+        }
+        for (const match of text.matchAll(/classList\.(?:add|toggle|remove)\(\s*['"]([\w-]+)['"]/g)) names.add(match[1])
+    }
+    return names
+}
 
 describe('Стили компонентов', () => {
     it('стили всех компонентов собираются без ошибок', () => {
@@ -73,8 +97,12 @@ describe('Общие таблицы', () => {
         expect(missing).toEqual([])
     })
 
+    it('таблица страницы подключена в index.html', () => {
+        expect(read(join(ROOT, 'public', 'index.html'))).toContain('/nechto/style.css')
+    })
+
     it('собираются без ошибок', () => {
-        const broken = clientTables().flatMap((file) =>
+        const broken = [...clientTables(), PAGE].flatMap((file) =>
             compileStyle({ source: read(file), filename: file, id: 'data-v-check' }).errors.map((error) => `${file}: ${error.message}`),
         )
         expect(broken).toEqual([])
@@ -84,6 +112,26 @@ describe('Общие таблицы', () => {
         // Таблица, лежащая где-нибудь ещё, действует на страницу, но две проверки выше её не видят.
         const loose = allFiles(SRC).filter((path) => /\.(css|scss)$/.test(path) && relative(SHARED, path).startsWith('..'))
         expect(loose).toEqual([])
+    })
+
+    it('в таблице страницы нет правил для классов, которых никто не ставит', () => {
+        // Правило, класс которого не появляется ни на одном элементе, не действует никогда: таблица страницы
+        // пришла из другой игры. Классы ставит игра (разметка и код) или оболочка платформы.
+        const game = gameClassWords()
+        const unknown = [...new Set(selectorClasses(read(PAGE)))].filter((name) => !game.has(name) && !SHELL_CLASSES.includes(name))
+        // разбор находит и мёртвое, и живое: иначе пустой список ниже ничего не доказывал бы
+        expect(selectorClasses('/* .вКомментарии */ .a, .b:hover > .c-d {} @media (max-width: 900px) { .e { width: 0.5px } }')).toEqual([
+            'a',
+            'b',
+            'c-d',
+            'e',
+        ])
+        // класс в середине статической строки, ключ объекта в кавычках и начало шаблонной строки в вычисляемом ключе
+        expect(game.has('host-button')).toBe(true)
+        expect(game.has('can-hide')).toBe(true)
+        expect(game.has('slot-color-')).toBe(true)
+        expect(game.size).toBeGreaterThan(100)
+        expect(unknown).toEqual([])
     })
 })
 
