@@ -1,0 +1,26 @@
+/* Шрифты, которые игра загружает сама: по одному описанию на файл. Имя семейства — шрифт и начертание. Адреса здесь
+   считаются от этой папки. */
+@font-face {
+    font-family: 'Bebas Neue Cyrillic';
+    src: url('../fonts/BebasNeueCyrillic.ttf');
+}
+
+@font-face {
+    font-family: 'Heading Pro';
+    src: url('../fonts/HeadingPro-Regular.woff2') format('woff2'), url('../fonts/HeadingPro-Regular.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Heading Pro Light';
+    src: url('../fonts/HeadingPro-Light.ttf');
+}
+
+@font-face {
+    font-family: 'Montserrat';
+    src: url('../fonts/Montserrat-Regular.ttf');
+}
+
+@font-face {
+    font-family: 'Montserrat Bold';
+    src: url('../fonts/Montserrat-Bold.ttf');
+}

@@ -411,12 +411,6 @@
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni1234';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/Montserrat-Regular.ttf');
-    }
-
     /* Закрытая карта («рубашкой вверх»): та же чёрная рамка в 3 пикселя, что у карт, лежащих на столе. Рубашка не заходит
        под рамку и, не совпадая по пропорциям с картой, обрезается по центру — с двух сторон поровну. */
     .pizda {
@@ -444,7 +438,7 @@
 
     .win {
         font-size: 20px;
-        font-family: matToni1234;
+        font-family: 'Montserrat';
     }
 
     .stol {
@@ -454,7 +448,7 @@
         border-radius: 100px;
         background-size: cover;
         flex: 1;
-        font-family: matToni1234;
+        font-family: 'Montserrat';
     }
 
     .knopka {

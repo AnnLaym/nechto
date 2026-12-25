@@ -60,40 +60,6 @@
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/AsphalticScratchRus.otf') format('opentype');
-    }
-
-    @font-face {
-        font-family: 'matToni3';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/BebasNeue-Bold.otf') format('opentype');
-    }
-
-    @font-face {
-        font-family: 'matToni5';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/BebasNeueCyrillic.ttf');
-    }
-
-    @font-face {
-        font-family: 'matToni2';
-        src: url('/src/fonts/HeadingPro-Regular.woff2') format('woff2'), url('/src/fonts/HeadingPro-Regular.woff') format('woff');
-    }
-
-    @font-face {
-        font-family: 'matToni10';
-        src: url('/src/fonts/HeadingPro-Light.ttf');
-    }
-
-    @font-face {
-        font-family: 'matToni1234';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/Montserrat-Regular.ttf');
-    }
-
     .kartinka {
         /* Картинка заполняет карту целиком; не совпадая по пропорциям, обрезается с двух сторон поровну, а не с одного края. */
         background-size: cover;
@@ -123,7 +89,7 @@
     /* Описание приближённой карты и предпросмотра — плотным шрифтом, чтобы длинный текст помещался. */
     .zoomed .opisanie,
     .preview .opisanie {
-        font-family: matToni10 !important;
+        font-family: 'Heading Pro Light' !important;
         font-size: 10px;
     }
 
@@ -145,7 +111,7 @@
     }
 
     .nameLog {
-        font-family: matToni1234 !important;
+        font-family: 'Montserrat' !important;
         font-size: 16px;
         padding: 0px;
         margin: 0px;
@@ -164,7 +130,7 @@
 
     .card.vLoge.zoomed {
         z-index: 100;
-        font-family: matToni10 !important;
+        font-family: 'Heading Pro Light' !important;
         font-size: 10px;
         color: white;
     }
@@ -176,13 +142,13 @@
         transition: background 0.5s ease;
         background-clip: text;
         color: transparent;
-        font-family: matToni5;
+        font-family: 'Bebas Neue Cyrillic';
         filter: drop-shadow(2px 4px 6px black);
     }
 
     .opisanie {
         font-size: 14px;
-        font-family: matToni2;
+        font-family: 'Heading Pro';
         text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
         max-width: 100%;
     }

@@ -109,16 +109,6 @@
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni123';
-        src: url('/src/fonts/Montserrat-Bold.ttf');
-    }
-
-    @font-face {
-        font-family: 'matToni1234';
-        src: url('/src/fonts/Montserrat-Light.ttf');
-    }
-
     .offline {
         text-decoration-color: #333;
         text-decoration-thickness: 2px;
@@ -190,7 +180,7 @@
         position: relative;
         display: inline-block;
         white-space: nowrap;
-        font-family: matToni123;
+        font-family: 'Montserrat Bold';
         pointer-events: none;
     }
 

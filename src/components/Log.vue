@@ -59,12 +59,6 @@
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni1234';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/fonts/Montserrat-Regular.ttf');
-    }
-
     .bodyLog {
         position: fixed;
         height: 300px;
@@ -72,7 +66,7 @@
         bottom: 0px;
         padding: 10px;
         margin-bottom: 50px;
-        font-family: matToni1234;
+        font-family: 'Montserrat';
         z-index: 100;
         overflow-y: auto;
         -webkit-mask-image: none;

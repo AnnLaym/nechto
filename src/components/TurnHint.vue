@@ -218,11 +218,6 @@
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni1234';
-        src: url('/src/fonts/Montserrat-Regular.ttf');
-    }
-
     .hueer {
         white-space: nowrap;
         justify-content: center;
@@ -237,7 +232,7 @@
         opacity: 70%;
         padding: 1px;
         margin-bottom: 50px;
-        font-family: matToni1234;
+        font-family: 'Montserrat';
         z-index: 1;
         -webkit-mask-image: none;
         display: flex;

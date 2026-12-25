@@ -290,6 +290,76 @@ describe('Общие таблицы', () => {
     })
 })
 
+// Таблица шрифтов: описания шрифтов, которые игра загружает сама.
+const FONTS = join(SHARED, 'fonts.css')
+// Семейства, которые игра не загружает: системная строка базы (Inter — если установлен, дальше запасные) и inherit.
+const OUTSIDE_FONTS = ['Inter', 'system-ui', 'Avenir', 'Helvetica', 'Arial', 'sans-serif', 'inherit']
+// Таблица шрифтов текстом; пока её нет — пусто, и проверки ниже сообщают о недостающем, а не падают на чтении.
+const fontTable = () => (existsSync(FONTS) ? read(FONTS) : '')
+// Описания шрифтов таблицы: семейство и адреса файлов.
+function fontFaces(css: string): { family: string; urls: string[] }[] {
+    return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => ({
+        family: match[1].match(/font-family\s*:\s*['"]?([^;'"]+)['"]?\s*;/)?.[1] ?? '',
+        urls: styleUrls(match[1]),
+    }))
+}
+// Семейства, на которые ссылается текст: значения font-family — в таблице и во встроенном стиле разметки.
+// Значение кончается концом объявления или блока, знаком важности либо закрывающей кавычкой атрибута style.
+function fontFamilies(text: string): string[] {
+    const used = [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/font-[Ff]amily\s*[:=]\s*([^;}!]+?)(?=[;}!]|">|$)/gm)]
+    return used
+        .flatMap((match) => match[1].replace(/['"]/g, '').split(','))
+        .map((name) => name.trim())
+        .filter(Boolean)
+}
+
+describe('Шрифты', () => {
+    it('шрифты описаны только в таблице шрифтов', () => {
+        // Описание в стиле компонента достаётся всей странице, а дубли одного семейства молча конкурируют:
+        // рисуется тот файл, чья таблица в странице последняя.
+        const elsewhere = styleSources()
+            .filter((style) => style.file !== basename(FONTS) && /@font-face/.test(style.css.replace(/\/\*[\s\S]*?\*\//g, '')))
+            .map((style) => style.file)
+        expect(elsewhere).toEqual([])
+    })
+
+    it('в таблице шрифтов каждое семейство описано один раз, и за каждым адресом — файл', () => {
+        // Кроме описаний в таблице ничего нет: это таблица шрифтов, а не место для правил.
+        const faces = fontFaces(fontTable())
+        const families = faces.map((face) => face.family)
+        const doubled = families.filter((family, at) => families.indexOf(family) !== at)
+        const missing = faces.flatMap((face) => face.urls.filter((url) => !existsSync(styleFile(SHARED, url))).map((url) => `${face.family}: ${url}`))
+        const rest = fontTable()
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/@font-face\s*\{[^}]*\}/g, '')
+            .trim()
+        // разбор находит и семейство, и адреса: иначе пустые списки ниже ничего не доказывали бы
+        expect(fontFaces("/* x */ @font-face { font-family: 'A B'; src: url('../fonts/a.woff2') format('woff2'), url('../fonts/a.woff'); }")).toEqual([
+            { family: 'A B', urls: ['../fonts/a.woff2', '../fonts/a.woff'] },
+        ])
+        expect(faces.length).toBeGreaterThan(2)
+        expect(doubled).toEqual([])
+        expect(missing).toEqual([])
+        expect(rest).toBe('')
+    })
+
+    it('каждый описанный шрифт используется, а каждый шрифт, на который ссылается игра, описан или приходит извне', () => {
+        // Ссылка на незагруженное семейство не ошибка ни для сборщика, ни для браузера: текст рисуется запасным.
+        const markup = components()
+            .map((component) => `${component.template}\n${component.script}`)
+            .join('\n')
+        const used = fontFamilies([...styleSources().map((style) => style.css), markup, read(join(ROOT, 'public', 'app.jsx'))].join('\n'))
+        const declared = fontFaces(fontTable()).map((face) => face.family)
+        const unused = declared.filter((family) => !used.includes(family))
+        const unknown = [...new Set(used)].filter((family) => !declared.includes(family) && !OUTSIDE_FONTS.includes(family))
+        // поиск находит и лишнее, и неизвестное: иначе пустые списки ниже ничего не доказывали бы
+        expect(fontFamilies('.a { font-family: \'X\', serif } .b { font-family: Y !important } <i style="font-family: \'Z\'">')).toEqual(['X', 'serif', 'Y', 'Z'])
+        expect(used.length).toBeGreaterThan(5)
+        expect(unused).toEqual([])
+        expect(unknown).toEqual([])
+    })
+})
+
 describe('Переменные стилей', () => {
     it('на каждую переменную, на которую что-то ссылается, есть определение', () => {
         // Ссылка на несуществующую переменную не ошибка ни для сборщика, ни для браузера: правило перестаёт
