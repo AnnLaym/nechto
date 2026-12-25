@@ -97,6 +97,43 @@ describe('Сквозные: ход через экран', () => {
         expect(p2.raisedCards()).toEqual([])
     })
 
+    it('торчащая с прошлого обмена карта гаснет сама, когда начинается новый обмен с игроком: она не выглядит уже выбранной', async () => {
+        const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        // обмен p1 с p2: у p1 на месте отданной лежит полученная и торчит
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        await table.screens.p2.clickHand('strah')
+        await table.screens.p2.clickButton('положить карту на обмен')
+        expect(p1.raisedCards()).toEqual([0])
+
+        // круг обменов идёт дальше без p1: рука его не меняется, карта всё ещё торчит
+        for (const [offering, answering] of [[table.screens.p2, table.screens.p3], [table.screens.p3, table.screens.p4]]) {
+            await offering.clickButton('взять карту')
+            await offering.clickCard(4)
+            await offering.clickButton('скинуть')
+            expect(p1.raisedCards()).toEqual([0])
+            await offering.clickCard(0)
+            await offering.clickButton('положить карту на обмен')
+            await answering.clickCard(0)
+            await answering.clickButton('положить карту на обмен')
+            expect(p1.raisedCards()).toEqual([0])
+        }
+
+        // очередь дошла до p4, и начался его обмен с p1: p1 снова выбирать карту — подсветка погасла сама, без клика
+        await table.screens.p4.clickButton('взять карту')
+        await table.screens.p4.clickCard(4)
+        expect(p1.raisedCards()).toEqual([0])
+        await table.screens.p4.clickButton('скинуть')
+        expect(table.view('p1').phase).toBe(3)
+        expect(table.view('p1').target).toBe(0)
+        expect(p1.raisedCards()).toEqual([])
+    })
+
     it('клик по недопустимой цели ничего не меняет: команду отклоняет сервер', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz']))
         await sitDown(table)

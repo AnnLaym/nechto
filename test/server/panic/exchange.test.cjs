@@ -37,11 +37,12 @@ test('«Давай дружить»: Нечто заражает через эт
     assert.equal(h.isInfected('p3'), true)
 })
 
-test('«Давай дружить»: полученная карта отмечена после каждого обмена — у партнёра осталась от первого, у соседа от второго', () => {
+test('«Давай дружить»: после первого обмена сразу второй — ходящий снова выбирает карту, отметки у него нет; у партнёра по «Панике» осталась', () => {
     const h = atPanic('davaiDrujit')
     h.panic('p1', { target: 'p3', index: 0 })
     h.panic('p3', { index: 2 })
-    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 1 })
+    // первый обмен завершён, и сразу начался обычный обмен p1 с соседом: у p1 отметки нет, у p3 — карта из первого обмена
+    assert.equal(h.view('p1').receivedCard, null)
     assert.deepEqual(h.view('p3').receivedCard, { index: 2, exchange: 1 })
     assert.equal(h.view('p2').receivedCard, null)
 

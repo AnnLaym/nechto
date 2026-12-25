@@ -383,6 +383,10 @@ function init(wsServer, path) {
                     return
                 }
                 const slot = room.playerSlots.indexOf(user)
+                // Пока идёт обмен с игроком, отметки о полученной карте у него нет: карту для обмена он выбирает заново,
+                // а подсветка прежней выглядела бы как уже сделанный выбор. Сама отметка в партии остаётся — по ней
+                // считается номер следующего обмена.
+                const choosesForExchange = room.phase === 3 && [room.currentPlayer, room.target].includes(slot)
                 // Тестовый режим: игрок с «test» в нике видит все роли.
                 if (settings.testMode === true && testUserId.includes(user)) {
                     userRegistry.send(user, 'player-state', {
@@ -391,7 +395,7 @@ function init(wsServer, path) {
                         umerZarajennim: state.umerZarajennim,
                         cards: state.playerHand[slot],
                         chekCards: state.showCard[slot] ?? null,
-                        receivedCard: state.receivedCard[slot] ?? null,
+                        receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
                     })
                     return
                 }
@@ -403,7 +407,7 @@ function init(wsServer, path) {
                     zarajennie: isNechto ? state.zarajennie : isInfected ? [slot] : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
-                    receivedCard: state.receivedCard[slot] ?? null,
+                    receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
                 })
             }
             const sendPersonalStates = () => [...room.onlinePlayers].forEach(user => sendPersonalState(user))

@@ -144,6 +144,40 @@ test('Обмен: отметка полученной карты держитс�
     assert.equal(h.view('p3').receivedCard, null)
 })
 
+test('Обмен: с началом нового обмена с игроком отметка о полученной карте снята — карта больше не торчит как выбранная', () => {
+    const h = atExchange()
+    h.put('p1', 'analiz')
+    h.answer('p2', 'glyadiPoStoronam')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 2, exchange: 1 })
+    // ход p2: начался его обмен с p3 — p2 снова выбирать карту, отметка снята;
+    // p1 в этом обмене не участвует — его карта ещё подсвечена
+    h.toExchange('p2')
+    assert.equal(h.phase(), 3)
+    assert.equal(h.userAt(h.common().target), 'p3')
+    assert.equal(h.view('p2').receivedCard, null)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    // обмен завершился: у участвовавших отмечены карты, полученные уже в нём, у p1 — по-прежнему его
+    h.put('p2', 'analiz')
+    h.answer('p3', 'karantin')
+    assert.deepEqual(h.view('p2').receivedCard, { index: 0, exchange: 2 })
+    assert.deepEqual(h.view('p3').receivedCard, { index: 1, exchange: 2 })
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+})
+
+test('Обмен: обмена с игроком не случилось — ходящий под карантином, отметки на месте', () => {
+    const h = atExchange({ hands: { p2: ['analiz', 'viski', 'glyadiPoStoronam', 'uups'] } })
+    h.put('p1', 'analiz')
+    h.answer('p2', 'glyadiPoStoronam')
+    h.turn('p1')
+    // следующего хода p1 с обменом не будет: p1 под карантином — обмен пропускается
+    h.quarantine('p1')
+    h.toExchange('p1')
+    assert.equal(h.phase(), 1)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 2, exchange: 1 })
+})
+
 test('Обмен: обмен по таймеру отмечает полученные карты так же, как обмен игроками', () => {
     const h = atExchange()
     h.tick(35000)

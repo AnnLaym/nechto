@@ -46,6 +46,10 @@ test('Пересадка: отметка полученной в обмене к
     h.answer('p2', 'uups')
     assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
     assert.equal(h.view('p3').receivedCard, null)
+    // p3 получил карту в обмене раньше: отметка задаётся напрямую, как руки и роли; игроку состояние уходит при входе
+    h.game.state.receivedCard[h.slot('p3')] = { index: 3, exchange: 2 }
+    h.join('p3')
+    assert.deepEqual(h.view('p3').receivedCard, { index: 3, exchange: 2 })
 
     // следующий ход p1: пересаживается на место p3
     h.turn('p1')
@@ -54,8 +58,10 @@ test('Пересадка: отметка полученной в обмене к
     h.ok('p3')
     assert.equal(h.slot('p1'), 2)
     assert.equal(h.slot('p3'), 0)
-    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
-    assert.equal(h.view('p3').receivedCard, null)
+    // после пересадки сразу начался обмен ходящего: p1 на новом месте снова выбирает карту — его отметка не видна.
+    // p3 в этом обмене не участвует: на месте p1 подсвечена его же карта, а не карта p1
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.deepEqual(h.view('p3').receivedCard, { index: 3, exchange: 2 })
 })
 
 test('Пересадка: дверь остаётся между местами и с игроком не переезжает', () => {
