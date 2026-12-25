@@ -95,6 +95,15 @@ function playSound(name: SoundName) {
     Promise.resolve(sounds[name].play()).catch(() => {})
 }
 
+// Остановить всё, что играет сейчас, и смотать на начало: после включения звука играющее пойдёт сначала,
+// а не с того места, где его выключили.
+export function stopAllSounds() {
+    for (const sound of Object.values(sounds)) {
+        sound.pause()
+        sound.currentTime = 0
+    }
+}
+
 // Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
 export function playStateSounds(before: NechtoState, after: NechtoState) {
     if (!before.inited) return

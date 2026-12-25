@@ -30,15 +30,30 @@ export class FakeSocket {
 
 export const played: string[] = []
 
-// Подделка звука: запоминает, что играли, и молчит.
+// Подделка звука: запоминает, что играли, и молчит. Как у настоящего, у остановленного звука
+// позиция сохраняется, пока её не смотают на начало.
 export class FakeAudio {
     currentTime = 0
+    paused = true
     volume = 1
-    constructor(public src: string) {}
+    constructor(public src: string) {
+        created.push(this)
+    }
     play() {
         played.push(this.src)
+        this.paused = false
+        this.currentTime += 1
     }
-    pause() {}
+    pause() {
+        this.paused = true
+    }
 }
 
-export const soundNames = () => played.map((path) => path.replace(/\\/g, '/').split('/').pop())
+export const created: FakeAudio[] = []
+
+const fileOf = (path: string) => path.replace(/\\/g, '/').split('/').pop()
+export const soundNames = () => played.map(fileOf)
+// Звуки, которые играют сейчас.
+export const playing = () => created.filter((sound) => !sound.paused).map((sound) => fileOf(sound.src))
+// Остановленные звуки, которые стоят не на начале.
+export const stoppedOffStart = () => created.filter((sound) => sound.paused && sound.currentTime > 0).map((sound) => fileOf(sound.src))

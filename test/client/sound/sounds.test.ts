@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { playing, stoppedOffStart } from '../kit/fake-socket'
 import { card, closeScreens, openScreen, players } from '../kit/screen'
 
-afterEach(closeScreens)
+// Выключенный звук запоминается между запусками: после каждого теста он снова включён.
+afterEach(() => {
+    closeScreens()
+    localStorage.removeItem('offZvuk')
+})
 
 const game = {
     teamsLocked: true,
@@ -100,6 +105,21 @@ describe('Звуки на события игры', () => {
         expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
     })
 
+    it('выключение звука сразу останавливает то, что играет; включение обратно ничего не возобновляет', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ ...game, currentPlayer: 1 })
+        await screen.state({ ...game, currentPlayer: 0 })
+        expect(playing()).toEqual(['startRound.mp3'])
+
+        await screen.clickIcon('volume_up')
+        expect(playing()).toEqual([])
+        // остановленный звук смотан на начало: после включения он пойдёт сначала, а не с того места, где его выключили
+        expect(stoppedOffStart()).toEqual([])
+
+        await screen.clickIcon('volume_off')
+        expect(playing()).toEqual([])
+    })
+
     it('выключенный звук не играет', async () => {
         const screen = await openScreen('p1')
         await screen.state({ ...game, currentPlayer: 1 })
@@ -107,6 +127,5 @@ describe('Звуки на события игры', () => {
         const heard = screen.sounds().length
         await screen.state({ ...game, currentPlayer: 0, currentPanika: card('uups', { type: 'panika' }) })
         expect(screen.sounds().slice(heard)).toEqual([])
-        localStorage.removeItem('offZvuk')
     })
 })

@@ -2,7 +2,7 @@ import { mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
-import { FakeSocket, played, soundNames } from './fake-socket'
+import { created, FakeSocket, played, soundNames } from './fake-socket'
 
 export const players = (count: number) => Array.from({ length: count }, (_, index) => `p${index + 1}`)
 export const card = (id: string, extra: object = {}) => ({ type: 'card', id, ...extra })
@@ -176,6 +176,7 @@ export async function openScreen(user = 'p1'): Promise<Screen> {
     vi.resetModules()
     ;(window as any).gameApp = { userId: user }
     played.length = 0
+    created.length = 0
     const socket = new FakeSocket()
     ;(window as any).socket = socket
     document.body.innerHTML = '<div id="app"></div>'

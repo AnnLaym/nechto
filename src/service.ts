@@ -1,6 +1,6 @@
 import { Ref, ref, watch } from 'vue'
 import { ReactAppWindow } from './react-common'
-import { playStateSounds } from './sound'
+import { playStateSounds, stopAllSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
 const DEFAULT_AVATAR = '/nechto/img/defaultAvatar.png'
@@ -223,6 +223,8 @@ export const soundOff = ref(savedSoundOff !== null ? savedSoundOff === 'true' : 
 export function toggleSound() {
     soundOff.value = !soundOff.value
     localStorage.setItem('offZvuk', soundOff.value ? 'true' : 'false')
+    // Выключили звук — то, что уже играет, смолкает сразу, а не доигрывает до конца.
+    if (soundOff.value) stopAllSounds()
 }
 
 function maintainState() {
