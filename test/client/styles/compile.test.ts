@@ -1,10 +1,15 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileStyle, parse } from 'vue/compiler-sfc'
 
 // Исходники игры: стили экрана в экранных тестах не собираются, поэтому проходят через тот же сборщик отдельно.
 const SRC = join(__dirname, '..', '..', '..', 'src')
+const ROOT = join(SRC, '..')
+// Общие таблицы клиента: правила, не принадлежащие одному компоненту.
+const SHARED = join(SRC, 'styles')
+// Таблица страницы: тело страницы и то, что рисует оболочка платформы.
+const PAGE = join(ROOT, 'public', 'style.css')
 
 function allFiles(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -16,16 +21,24 @@ function allFiles(dir: string): string[] {
 function vueFiles(dir: string): string[] {
     return allFiles(dir).filter((path) => path.endsWith('.vue'))
 }
-// Каждый стиль игры — текстом: стили компонентов и общие таблицы (страницы и клиента).
+function read(file: string): string {
+    return readFileSync(file, 'utf8')
+}
+function clientTables(): string[] {
+    return existsSync(SHARED)
+        ? allFiles(SHARED)
+              .filter((path) => path.endsWith('.css'))
+              .sort()
+        : []
+}
+// Каждый стиль игры — текстом: стили компонентов, общие таблицы клиента и таблица страницы.
 function styleSources(): { file: string; css: string }[] {
     const components = vueFiles(SRC).flatMap((file) =>
-        parse(readFileSync(file, 'utf8'), { filename: file }).descriptor.styles.map((style) => ({ file, css: style.content })),
+        parse(read(file), { filename: file }).descriptor.styles.map((style) => ({ file, css: style.content })),
     )
-    const shared = allFiles(join(SRC, 'style'))
-        .concat(join(SRC, 'style.css'), join(SRC, '..', 'public', 'style.css'))
-        .filter((path) => /\.(css|scss)$/.test(path))
-        .map((file) => ({ file, css: readFileSync(file, 'utf8') }))
-    return [...components, ...shared]
+    return [...components, ...clientTables(), PAGE].map((source) =>
+        typeof source === 'string' ? { file: source, css: read(source) } : source,
+    )
 }
 // Имена переменных, на которые ссылается текст: в таблице, во встроенном стиле разметки, в строке кода.
 function variableUses(text: string): string[] {
@@ -36,7 +49,7 @@ describe('Стили компонентов', () => {
     it('стили всех компонентов собираются без ошибок', () => {
         const files = vueFiles(SRC)
         const broken = files.flatMap((file) => {
-            const { descriptor, errors } = parse(readFileSync(file, 'utf8'), { filename: file })
+            const { descriptor, errors } = parse(read(file), { filename: file })
             const styles = descriptor.styles.map((style, index) =>
                 compileStyle({ source: style.content, filename: file, id: 'data-v-check', scoped: style.scoped }).errors.map(
                     (error) => `${file}, стиль №${index + 1}: ${error.message}`,
@@ -50,13 +63,37 @@ describe('Стили компонентов', () => {
     })
 })
 
+describe('Общие таблицы', () => {
+    it('каждая таблица клиента подключена в main.ts', () => {
+        const main = read(join(SRC, 'main.ts'))
+        const tables = clientTables()
+        // таблиц в игре больше одной: пустой список означал бы, что поиск ничего не нашёл
+        expect(tables.length).toBeGreaterThan(1)
+        const missing = tables.filter((path) => !main.includes(`'./styles/${relative(SHARED, path).replace(/\\/g, '/')}'`))
+        expect(missing).toEqual([])
+    })
+
+    it('собираются без ошибок', () => {
+        const broken = clientTables().flatMap((file) =>
+            compileStyle({ source: read(file), filename: file, id: 'data-v-check' }).errors.map((error) => `${file}: ${error.message}`),
+        )
+        expect(broken).toEqual([])
+    })
+
+    it('вне src/styles общих таблиц нет', () => {
+        // Таблица, лежащая где-нибудь ещё, действует на страницу, но две проверки выше её не видят.
+        const loose = allFiles(SRC).filter((path) => /\.(css|scss)$/.test(path) && relative(SHARED, path).startsWith('..'))
+        expect(loose).toEqual([])
+    })
+})
+
 describe('Переменные стилей', () => {
     it('на каждую переменную, на которую что-то ссылается, есть определение', () => {
         // Ссылка на несуществующую переменную не ошибка ни для сборщика, ни для браузера: правило перестаёт
         // действовать целиком. Ссылки собраны из стилей, разметки и кода клиента — строкой стиля бывает и шаблон.
         const code = allFiles(SRC)
             .filter((path) => /\.(ts|vue)$/.test(path))
-            .map((path) => readFileSync(path, 'utf8'))
+            .map(read)
             .join('\n')
         const css = styleSources().map((style) => style.css).join('\n')
         const defined = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]))
