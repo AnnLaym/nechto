@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join, relative } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileStyle, parse } from 'vue/compiler-sfc'
 
@@ -34,13 +34,14 @@ function clientTables(): string[] {
               .sort()
         : []
 }
-// Компонент игры: имя, шаблон, скрипт и стили.
-type Component = { name: string; template: string; script: string; styles: { css: string; scoped: boolean }[] }
+// Компонент игры: имя, папка, шаблон, скрипт и стили.
+type Component = { name: string; dir: string; template: string; script: string; styles: { css: string; scoped: boolean }[] }
 function components(): Component[] {
     return vueFiles(SRC).map((file) => {
         const { descriptor } = parse(read(file), { filename: file })
         return {
             name: basename(file, '.vue'),
+            dir: dirname(file),
             template: descriptor.template?.content ?? '',
             script: [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean).join('\n'),
             styles: descriptor.styles.map((style) => ({ css: style.content, scoped: style.scoped })),
@@ -48,9 +49,14 @@ function components(): Component[] {
     })
 }
 // Каждый стиль игры — текстом: стили компонентов, общие таблицы клиента и таблица страницы.
-function styleSources(): { file: string; css: string }[] {
-    const own = components().map((component) => ({ file: `${component.name}.vue`, css: component.styles.map((style) => style.css).join('\n') }))
-    const shared = [...clientTables(), PAGE].map((file) => ({ file: basename(file), css: read(file) }))
+// Папка нужна адресам картинок и шрифтов: относительный адрес считается от неё.
+function styleSources(): { file: string; css: string; dir: string }[] {
+    const own = components().map((component) => ({
+        file: `${component.name}.vue`,
+        dir: component.dir,
+        css: component.styles.map((style) => style.css).join('\n'),
+    }))
+    const shared = [...clientTables(), PAGE].map((file) => ({ file: basename(file), dir: dirname(file), css: read(file) }))
     return [...own, ...shared]
 }
 // Имена переменных, на которые ссылается текст: в таблице, во встроенном стиле разметки, в строке кода.
@@ -62,6 +68,17 @@ function selectorClasses(css: string): string[] {
     return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap((match) =>
         [...match[1].matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((part) => part[1]),
     )
+}
+// Адреса картинок и шрифтов в стиле: без данных data: и без комментариев.
+function styleUrls(css: string): string[] {
+    const found = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/url\(\s*['"]?([^'")]+?)['"]?\s*\)/g)]
+    return found.map((match) => match[1]).filter((url) => !url.startsWith('data:'))
+}
+// Файл, куда ведёт адрес в стиле: относительный считается от папки таблицы, с «/nechto/» — от public (так раздаёт
+// его платформа), прочий с «/» — от корня проекта (так его понимает сборщик клиента).
+function styleFile(dir: string, url: string): string {
+    if (!url.startsWith('/')) return resolve(dir, url)
+    return join(ROOT, url.slice(1).replace(/^nechto\//, 'public/'))
 }
 // Слова, которые разметка или код могут поставить классами: слова-идентификаторы из всего, что стоит в кавычках, —
 // значений class, условий (`:class="{ 'can-hide': on }"`), свойств компонента (`:class="position"`), шаблонных строк
@@ -103,6 +120,29 @@ describe('Стили компонентов', () => {
         // компонентов в игре больше десятка: пустой список означал бы, что поиск ничего не нашёл
         expect(files.length).toBeGreaterThan(10)
         expect(broken).toEqual([])
+    })
+
+    it('стиль компонента действует только на его разметку', () => {
+        // Глобальный блок в компоненте стилизует чужие элементы — тело страницы или другого компонента, — и его
+        // правила ищут не там, где они лежат. Правила всей страницы лежат в таблице страницы и общих таблицах клиента.
+        const list = components()
+        const global = list
+            .filter((component) => component.styles.some((style) => !style.scoped))
+            .map((component) => `${component.name}: блок без scoped`)
+        // Внутри scoped-блока правило выходит за разметку компонента только через :global или глубокий селектор.
+        const ESCAPE = /:global\(|>>>|\/deep\//
+        const escaped = list.flatMap((component) =>
+            component.styles
+                .filter((style) => style.scoped)
+                .map((style) => style.css.match(ESCAPE)?.[0])
+                .filter(Boolean)
+                .map((hole) => `${component.name}: ${hole}`),
+        )
+        // стили есть у многих компонентов, и обход найдётся: иначе пустые списки ниже ничего не доказывали бы
+        expect(list.filter((component) => component.styles.length > 0).length).toBeGreaterThan(10)
+        expect('.a :global(.b) {}'.match(ESCAPE)?.[0]).toBe(':global(')
+        expect(global).toEqual([])
+        expect(escaped).toEqual([])
     })
 
     it('нет правил для классов, которых никто не ставит', () => {
@@ -228,6 +268,25 @@ describe('Общие таблицы', () => {
         expect(game.has('slot-color-')).toBe(true)
         expect(game.size).toBeGreaterThan(100)
         expect(unknown).toEqual([])
+    })
+
+    it('за каждым адресом картинки или шрифта в стилях — файл проекта', () => {
+        // Сборщик стилей адрес не проверяет, браузер тоже: неверный путь даёт пустой фон или запасной шрифт.
+        const sources = styleSources()
+        const missing = sources.flatMap(({ file, dir, css }) =>
+            styleUrls(css).filter((url) => !existsSync(styleFile(dir, url))).map((url) => `${file}: ${url}`),
+        )
+        // разбор находит адреса и понимает, откуда их считать: иначе пустой список ниже ничего не доказывал бы
+        const sample = "a { background: url('img/a.png') url( \"img/b.png\" ) } /* url(img/c.png) */"
+        expect(styleUrls(sample)).toEqual(['img/a.png', 'img/b.png'])
+        // данные внутри адреса — не файл
+        expect(styleUrls('i { mask: url(data:image/png;base64,AA) }')).toEqual([])
+        expect(sources.flatMap((style) => styleUrls(style.css)).length).toBeGreaterThan(5)
+        const shown = (file: string) => relative(ROOT, file).replace(/\\/g, '/')
+        expect(shown(styleFile(SHARED, '../img/a.png'))).toBe('src/img/a.png')
+        expect(shown(styleFile(SHARED, '/nechto/img/a.png'))).toBe('public/img/a.png')
+        expect(shown(styleFile(SHARED, '/src/fonts/a.ttf'))).toBe('src/fonts/a.ttf')
+        expect(missing).toEqual([])
     })
 })
 

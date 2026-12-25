@@ -166,17 +166,7 @@
     }
 </script>
 
-<style>
-    body.dark-theme {
-        background-color: #161816 !important;
-        color: var(--text-color);
-        padding-top: 10px;
-        place-items: start;
-        background: url(../components/img/phone.png);
-        background-size: contain;
-        background-repeat: repeat;
-    }
-
+<style scoped>
     .bigMain {
         display: flex;
         flex-flow: column;

@@ -9,9 +9,15 @@ body {
     -webkit-user-drag: none;
 }
 
+/* Тело страницы в тёмной схеме: цвет текста, отступ сверху и фон с узором. */
 body.dark-theme {
-    background: #202020;
-    color: #cccaca;
+    background-color: #161816 !important;
+    color: var(--text-color);
+    padding-top: 10px;
+    place-items: start;
+    background: url(img/phone.png);
+    background-size: contain;
+    background-repeat: repeat;
 }
 
 /* Ссылки. */

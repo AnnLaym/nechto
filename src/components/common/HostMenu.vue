@@ -49,4 +49,18 @@
     .host-menu-row {
         justify-content: flex-end;
     }
+
+    /* Кнопка со своим значком-картинкой. */
+    .button-icon {
+        width: 24px;
+        height: 24px;
+        cursor: pointer;
+        filter: invert(1);
+    }
+
+    .button-icon:hover {
+        background-color: var(--primary-color);
+        color: var(--primary-color-text);
+        filter: invert(0);
+    }
 </style>
