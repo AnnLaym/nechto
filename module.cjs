@@ -402,9 +402,11 @@ function init(wsServer, path) {
                 const isNechto = state.nechto === slot
                 const isInfected = state.zarajennie.includes(slot)
                 // Нечто знает всех заражённых, заражённый — только себя, человек — никого.
+                // Умершие заражёнными тоже известны одному Нечто — всю партию, а не только в итогах.
                 userRegistry.send(user, 'player-state', {
                     nechto: isNechto || isInfected ? state.nechto : null,
                     zarajennie: isNechto ? state.zarajennie : isInfected ? [slot] : null,
+                    umerZarajennim: isNechto ? state.umerZarajennim : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
                     receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,

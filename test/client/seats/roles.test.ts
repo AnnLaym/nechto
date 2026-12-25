@@ -60,6 +60,16 @@ describe('Значки ролей на местах', () => {
         expect(screen.wrapper.findAll('.hand .game-card')).toHaveLength(0)
     })
 
+    it('Нечто видит умершего заражённого со значком заражённого всю партию, а не только в итогах', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ ...started, umerSlots: [2, 3] })
+        await screen.own({ nechto: 0, zarajennie: [1], umerZarajennim: [2] })
+        expect(mark(screen, 'p2')).toEqual([PICTURE.infected])
+        // умер заражённым — «мёртвый заражённый», и одна метка вместо двух; умер человеком — простая метка смерти
+        expect(mark(screen, 'p3')).toEqual([PICTURE.deadInfected])
+        expect(mark(screen, 'p4')).toEqual([PICTURE.dead])
+    })
+
     it('после партии на местах итоги: выживший, умер заражённым, умер человеком', async () => {
         const screen = await openScreen()
         await screen.state({ ...started, phase: 0, survivors: [0], umerZarajennim: [2], umerChelovekom: [3] })

@@ -33,6 +33,20 @@ test('Приватность: Нечто получает всех заражё�
     assert.equal(h.view('p1').nechto, h.slot('p1'))
 })
 
+test('Приватность: умерший заражённый известен Нечто до конца партии; человек и заражённый не узнают, кем он был', () => {
+    const h = atPlay({ hands: { p1: ['ognemet', 'analiz', 'topor', 'viski'] } })
+    h.play('p1', 'ognemet', 'p2')
+    h.ok('p2')
+    assert.equal(h.isAlive('p2'), false)
+    assert.notEqual(h.common().phase, 0)
+    // живых заражённых у Нечто не осталось, но выбывший не выпал из его картины партии
+    assert.deepEqual(h.view('p1').zarajennie, [])
+    assert.deepEqual(h.view('p1').umerZarajennim, [h.slot('p2')])
+    assert.equal(h.view('p3').umerZarajennim, null)
+    assert.equal(h.view('p4').umerZarajennim, null)
+    assert.equal('umerZarajennim' in h.common(), false)
+})
+
 test('Приватность: игрок получает только свою руку', () => {
     const h = atPlay({ hands: { p2: ['mimo', 'viski', 'uups', 'strah'] } })
     assert.deepEqual(h.view('p1').cards.map(item => item.id), h.hand('p1'))

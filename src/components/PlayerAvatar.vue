@@ -26,9 +26,10 @@
             <img :src="avatarUrl(state.playerSlots[slot]!)" class="image" />
             <img v-if="state.nechto === slot" :src="'/nechto/img/nechto.png'" class="status-mark" />
             <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="status-mark" />
-            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0" :src="'/nechto/img/dead.png'" class="status-mark" />
+            <!-- Умерший заражённым: Нечто знает, кем был выбывший, всю партию, — на его месте одна метка, «мёртвый заражённый». -->
+            <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0 && !state.umerZarajennim?.includes(slot)" :src="'/nechto/img/dead.png'" class="status-mark" />
             <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="status-mark" />
-            <img v-if="state.umerZarajennim?.includes(slot) && state.phase === 0" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
+            <img v-if="state.umerZarajennim?.includes(slot)" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
             <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="status-mark" />
         </div>
     </div>

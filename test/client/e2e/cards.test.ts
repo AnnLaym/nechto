@@ -125,6 +125,45 @@ describe('Сквозные: карты через экран', () => {
         expect(p2.handIds()).toContain('z1')
     })
 
+    it('умерший заражённый через экран: Нечто видит его «мёртвым заражённым» ещё в партии, человек — просто выбывшим', async () => {
+        // «Огнемёт» — первая карта третьего игрока: он сыграет его на второго.
+        const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'ognemet']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        // p1 — Нечто: заражает p2 при обмене
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('z1')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('karantin')
+        await p2.clickButton('положить карту на обмен')
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/infected.png'])
+
+        // ход p2: обмен с p3, у которого «Огнемёт»
+        await p2.clickButton('взять карту')
+        await p2.clickCard(4)
+        await p2.clickButton('скинуть')
+        await p2.clickCard(0)
+        await p2.clickButton('положить карту на обмен')
+        await p3.clickCard(1)
+        await p3.clickButton('положить карту на обмен')
+
+        // ход p3: «Огнемёт» на p2, тот соглашается на смерть
+        await p3.clickButton('взять карту')
+        await p3.clickHand('ognemet')
+        await seatOf(p3, 'p2').trigger('click')
+        await p3.clickButton('сыграть')
+        await p2.clickButton('пас')
+
+        expect(table.view('p1').umerSlots).toEqual([1])
+        expect(table.view('p1').phase).toBe(3)
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/deadInfected.png'])
+        expect(marks(p3, 'p2')).toEqual(['/nechto/img/dead.png'])
+    })
+
     it('«Огнемёт» через экран: цель спасается «Никакого шашлыка!»', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz', 'nikakogoShahlika', 'karantin', 'strah', 'mimo']))
         await sitDown(table)
