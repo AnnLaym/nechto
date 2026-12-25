@@ -26,8 +26,8 @@ const lightness = (color: string) => {
 describe('Рамка рубашек на столе: закрытые карты, колода, сброс', () => {
     const table = stylesOf('Table.vue')
     const card = stylesOf('Card.vue')
-    // Толщину и обрезку рубашки даёт одно общее правило: у закрытых карт, колоды и сброса рамка одной толщины.
-    // Краску каждое берёт из своего правила.
+    // Вид рамки и обрезку рубашки даёт одно общее правило. Толщину и краску каждое берёт из своего правила: закрытая карта —
+    // как карты на столе, колода и сброс — тонкая и приглушённая.
     const shared = rules(table).filter((rule) => rule.selectors.includes('.face-down-card') && rule.selectors.includes('.pile'))
     const frame = shared[0]?.body ?? ''
     const faceDown = declarations(table, '.face-down-card')
@@ -37,11 +37,13 @@ describe('Рамка рубашек на столе: закрытые карты
         expect(shared).toHaveLength(1)
     })
 
-    it('рамка — сплошной бордер той же толщины, что у карт, лежащих на столе', () => {
+    it('рамка сплошная: закрытая карта — той же толщины, что у карт на столе, колода и сброс — тонкая, в пиксель', () => {
         // у карты рамка — это фон под отступом вокруг картинки
         const thickness = value(declarations(card, '.table-card:not(.zoomed)'), 'padding')
         expect(thickness).toBe('3px')
-        expect(value(frame, 'border')).toBe(`${thickness} solid`)
+        expect(value(frame, 'border-style')).toBe('solid')
+        expect(value(faceDown, 'border-width')).toBe(thickness)
+        expect(value(pile, 'border-width')).toBe('1px')
     })
 
     it('рамка — бордер, а не цвет под отступом: цвет срезался бы вместе с рубашкой', () => {
@@ -65,8 +67,10 @@ describe('Рамка рубашек на столе: закрытые карты
         expect(value(faceDown, 'border-color')).toBe(paint)
     })
 
-    it('колода и сброс — в светлой рамке: тёмная рубашка в чёрной рамке сливается с тёмным столом', () => {
-        // светлой считается светлее середины между чёрным и белым
-        expect(lightness(value(pile, 'border-color'))).toBeGreaterThan(0.5)
+    it('колода и сброс — в приглушённой серой рамке: светлее тёмного стола, но не белая', () => {
+        // серой считается светлее трети и темнее середины между чёрным и белым
+        const paint = lightness(value(pile, 'border-color'))
+        expect(paint).toBeGreaterThan(0.3)
+        expect(paint).toBeLessThan(0.5)
     })
 })
