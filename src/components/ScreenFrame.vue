@@ -18,10 +18,9 @@
     .top {
         display: flex;
         justify-content: space-between;
-        flex-basis: 100px !important;
         background-image: url(./img/2.png);
-        background-repeat: repeat-x !important;
-        max-width: 100% !important;
+        background-repeat: repeat-x;
+        max-width: 100%;
     }
 
     .top-left {
@@ -67,6 +66,11 @@
         display: flex;
         flex: 1;
         justify-content: space-between;
+    }
+
+    /* Верхняя полоса делит высоту иначе, чем остальные: её основа — сто пикселей, а не доля. */
+    .root > .top {
+        flex-basis: 100px;
     }
 
     .root > * > * {

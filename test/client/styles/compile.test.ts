@@ -322,6 +322,41 @@ describe('Общие таблицы', () => {
     })
 })
 
+// Объявления со знаком важности: файл, селектор и свойство.
+function forcedDecls(css: string, file: string): string[] {
+    const root = compileStyle({ source: css, filename: file, id: 'data-v-check' }).rawResult?.root
+    const found: string[] = []
+    root?.walkDecls((decl) => {
+        const selector = (decl.parent as { selector?: string }).selector ?? ''
+        if (decl.important) found.push(`${file}: ${selector} { ${decl.prop} }`)
+    })
+    return found
+}
+
+describe('Знак важности', () => {
+    it('со знаком важности — только то, что перебивает знак или встроенный стиль оболочки', () => {
+        // Знак важности выводит объявление из каскада: любую следующую правку оно встречает не порядком таблиц и
+        // специфичностью, а молчаливой победой там, где правило должно было уступить. Внутри игры споры решает
+        // каскад; знак нужен лишь там, где игра перебивает оболочку платформы — её собственный знак или её
+        // встроенный стиль.
+        const forced = styleSources().flatMap((style) => forcedDecls(style.css, style.file))
+        // разбор находит знак в объявлении и внутри условия, а слово в комментарии не считает: иначе пустой список
+        // ниже ничего не доказывал бы
+        expect(forcedDecls('/* top: 0 !important */ .a { top: 1px !important; left: 0 } @media print { .b { color: red !important } }', 'x.css')).toEqual([
+            'x.css: .a { top }',
+            'x.css: .b { color }',
+        ])
+        // четыре объявления перебивают оболочку платформы: ореол говорящего — её собственный знак; цвет фона тела —
+        // фоновую картинку комнаты, уровни окна и подложки — встроенные уровни её библиотеки окон
+        expect(forced).toEqual([
+            'platform.css: .popup_modals { z-index }',
+            'platform.css: .modal_backdrop { z-index }',
+            'style.css: body.dark-theme { background-color }',
+            'style.css: .user-audio-marker.speaking { box-shadow }',
+        ])
+    })
+})
+
 // Таблица шрифтов: описания шрифтов, которые игра загружает сама.
 const FONTS = join(SHARED, 'fonts.css')
 // Семейства, которые игра не загружает: системная строка базы (Inter — если установлен, дальше запасные) и inherit.

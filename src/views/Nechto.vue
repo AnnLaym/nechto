@@ -174,7 +174,7 @@
     }
 
     .timer-popup {
-        background-color: #161816 !important;
+        background-color: #161816;
         position: fixed;
         bottom: 48px;
         right: 0;
@@ -194,7 +194,7 @@
     }
 
     .promo-popup {
-        background-color: #161816 !important;
+        background-color: #161816;
         position: fixed;
         bottom: 48px;
         right: 0;

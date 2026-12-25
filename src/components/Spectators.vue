@@ -31,15 +31,14 @@
     .speki {
         display: inline-block;
         height: 28px;
-        padding: 4px 6px !important;
+        padding: 4px 6px;
         cursor: pointer;
         justify-content: center;
-        background: #363739;
+        background: var(--surface-card);
         user-select: none;
         white-space: nowrap;
         font-size: 16px;
         box-shadow: none;
-        background-color: var(--surface-card) !important;
     }
 
     .section {

@@ -89,7 +89,7 @@
     /* Описание приближённой карты и предпросмотра — плотным шрифтом, чтобы длинный текст помещался. */
     .zoomed .opisanie,
     .preview .opisanie {
-        font-family: 'Heading Pro Light' !important;
+        font-family: 'Heading Pro Light';
         font-size: 10px;
     }
 
@@ -111,7 +111,7 @@
     }
 
     .nameLog {
-        font-family: 'Montserrat' !important;
+        font-family: 'Montserrat';
         font-size: 16px;
         padding: 0px;
         margin: 0px;
@@ -130,7 +130,7 @@
 
     .card.vLoge.zoomed {
         z-index: 100;
-        font-family: 'Heading Pro Light' !important;
+        font-family: 'Heading Pro Light';
         font-size: 10px;
         color: white;
     }

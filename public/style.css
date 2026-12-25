@@ -11,13 +11,15 @@ body {
 
 /* Тело страницы в тёмной схеме: цвет текста, отступ сверху и фон с узором. */
 body.dark-theme {
-    background-color: #161816 !important;
     color: var(--text-color);
     padding-top: 10px;
     place-items: start;
     background: url(img/phone.png);
     background-size: contain;
     background-repeat: repeat;
+    /* Со знаком важности: оболочка платформы задаёт комнате фоновую картинку встроенным стилем тела, и без знака
+       картинка сбрасывала бы цвет под собой. */
+    background-color: #161816 !important;
 }
 
 /* Ссылки. */
@@ -63,13 +65,9 @@ a {
     color: #fcfcfc;
 }
 
-/* Окна оболочки: кнопки в них — основная и второстепенная. */
+/* Окна оболочки: основная кнопка — цвет игры, остальные оболочка красит сама. */
 .popup_modals .modal_buttons .btn.btn_pmry {
-    background-color: #8dbf68 !important;
-}
-
-.popup_modals .modal_buttons .btn.btn_sdry {
-    background-color: #7f8c8d !important;
+    background-color: #8dbf68;
 }
 
 /* Панели комнаты: меню и окна поверх неё. */
@@ -91,7 +89,7 @@ a {
     background: #4c4c4c;
 }
 
-/* Значок говорящего рядом с именем игрока. */
+/* Значок говорящего рядом с именем игрока. Ореол — со знаком важности: такой же знак стоит у ореола оболочки. */
 .user-audio-marker.speaking {
     box-shadow: 0 0 0 2px #9ccc65 !important;
 }
