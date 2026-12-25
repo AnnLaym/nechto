@@ -23,7 +23,51 @@ const marks = (screen: Screen, name: string) =>
         .map((image) => image.attributes('src'))
 const seatOf = (screen: Screen, name: string) => screen.seatOf(name)
 
+// Включить промокарту через меню хоста.
+async function enablePromo(screen: Screen, name: string) {
+    await screen.clickIcon('library_add')
+    const button = screen.wrapper.get('.promo-popup').findAll('.card-btn').find((item) => item.text() === name)
+    if (!button) throw new Error(`промокарты «${name}» нет в меню`)
+    await button.trigger('click')
+}
+
 describe('Сквозные: карты через экран', () => {
+    it('«Динамит» через экран: цель — вторая с обеих сторон, инициатор выбирает, через кого летит бросок, цель соглашается на смерть', async () => {
+        const table = await openTable(4, deckOf(['dynamite', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        await enablePromo(p1, 'Динамит')
+        await sitDown(table)
+        // Дверь между p1 и его соседом по часовой стоит с начала партии: в настоящей игре её ставит карта.
+        table.game.room.dveri.push(0)
+
+        await p1.clickButton('взять карту')
+        await p1.clickHand('dynamite')
+        await seatOf(p1, 'p3').trigger('click')
+        await p1.clickButton('сыграть')
+
+        expect(table.view('p1').dveriClient[0].next).toBe(true)
+        expect(p1.buttons()).toEqual(expect.arrayContaining(['кинуть налево', 'кинуть направо']))
+        expect(p1.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
+        // цель ждёт, пока идёт выбор; у остальных кнопок выбора нет
+        expect(p3.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
+        expect(p3.buttons()).not.toContain('пас')
+        expect(p2.buttons()).not.toContain('кинуть налево')
+
+        await p1.clickButton('кинуть налево')
+
+        expect(table.game.room.dveri).toEqual([])
+        expect(table.view('p1').dveriClient[0].next).toBe(false)
+        expect(p1.buttons()).not.toContain('кинуть налево')
+        expect(p3.hint()).toContain('p3 соглашается на смерть')
+        await p3.clickButton('пас')
+
+        expect(table.hand('p3')).toEqual([])
+        expect(marks(p1, 'p3')).toEqual(['/nechto/img/dead.png'])
+        expect(table.view('p1').phase).toBe(3)
+    })
+
     it('Нечто передаёт «Заражение» через экран: у соседа появился значок заражённого', async () => {
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)

@@ -14,12 +14,12 @@ const HANDS = {
 }
 const DECK = ['podozrenie', 'viski', 'glyadiPoStoronam', 'karantin', 'analiz', 'mimo']
 // Партия на шестерых с включёнными промокартами, ход p1 дошёл до розыгрыша.
-const atPlay = ({ hands = {}, roles, count = 6 } = {}) => {
+const atPlay = ({ hands = {}, roles, count = 6, direction } = {}) => {
     const h = createGame()
     h.table(players(count))
     h.act('p1', 'set-promo', true, true, true)
     h.start()
-    h.fresh({ hands: { ...HANDS, ...hands }, roles, deck: DECK })
+    h.fresh({ hands: { ...HANDS, ...hands }, roles, deck: DECK, direction })
     h.toPlay()
     return h
 }
@@ -31,6 +31,16 @@ const kill = (h, ...users) => {
         h.game.state.umerChelovekom.push(slot)
     }
 }
+
+// Четверо в игре: для p1 цель «Динамита» p3 — второй игрок и слева, и справа. Бросок доходит через p2 или через p4.
+// Направление хода задаёт тест: слева и справа — стороны стола, от направления они не зависят.
+const DIRECTIONS = ['cw', 'ccw']
+const atFour = (direction) => {
+    const h = atPlay({ hands: { p1: ['dynamite', 'topor', 'viski', 'analiz'] }, count: 8, direction })
+    kill(h, 'p5', 'p6', 'p7', 'p8')
+    return h
+}
+const doorCardsInDiscard = (h) => h.discardIds().filter(id => id === 'zakolchennayDver').length
 
 test('«Лавкрафт»: игрок видит руку любого выбранного, тот его руку не видит; после подтверждения идёт обмен', () => {
     const h = atPlay({ hands: { p1: ['lovecraft', 'topor', 'viski', 'analiz'] } })
@@ -93,6 +103,92 @@ test('«Динамит» при трёх выживших: цель — любо
     h.ok('p3')
     assert.equal(h.isAlive('p3'), false)
     assert.equal(h.discardIds().includes('zakolchennayDver'), true)
+})
+
+test('«Динамит»: цель — второй с обеих сторон, дверей нет — бросок наугад, без выбора', () => {
+    for (const direction of DIRECTIONS) {
+        const h = atFour(direction)
+        h.play('p1', 'dynamite', 'p3')
+        assert.equal(h.common().dynamiteChoice, null, direction)
+        assert.equal(h.common().waitMoveSlot, h.slot('p3'), direction)
+        assert.equal(doorCardsInDiscard(h), 0, direction)
+        h.ok('p3')
+        assert.equal(h.isAlive('p3'), false, direction)
+        assert.equal(h.common().phase, 3, direction)
+    }
+})
+
+test('«Динамит»: цель — второй с обеих сторон, на пути есть дверь — инициатор выбирает, через кого летит бросок', () => {
+    for (const direction of DIRECTIONS) {
+        const h = atFour(direction)
+        h.door('p1', 'p2')
+        h.play('p1', 'dynamite', 'p3')
+        // выбор открыт: ход остаётся у инициатора, дверь ещё стоит, цель жива
+        assert.deepEqual(h.common().dynamiteChoice, { left: h.slot('p2'), right: h.slot('p4') }, direction)
+        assert.equal(h.common().waitMoveSlot, h.slot('p1'), direction)
+        assert.equal(h.hasDoor('p1', 'p2'), true, direction)
+        assert.equal(doorCardsInDiscard(h), 0, direction)
+
+        h.act('p1', 'throw-dynamite', h.slot('p2'))
+        assert.equal(h.common().dynamiteChoice, null, direction)
+        assert.equal(h.hasDoor('p1', 'p2'), false, direction)
+        assert.equal(doorCardsInDiscard(h), 1, direction)
+        // дверь снесена — цель отвечает как обычно
+        assert.equal(h.common().waitMoveSlot, h.slot('p3'), direction)
+        assert.equal(h.isAlive('p3'), true, direction)
+        h.ok('p3')
+        assert.equal(h.isAlive('p3'), false, direction)
+        assert.equal(h.common().phase, 3, direction)
+    }
+})
+
+test('«Динамит»: сносятся двери только на выбранном пути', () => {
+    const h = atFour()
+    h.door('p1', 'p2')
+    h.door('p2', 'p3')
+    h.door('p3', 'p4')
+    h.play('p1', 'dynamite', 'p3')
+    h.act('p1', 'throw-dynamite', h.slot('p4'))
+    assert.equal(h.hasDoor('p3', 'p4'), false)
+    assert.equal(h.hasDoor('p1', 'p2'), true)
+    assert.equal(h.hasDoor('p2', 'p3'), true)
+    assert.equal(doorCardsInDiscard(h), 1)
+})
+
+test('«Динамит»: пока инициатор выбирает сторону, пас цели не принимается', () => {
+    const h = atFour()
+    h.door('p1', 'p2')
+    h.play('p1', 'dynamite', 'p3')
+    h.unchanged('p3', 'resolve-pass-action')
+    assert.equal(h.isAlive('p3'), true)
+    assert.equal(h.hasDoor('p1', 'p2'), true)
+})
+
+test('«Динамит»: сторону выбирает только инициатор, только соседа и только пока выбор открыт', () => {
+    const h = atFour()
+    h.door('p1', 'p2')
+    // выбора ещё нет
+    h.unchanged('p1', 'throw-dynamite', h.slot('p2'))
+    h.play('p1', 'dynamite', 'p3')
+    // не инициатор
+    h.unchanged('p2', 'throw-dynamite', h.slot('p2'))
+    h.unchanged('p3', 'throw-dynamite', h.slot('p2'))
+    // не сосед: цель и пустое место
+    h.unchanged('p1', 'throw-dynamite', h.slot('p3'))
+    h.unchanged('p1', 'throw-dynamite', h.slot('p5'))
+    // выбор закрыт
+    h.act('p1', 'throw-dynamite', h.slot('p2'))
+    h.unchanged('p1', 'throw-dynamite', h.slot('p4'))
+    assert.equal(doorCardsInDiscard(h), 1)
+})
+
+test('«Динамит»: остановка партии закрывает выбор стороны', () => {
+    const h = atFour()
+    h.door('p1', 'p2')
+    h.play('p1', 'dynamite', 'p3')
+    h.act('p1', 'abort-game')
+    assert.equal(h.common().dynamiteChoice, null)
+    assert.equal(h.common().phase, 0)
 })
 
 test('Промокарты не действуют на цель на карантине', () => {

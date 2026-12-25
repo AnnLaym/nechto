@@ -46,6 +46,31 @@ test('Таймер: цель «Некрономикона» и «Динамит�
     assert.equal(dynamite.isAlive('p3'), false)
 })
 
+test('Таймер: инициатор не выбрал, куда кинуть «Динамит», — бросок наугад, цель отвечает дальше', () => {
+    const h = createGame().table(players(4))
+    h.act('p1', 'set-promo', false, false, true)
+    h.start()
+    // Четверо в игре: цель «Динамита» — второй с обеих сторон, на обоих путях стоят двери.
+    h.fresh({ hands: { p1: ['dynamite', 'topor', 'viski', 'analiz'] }, deck: DECK })
+    h.toPlay()
+    h.door('p1', 'p2')
+    h.door('p3', 'p4')
+    h.play('p1', 'dynamite', 'p3')
+    // на выбор стороны — большой таймер хода
+    assert.equal(h.common().fullTimer, 35000)
+    h.tick(35000)
+    // наугад: в тестах «случайный» выбор берёт первое из двух — бросок через левого соседа
+    assert.equal(h.common().dynamiteChoice, null)
+    assert.equal(h.hasDoor('p1', 'p2'), false)
+    assert.equal(h.hasDoor('p3', 'p4'), true)
+    // цель жива и получила свой таймер
+    assert.equal(h.isAlive('p3'), true)
+    assert.equal(h.common().waitMoveSlot, h.slot('p3'))
+    h.tick(35000)
+    assert.equal(h.isAlive('p3'), false)
+    assert.equal(h.common().phase, 3)
+})
+
 test('Таймер: цель пересадки не успела — пересадка проходит', () => {
     const swap = afterPlay({ card: 'menyaemsyaMestami', hand: ['topor', 'viski', 'analiz'] })
     swap.tick(35000)

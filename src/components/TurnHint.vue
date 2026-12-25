@@ -11,7 +11,8 @@
                     (state.phase === 2 && state.currentPanika && state.currentPanika?.id !== 'davaiDrujit') ||
                     (state.phase === 2 && state.action === 'soblazn' && !state.isObmenReady) ||
                     (state.phase === 2 && (state.action === 'analiz' || state.action === 'viski' || state.action === 'lovecraft')) ||
-                    (state.phase === 2 && state.currentPanika?.id === 'davaiDrujit' && !state.isObmenReady)
+                    (state.phase === 2 && state.currentPanika?.id === 'davaiDrujit' && !state.isObmenReady) ||
+                    (state.phase === 2 && state.action === 'dynamite' && !!state.dynamiteChoice)
                 "
                 :src="avatarUrl(state.playerSlots[state.currentPlayer!]!)"
                 class="otdelnii" />
@@ -22,7 +23,8 @@
                     (state.phase === 2 && state.action === 'soblazn' && state.isObmenReady) ||
                     (state.phase === 2 && state.currentPanika?.id === 'davaiDrujit' && state.isObmenReady) ||
                     state.action === 'strah' ||
-                    (state.phase === 2 && (state.action === 'ognemet' || state.action === 'necronomicon' || state.action === 'dynamite'))
+                    (state.phase === 2 &&
+                        (state.action === 'ognemet' || state.action === 'necronomicon' || (state.action === 'dynamite' && !state.dynamiteChoice)))
                 "
                 :src="avatarUrl(state.playerSlots[state.target!]!)"
                 class="otdelnii" />
@@ -140,7 +142,15 @@
                 &nbsp;
                 {{ getHintText('сгореть') }}
             </div>
-            <div v-if="state.phase === 2 && (state.action === 'necronomicon' || state.action === 'dynamite')" class="popitka">
+            <!-- Пока инициатор «Динамита» выбирает сторону, показан он; цель — второй и слева, и справа — ждёт. -->
+            <div v-if="state.phase === 2 && state.action === 'dynamite' && !!state.dynamiteChoice" class="popitka">
+                <div class="current hueer nick">
+                    {{ playerNameAt(state.currentPlayer) }}
+                </div>
+                &nbsp;
+                {{ getHintText('выбирает, куда кинуть «Динамит»') }}
+            </div>
+            <div v-if="state.phase === 2 && (state.action === 'necronomicon' || (state.action === 'dynamite' && !state.dynamiteChoice))" class="popitka">
                 <div class="current hueer nick">
                     {{ playerNameAt(state.target) }}
                 </div>

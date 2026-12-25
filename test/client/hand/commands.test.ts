@@ -185,6 +185,37 @@ describe('Кнопки-ответы', () => {
     })
 })
 
+describe('«Динамит»: выбор стороны', () => {
+    // Цель — второй и слева, и справа: инициатор решает, через кого из соседов полетит бросок.
+    const choosing = { ...myTurn, target: 2, action: 'dynamite', dynamiteChoice: { left: 1, right: 3 } }
+
+    it('инициатору две кнопки — кинуть налево и кинуть направо; каждая шлёт своего соседа, пока выбор не открыт — кнопок нет', async () => {
+        const me = await openScreen()
+        await me.state({ ...choosing, dynamiteChoice: null })
+        expect(me.buttons()).not.toContain('кинуть налево')
+        await me.state(choosing)
+        await me.clickButton('кинуть налево')
+        await me.clickButton('кинуть направо')
+        expect(me.sent('throw-dynamite')).toEqual([[1], [3]])
+    })
+
+    it('кнопки выбора видны только инициатору', async () => {
+        const other = await openScreen('p2')
+        await other.state(choosing)
+        expect(other.buttons()).not.toContain('кинуть налево')
+        expect(other.buttons()).not.toContain('кинуть направо')
+    })
+
+    it('цель ждёт, пока идёт выбор: кнопки «пас» у неё нет, после выбора она появляется', async () => {
+        const target = await openScreen('p3')
+        await target.state(choosing)
+        expect(target.buttons()).not.toContain('пас')
+        await target.state({ dynamiteChoice: null })
+        await target.clickButton('пас')
+        expect(target.sent('resolve-pass-action')).toEqual([[]])
+    })
+})
+
 describe('Кнопки «Паники»', () => {
     const panic = (id: string, overrides: object = {}) => ({ ...myTurn, currentPanika: card(id, { type: 'panika' }), ...overrides })
 

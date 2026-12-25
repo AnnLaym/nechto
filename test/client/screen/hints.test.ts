@@ -46,6 +46,27 @@ describe('Подсказка: кто сейчас что должен сдела
         expect(screen.hint()).toContain('p3 соглашается на смерть')
     })
 
+    it('«Динамит»: пока инициатор выбирает сторону — его аватар и подсказка о выборе, после — цель решает, соглашаться ли на смерть', async () => {
+        const screen = await openScreen()
+        const avatars = window.commonRoom
+        const shownAvatars = () => screen.wrapper.findAll('.corner .avatar img').map((image) => image.attributes('src'))
+        // у игроков разные аватары — видно, чей показан
+        const playerAvatar = (user: string) => '/avatar/' + user + '.png'
+        avatars.getPlayerAvatarURL = playerAvatar
+        try {
+            await screen.state({ phase: 2, currentPlayer: 0, target: 2, action: 'dynamite', dynamiteChoice: { left: 1, right: 3 } })
+            expect(shownAvatars()).toEqual(['/avatar/p1.png'])
+            expect(screen.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
+            expect(screen.hint()).not.toContain('смерть')
+            // выбор сделан — цель решает, соглашаться ли на смерть
+            await screen.state({ dynamiteChoice: null })
+            expect(shownAvatars()).toEqual(['/avatar/p3.png'])
+            expect(screen.hint()).toContain('p3 соглашается на смерть')
+        } finally {
+            avatars.getPlayerAvatarURL = () => ''
+        }
+    })
+
     it('просмотры, пересадка, «Упорство», «Страх», «Виски»', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 2, currentPlayer: 0, target: 2, action: 'analiz' })

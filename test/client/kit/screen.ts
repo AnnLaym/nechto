@@ -35,6 +35,7 @@ export function roomState(overrides: object = {}) {
         target: null,
         vremyaPriznaniySlot: null,
         dveri: [],
+        dynamiteChoice: null,
         showAllHand: null,
         gameLog: [],
         smallTimer: 15,

@@ -62,6 +62,9 @@ export interface NechtoState {
     target: Slot | null
     vremyaPriznaniySlot: Slot | null
     dveri: Slot[]
+    // Открытый выбор стороны «Динамита»: цель — вторая с обеих сторон, инициатор решает, через кого полетит бросок —
+    // через соседа слева (по часовой стрелке) или справа. null — выбора нет.
+    dynamiteChoice: { left: Slot; right: Slot } | null
     showAllHand?: Card[]
     gameLog: {
         action?: string
@@ -188,6 +191,8 @@ export function createNechtoService() {
         offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
         resolvePassAction: () => socket.emit('resolve-pass-action'),
+        // Сторона броска «Динамита»: через какого соседа бросок летит в цель.
+        throwDynamite: (middle: Slot) => socket.emit('throw-dynamite', middle),
         // Событие всегда несёт пять аргументов: незаданные номера карт заменяются на null.
         panicAction: (index: number | null, target?: Slot | null, ...extra: (number | null)[]) => {
             const [first = null, second = null, third = null] = extra

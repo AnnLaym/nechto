@@ -835,6 +835,20 @@ const buttonLabels = {
             en: 'show cards',
         },
     },
+    'throwLeft': {
+        title: {
+            ru: 'кинуть налево',
+            ua: 'кинути ліворуч',
+            en: 'throw left',
+        },
+    },
+    'throwRight': {
+        title: {
+            ru: 'кинуть направо',
+            ua: 'кинути праворуч',
+            en: 'throw right',
+        },
+    },
     'bannerLine1': {
         title: {
             ru: 'Бета-версия игры Нечто',
@@ -1171,6 +1185,13 @@ const hintTexts: Record<string, ActionMetaData> = {
             ru: 'соглашается на смерть',
             ua: 'погоджується на смерть',
             en: 'agrees to die',
+        },
+    },
+    'выбирает, куда кинуть «Динамит»': {
+        log: {
+            ru: 'выбирает, куда кинуть «Динамит»',
+            ua: 'вибирає, куди кинути «Динаміт»',
+            en: 'is choosing where to throw the Dynamite',
         },
     },
     'для начала': {

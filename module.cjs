@@ -59,6 +59,9 @@ function init(wsServer, path) {
                 readyPlayers: {},
                 target: null,
                 dveri: [],
+                // Открытый выбор стороны «Динамита»: через кого из соседов бросок летит в цель —
+                // через того, кто слева (по часовой стрелке), или через того, кто справа. null — выбора нет.
+                dynamiteChoice: null,
                 showAllHand: null,
                 vremyaPriznaniySlot: null,
                 gameLog: [],
@@ -247,6 +250,7 @@ function init(wsServer, path) {
                 room.phase = 0
                 room.currentPanika = null
                 room.action = null
+                room.dynamiteChoice = null
                 room.target = null
                 room.showAllHand = null
                 room.vremyaPriznaniySlot = null
@@ -523,6 +527,16 @@ function init(wsServer, path) {
                     returnDoorToDiscard()
                 }
             }
+            // Бросок «Динамита» летит в цель через соседа middle: двери на этом пути снесены,
+            // дальше цель отвечает как обычно.
+            const throwDynamite = (middle) => {
+                removeDoor(middle, room.currentPlayer)
+                removeDoor(room.target, middle)
+                room.dynamiteChoice = null
+                room.waitMoveSlot = room.target
+                startTimer()
+                broadcast()
+            }
             // phase step
             const randomExchangeCardIndex = (slot, target) => {
                 target = target ?? room.target
@@ -556,7 +570,10 @@ function init(wsServer, path) {
                 return utils.shuffleArray(result)[0]
             }
             const resolvePassAction = () => {
-                if (room.phase === 1) {
+                if (room.dynamiteChoice) {
+                    // Инициатор не успел выбрать, куда кинуть «Динамит»: бросок наугад, цель отвечает дальше.
+                    throwDynamite(utils.shuffleArray(Object.values(room.dynamiteChoice))[0])
+                } else if (room.phase === 1) {
                     grabCard(true)
                 } else if (room.phase === 3 && room.action !== utils.cardsDeck.strah.id) {
                     if (room.isObmenReady) {
@@ -1377,7 +1394,24 @@ function init(wsServer, path) {
                             if ([prevPrevPlayer, nextNextPlayer].includes(target) && card.id === utils.cardsDeck.dynamite.id) {
                                 let middle
                                 if (prevPrevPlayer === nextNextPlayer) {
-                                    middle = utils.shuffleArray([prevPlayer, nextPlayer])[0] // TODO: дать выбор направления игроку?
+                                    // Цель — второй и слева, и справа. Через кого полетит бросок, решает инициатор,
+                                    // если на одном из путей есть дверь; без дверей путь ничего не меняет — бросок наугад.
+                                    const choices = { left: getNextPlayer(false, slot), right: getNextPlayer(true, slot) }
+                                    const hasDoorOnPath = Object.values(choices).some(
+                                        neighbour => !isDoorMissing(neighbour, slot) || !isDoorMissing(target, neighbour)
+                                    )
+                                    if (hasDoorOnPath) {
+                                        room.action = utils.cardsDeck.dynamite.id
+                                        room.target = target
+                                        room.waitMoveSlot = slot
+                                        room.dynamiteChoice = choices
+                                        discardPlayedCard()
+                                        logCard(target)
+                                        startTimer()
+                                        broadcast()
+                                        return
+                                    }
+                                    middle = utils.shuffleArray(Object.values(choices))[0]
                                 } else if (target === prevPrevPlayer) {
                                     middle = prevPlayer
                                 } else if (target === nextNextPlayer) {
@@ -1385,15 +1419,11 @@ function init(wsServer, path) {
                                 } else {
                                     endGameUnexpected()
                                 }
-                                removeDoor(middle, slot)
-                                removeDoor(target, middle)
                                 room.action = utils.cardsDeck.dynamite.id
                                 room.target = target
-                                room.waitMoveSlot = target
                                 discardPlayedCard()
                                 logCard(target)
-                                startTimer()
-                                broadcast()
+                                throwDynamite(middle)
                             }
                         } else {
                             if (card.id === utils.cardsDeck.uporstvo.id) {
@@ -1552,11 +1582,20 @@ function init(wsServer, path) {
                     }
                 },
                 'resolve-pass-action': (slot) => {
+                    // Пас цели «Динамита» не принимается, пока инициатор выбирает сторону броска: двери ещё не снесены.
                     if (
                         ([utils.cardsDeck.podozrenie.id, utils.cardsDeck.analiz.id, utils.cardsDeck.lovecraft.id].includes(room.action) && slot === room.currentPlayer)
-                        || slot === room.target || slot === room.vremyaPriznaniySlot
+                        || (slot === room.target && !room.dynamiteChoice)
+                        || slot === room.vremyaPriznaniySlot
                     ) {
                         resolvePassAction()
+                    }
+                },
+                'throw-dynamite': (slot, middle) => {
+                    // Сторону броска выбирает инициатор «Динамита»: только соседа и только пока выбор открыт.
+                    const sides = Object.values(room.dynamiteChoice ?? {})
+                    if (room.phase === 2 && slot === room.currentPlayer && sides.includes(middle)) {
+                        throwDynamite(middle)
                     }
                 },
                 'panic-action': (slot, target, index, index1, index2, index3) => {

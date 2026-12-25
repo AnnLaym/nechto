@@ -135,6 +135,7 @@
                 v-if="
                     state.phase === 2 &&
                     state.target === state.userSlot &&
+                    (state.action !== 'dynamite' || !state.dynamiteChoice) &&
                     (state.action === 'ognemet' ||
                         state.action === 'necronomicon' ||
                         state.action === 'dynamite' ||
@@ -145,6 +146,15 @@
                 @click="service.resolvePassAction()">
                 {{ getButtonLabel('pass') }}
             </div>
+            <!-- Цель «Динамита» — вторая и слева, и справа: инициатор выбирает, через кого полетит бросок. -->
+            <template v-if="dynamiteChoice">
+                <div class="knopka" @click="throwDynamite('left')">
+                    {{ getButtonLabel('throwLeft') }}
+                </div>
+                <div class="knopka" @click="throwDynamite('right')">
+                    {{ getButtonLabel('throwRight') }}
+                </div>
+            </template>
             <div
                 v-if="state.userSlot === state.vremyaPriznaniySlot && state.currentPanika?.id === 'vremyaPriznaniy' && state.showAllHand === null"
                 class="knopka"
@@ -338,6 +348,14 @@
     const hasDefenceCard = computed(() => state.value.cards?.some((card) => card.id === 'mimo' || card.id === 'netUjSpasibo' || card.id === 'strah'))
     const hasFireExtinguisher = computed(() => state.value.cards?.some((card) => card.id === 'nikakogoShahlika'))
     const hasRefusal = computed(() => state.value.cards?.some((card) => card.id === 'mneIZdesNePloha'))
+    // Открытый выбор стороны «Динамита» у инициатора: через кого из соседов полетит бросок.
+    const dynamiteChoice = computed(() =>
+        state.value.dynamiteChoice && state.value.currentPlayer === state.value.userSlot ? state.value.dynamiteChoice : null,
+    )
+    // Клик по кнопке выбора: если выбор уже закрыт, команда не шлётся.
+    function throwDynamite(side: 'left' | 'right') {
+        if (dynamiteChoice.value) service.throwDynamite(dynamiteChoice.value[side])
+    }
 
     const showOk = ref(false)
     // Кнопка «ок» появляется с задержкой в секунду, чтобы просмотр не закрыли случайным нажатием.
