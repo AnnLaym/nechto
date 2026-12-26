@@ -31,6 +31,11 @@
             <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="status-mark" />
             <img v-if="state.umerZarajennim?.includes(slot)" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
             <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="status-mark" />
+            <!-- Нажал «ок» на показ руки всем («Виски», «Уупс»): галочка держится, пока показ открыт. -->
+            <svg v-if="state.showAllHand?.length !== undefined && state.readyPlayers[slot]" class="seen-mark" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M10 15.2 6.8 12 5.4 13.4 10 18 18 10 16.6 8.6Z" />
+            </svg>
         </div>
     </div>
 </template>
@@ -92,6 +97,29 @@
     .avatar-frame:hover .status-mark {
         opacity: 0;
         pointer-events: none;
+    }
+
+    /* Галочка «нажал ок»: круг цвета включённой кнопки с тёмной галочкой. Размер — доля рамки, поэтому на узком
+       экране она уменьшается вместе с аватаром. Лежит поверх значков ролей и рамки таймера. */
+    .seen-mark {
+        position: absolute;
+        right: 5%;
+        bottom: 5%;
+        width: 30%;
+        height: 30%;
+        z-index: 2;
+        pointer-events: none;
+        filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+    }
+
+    .seen-mark circle {
+        fill: var(--primary-color);
+        stroke: var(--primary-color-text);
+        stroke-width: 1;
+    }
+
+    .seen-mark path {
+        fill: var(--primary-color-text);
     }
 
     .quarantine {

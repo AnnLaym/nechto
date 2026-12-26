@@ -191,6 +191,37 @@ describe('Кнопки-ответы', () => {
         expect(other.buttons()).not.toContain('ок')
     })
 
+    it('на «Уупс» кнопка «ок» у каждого живого: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
+        vi.useFakeTimers()
+        const shown = { ...myTurn, currentPanika: card('uups', { type: 'panika' }), showAllHand: HAND, readyPlayers: {} }
+        const me = await openScreen()
+        const other = await openScreen('p2')
+        await me.state(shown)
+        await other.state(shown)
+        expect(other.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
+        expect(me.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).toContain('ок')
+        expect(other.buttons()).toContain('ок')
+
+        await me.clickButton('ок')
+        expect(me.sent('confirm-view')).toEqual([[]])
+        expect(me.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у остальных на месте
+        await me.state({ readyPlayers: { 0: true } })
+        await other.state({ readyPlayers: { 0: true } })
+        expect(me.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).toContain('ок')
+
+        // показ закрыт — кнопки нет ни у кого
+        await other.state({ currentPanika: null, showAllHand: null, phase: 3 })
+        expect(other.buttons()).not.toContain('ок')
+    })
+
     it('на «Виски» кнопки «ок» нет у выбывшего и у зрителя', async () => {
         vi.useFakeTimers()
         const shown = { ...myTurn, action: 'viski', showAllHand: HAND, readyPlayers: {}, umerSlots: [1] }

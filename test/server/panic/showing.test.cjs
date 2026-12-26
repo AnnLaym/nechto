@@ -26,12 +26,71 @@ test('«Только между нами»: соседа можно выбрат
     assert.equal(h.view('p2').chekCards, null)
 })
 
-test('«Уупс»: руку видят все; показ держится, пока не выйдет время', () => {
+test('«Уупс»: руку видят все', () => {
     const h = atPanic('uups', { hands: { p1: ['topor', 'viski', 'analiz', 'mimo'] } })
     h.panic('p1')
     assert.deepEqual(h.common().showAllHand.map(item => item.id), ['topor', 'viski', 'analiz', 'mimo'])
     assert.deepEqual(h.last('p3', 'state').showAllHand.map(item => item.id), ['topor', 'viski', 'analiz', 'mimo'])
     assert.equal(h.common().fullTimer, 15000)
+})
+
+test('«Уупс»: показ закрывается, как только «ок» нажмут все живые, и сразу идёт обмен', () => {
+    const h = atPanic('uups', { hands: { p1: ['topor', 'viski', 'analiz', 'mimo'] } })
+    h.panic('p1')
+    for (const user of ['p1', 'p2', 'p3']) {
+        h.seen(user)
+        assert.equal(h.common().showAllHand.length, 4, user)
+        assert.equal(h.common().phase, 2, user)
+    }
+    h.seen('p4')
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().currentPanika, null)
+    assert.equal(h.common().phase, 3)
+})
+
+test('«Уупс»: нажали не все — показ закрывается сам, когда выйдет время', () => {
+    const h = atPanic('uups')
+    h.panic('p1')
+    h.seen('p2')
+    h.seen('p3')
+    h.tick(15000)
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().currentPanika, null)
+    assert.equal(h.common().phase, 3)
+})
+
+test('«Уупс»: подтверждение ждёт только от живого игрока, один раз и только пока показ открыт', () => {
+    const h = atPanic('uups')
+    // показа нет — команда ничего не делает
+    h.unchanged('p1', 'confirm-view')
+    h.panic('p1')
+    // зритель и выбывший не считаются
+    h.watch('s1')
+    h.unchanged('s1', 'confirm-view')
+    const dead = h.slot('p4')
+    delete h.game.state.playerHand[dead]
+    h.game.state.umerChelovekom.push(dead)
+    h.unchanged('p4', 'confirm-view')
+    assert.equal(h.common().showAllHand.length, 4)
+    // кто уже нажал, второй раз ничего не меняет
+    h.seen('p2')
+    h.unchanged('p2', 'confirm-view')
+    assert.equal(h.common().showAllHand.length, 4)
+    // выбывшего не ждут: трое живых нажали — показ закрыт
+    h.seen('p1')
+    h.seen('p3')
+    assert.equal(h.common().phase, 3)
+    // показ закрыт — подтверждение больше ничего не делает
+    h.unchanged('p1', 'confirm-view')
+})
+
+test('«Уупс»: готовность с прошлого показа не считается', () => {
+    const h = atPanic('uups')
+    h.game.room.readyPlayers = { 0: true, 1: true, 2: true, 3: true }
+    h.panic('p1')
+    assert.deepEqual(h.common().readyPlayers, {})
+    h.seen('p2')
+    assert.equal(h.common().showAllHand.length, 4)
 })
 
 test('«Время признаний»: игроки по кругу показывают карты или пасуют, после полного круга идёт обмен', () => {

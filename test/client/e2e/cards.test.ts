@@ -99,6 +99,45 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
     })
 
+    it('«Уупс» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен; нажавшие помечены галочкой', async () => {
+        // p1 берёт «Уупс» семнадцатой картой колоды: шестнадцать уходят в стартовые руки.
+        const quiet = ['analiz', 'topor', 'viski', 'strah']
+        const table = await openTable(4, deckOf([...quiet, ...quiet, ...quiet, ...quiet, 'uups', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        const p4 = table.screens.p4
+        // Галочка «нажал ок» на месте игрока.
+        const seen = (screen: Screen, name: string) => screen.seatOf(name).findAll('.seen-mark').length
+
+        await p1.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('uups')
+        // p1 показывает руку; кнопку показа нажимаем командой напрямую — здесь проверяется «ок».
+        table.act('p1', 'panic-action')
+        await table.tick(0)
+        expect(p2.shownIds()).toEqual(p1.handIds())
+        expect(table.view('p2').fullTimer).toBe(15000)
+        await table.tick(1100)
+        expect(p2.buttons()).toContain('ок')
+        expect(seen(p2, 'p1')).toBe(0)
+
+        // нажали не все — показ держится, у нажавших кнопки больше нет и их места помечены
+        for (const user of [p1, p2, p3]) {
+            await user.clickButton('ок')
+            expect(user.buttons()).not.toContain('ок')
+            expect(p4.shownIds()).toHaveLength(4)
+            expect(seen(p4, user.user)).toBe(1)
+        }
+        expect(seen(p4, 'p4')).toBe(0)
+        await p4.clickButton('ок')
+
+        expect(p4.shownIds()).toEqual([])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p4.hint()).toContain('p1 выбирает карту для обмена с p2')
+        for (const name of ['p1', 'p2', 'p3', 'p4']) expect(seen(p4, name), name).toBe(0)
+    })
+
     it('Нечто передаёт «Заражение» через экран: у соседа появился значок заражённого', async () => {
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)

@@ -356,22 +356,18 @@
         if (dynamiteChoice.value) service.throwDynamite(dynamiteChoice.value[side])
     }
 
-    // «Виски»: руку показывают всем, «ок» нажимает каждый живой, кто ещё не нажал.
+    // «Виски» и «Уупс»: руку показывают всем, «ок» нажимает каждый живой, кто ещё не нажал.
     // Своё место за столом игрок узнаёт из первого сообщения от сервера: до него кнопки нет.
-    const shouldConfirmViski = computed(() => {
+    const isSharedShow = computed(
+        () => Boolean(state.value.showAllHand) && (state.value.action === 'viski' || state.value.currentPanika?.id === 'uups'),
+    )
+    const shouldConfirmView = computed(() => {
         const me = state.value.userSlot ?? null
-        return (
-            me !== null &&
-            state.value.phase === 2 &&
-            state.value.action === 'viski' &&
-            Boolean(state.value.showAllHand) &&
-            !state.value.umerSlots?.includes(me) &&
-            !state.value.readyPlayers[me]
-        )
+        return me !== null && state.value.phase === 2 && isSharedShow.value && !state.value.umerSlots?.includes(me) && !state.value.readyPlayers[me]
     })
-    // «Ок» закрывает просмотр. На «Виски» его нажимает каждый: показ закроется, когда нажмут все живые.
+    // «Ок» закрывает просмотр. На общем показе его нажимает каждый: показ закроется, когда нажмут все живые.
     function okClick() {
-        if (shouldConfirmViski.value) service.confirmView()
+        if (shouldConfirmView.value) service.confirmView()
         else service.resolvePassAction()
     }
 
@@ -381,7 +377,7 @@
     // поэтому условие проверяется и в первый раз.
     const shouldShowOk = computed(
         () =>
-            shouldConfirmViski.value ||
+            shouldConfirmView.value ||
             Boolean(
                 (state.value.userSlot === state.value.currentPlayer &&
                     state.value.chekCards?.length &&

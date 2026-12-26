@@ -1151,6 +1151,8 @@ function init(wsServer, path) {
             }
             const uupsPanika = () => {
                 room.showAllHand = state.playerHand[room.currentPlayer]
+                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                room.readyPlayers = {}
                 startTimer()
                 broadcast()
             }
@@ -1677,9 +1679,10 @@ function init(wsServer, path) {
                     }
                 },
                 'confirm-view': (slot) => {
-                    // «Ок» на показ всем нажимает каждый живой игрок один раз; последний закрывает показ,
-                    // и обмен начинается, не дожидаясь таймера.
-                    if (room.phase === 2 && room.action === utils.cardsDeck.viski.id && room.showAllHand && state.playerHand[slot] && !room.readyPlayers[slot]) {
+                    // «Ок» на показ всем («Виски», «Уупс») нажимает каждый живой игрок один раз; последний
+                    // закрывает показ, и обмен начинается, не дожидаясь таймера.
+                    const isSharedShow = room.action === utils.cardsDeck.viski.id || room.currentPanika?.id === utils.cardsDeck.uups.id
+                    if (room.phase === 2 && isSharedShow && room.showAllHand && state.playerHand[slot] && !room.readyPlayers[slot]) {
                         room.readyPlayers[slot] = true
                         if (isAllPlayersReady()) {
                             room.showAllHand = null
