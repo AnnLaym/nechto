@@ -1253,9 +1253,13 @@ function init(wsServer, path) {
                 }
             }
             const svidanieVSlepuyuPanika = (slot, index) => {
+                const handSize = state.playerHand[slot].length
                 drawToHand(slot)
                 state.deck.unshift(getHandCard(slot, index))
                 state.playerHand[slot].splice(index, 1)
+                // Взятая из колоды карта ложится в конец руки; когда отданная ушла, она остаётся последней.
+                // Брать было нечего — рука только уменьшилась, отмечать нечего.
+                if (state.playerHand[slot].length === handSize) noteReceivedCards([[slot, handSize - 1]])
                 room.currentPanika = null
                 endRound()
             }

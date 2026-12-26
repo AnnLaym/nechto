@@ -162,3 +162,43 @@ test('«Цепная реакция»: у каждого отмечена при
         assert.equal(h.hand(user)[3], received[user], user)
     }
 })
+
+test('«Свидание вслепую»: взятая из колоды карта отмечена пришедшей — она последняя в руке', () => {
+    const h = atPanic('svidanieVSlepuyu', { deck: ['analiz'] })
+    h.panic('p1', { index: 0 })
+    assert.deepEqual(h.hand('p1'), ['analiz', 'topor', 'viski', 'analiz'])
+    assert.deepEqual(h.view('p1').receivedCard, { index: 3, exchange: 1 })
+    assert.equal(h.hand('p1')[3], 'analiz')
+    assert.equal(h.view('p2').receivedCard, null)
+})
+
+test('Таймер: «Свидание вслепую» — карта, взятая за молчуна сервером, отмечена пришедшей', () => {
+    const h = atPanic('svidanieVSlepuyu', { deck: ['analiz'] })
+    h.tick(35000)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 3, exchange: 1 })
+    assert.equal(h.hand('p1')[3], 'analiz')
+})
+
+test('«Свидание вслепую»: взять из колоды нечего — рука только уменьшилась, и ни одна её карта не отмечена', () => {
+    const h = atPanic('svidanieVSlepuyu')
+    h.deck([]).discard([])
+    h.panic('p1', { index: 0 })
+    assert.deepEqual(h.hand('p1'), ['analiz', 'topor', 'viski'])
+    assert.equal(h.view('p1').receivedCard, null)
+})
+
+test('«Раз, два»: после пересадки обмен идёт как обычный — у обоих отмечена пришедшая карта', () => {
+    const h = atPanic('razDva')
+    h.panic('p1', { target: 'p4' })
+    assert.equal(h.common().currentPanika, null)
+    assert.equal(h.common().phase, 3)
+    const neighbour = h.userAt(h.common().target)
+    // пока идёт обмен, выбирающим отметка не нужна
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.equal(h.view(neighbour).receivedCard, null)
+    h.put('p1', 'analiz')
+    h.answer(neighbour, 'karantin')
+    assert.equal(h.hand('p1')[1], 'karantin')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
+    assert.deepEqual(h.view(neighbour).receivedCard, { index: 1, exchange: 1 })
+})
