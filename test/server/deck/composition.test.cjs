@@ -111,12 +111,12 @@ test('Колода: промокарты по умолчанию выключе�
     assert.deepEqual(actual, tally(deck(6, OFF, {})))
 })
 
-test('Тестовая колода: 24 немые карты вперемешку, затем «Анализ», «Нечто» и четыре «Заражения» с картинками', () => {
+test('Тестовая колода: 32 карты вперемешку — по восемь «Динамит», «Заражение», «Топор» и «Заколоченная дверь», — затем «Анализ», «Нечто» и четыре «Заражения» с картинками', () => {
     const cards = utils.createDeck(5, true, OFF, true)
-    assert.equal(cards.length, 30)
-    assert.deepEqual(tally(cards.slice(0, 24)), { podozrenie: 8, lovecraft: 8, necronomicon: 8 })
-    assert.deepEqual(cards.slice(24).map(item => item.id), ['analiz', 'nechto', 'zarajenie', 'zarajenie', 'zarajenie', 'zarajenie'])
-    assert.deepEqual(cards.slice(26).map(item => item.zNumber), [0, 1, 2, 3])
+    assert.equal(cards.length, 38)
+    assert.deepEqual(tally(cards.slice(0, 32)), { dynamite: 8, zarajenie: 8, topor: 8, zakolchennayDver: 8 })
+    assert.deepEqual(cards.slice(32).map(item => item.id), ['analiz', 'nechto', 'zarajenie', 'zarajenie', 'zarajenie', 'zarajenie'])
+    assert.deepEqual(cards.slice(34).map(item => item.zNumber), [0, 1, 2, 3])
     // Число игроков и промокарты на тестовую колоду не влияют.
     assert.deepEqual(tally(utils.createDeck(12, false, ON, true)), tally(cards))
 })

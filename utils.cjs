@@ -202,13 +202,15 @@ const pictureSequence = (pictures, count) => {
     return sequence.slice(0, count)
 }
 
-// Тестовая колода: 24 немые карты вперемешку, затем «Анализ», «Нечто» и четыре «Заражения».
-// От числа игроков и промокарт не зависит: в стартовые руки уходят только немые карты.
+// Тестовая колода: 32 карты вперемешку — по восемь «Динамит», «Заражение», «Топор» и «Заколоченная дверь», —
+// затем «Анализ», «Нечто» и четыре «Заражения» с картинками. От числа игроков и промокарт не зависит.
+// В стартовые руки уходят карты из перемешанной части, «Заражение» в том числе.
 const createTestDeck = () => [
     ...shuffleArray([
-        ...Array(8).fill(cardsDeck.podozrenie),
-        ...Array(8).fill(cardsDeck.lovecraft),
-        ...Array(8).fill(cardsDeck.necronomicon),
+        ...Array(8).fill(cardsDeck.dynamite),
+        ...Array(8).fill(cardsDeck.zarajenie),
+        ...Array(8).fill(cardsDeck.topor),
+        ...Array(8).fill(cardsDeck.zakolchennayDver),
     ]),
     cardsDeck.analiz,
     cardsDeck.nechto,
