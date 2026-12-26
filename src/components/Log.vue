@@ -24,10 +24,9 @@
     </div>
 </template>
 
-<!--TODO: зависает при масштабе 80%-->
 <script lang="ts" setup>
     import { computed, nextTick, ref, watch } from 'vue'
-    import { getActionLog, getCardLog, getButtonLabel } from '../log'
+    import { getActionLog, getButtonLabel, getCardLog } from '../log'
     import { useNechtoState } from '../service'
     import Card from './Card.vue'
     import LogActor from './LogActor.vue'
