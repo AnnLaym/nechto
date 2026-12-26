@@ -15,6 +15,15 @@ describe('Стол: колода и сброс', () => {
         expect(screen.wrapper.get('[title="Сброс"]').text()).toBe('3')
     })
 
+    it('числу из трёх цифр — мелкий кегль: крупное заходит на рамку колоды', async () => {
+        const screen = await openScreen()
+        await screen.state({ phase: 1, deckSize: 99, discardSize: 100 })
+        expect(screen.wrapper.get('[title="Колода"]').classes()).not.toContain('long')
+        expect(screen.wrapper.get('[title="Сброс"]').classes()).toContain('long')
+        await screen.state({ phase: 1, deckSize: 111 })
+        expect(screen.wrapper.get('[title="Колода"]').classes()).toContain('long')
+    })
+
     it('подсказки колоды и сброса следуют за языком интерфейса', async () => {
         const screen = await openScreen()
         await screen.state({ phase: 1, deckSize: 12, discardSize: 3 })

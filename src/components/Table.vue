@@ -7,7 +7,8 @@
                         :style="{ backgroundImage: state.isNextCardPanika ? PANIC_PICTURE : CARD_BACK }"
                         class="pile"
                         @click="state.phase !== 0 && (showCardList = !showCardList)">
-                        <div class="pile-count" :title="getButtonLabel('deck')">{{ state.deckSize }}</div>
+                        <!-- Числу из трёх цифр (партия на одиннадцать игроков и больше) нужен мелкий кегль: крупное заходит на рамку. -->
+                        <div class="pile-count" :class="{ 'long': state.deckSize! > 99 }" :title="getButtonLabel('deck')">{{ state.deckSize }}</div>
                     </div>
                     <div v-if="showCardList && state.phase !== 0" class="card-list-popup" @click="showCardList = false">
                         <ul>
@@ -22,7 +23,7 @@
                     </div>
                 </div>
                 <div :style="{ backgroundImage: state.isPrevCardPanika ? PANIC_PICTURE : CARD_BACK }" class="pile">
-                    <div class="pile-count" :title="getButtonLabel('discard')">{{ state.discardSize }}</div>
+                    <div class="pile-count" :class="{ 'long': state.discardSize! > 99 }" :title="getButtonLabel('discard')">{{ state.discardSize }}</div>
                 </div>
             </div>
         </div>
@@ -525,10 +526,21 @@
         height: 50px;
         border-width: 1px;
         border-color: #404040;
-        font-size: 30px;
+        font-size: 22px;
         display: flex;
         justify-content: center;
         align-items: center;
+    }
+
+    /* Число карт — до трёх цифр (партия на одиннадцать игроков и больше). Двум цифрам хватает крупного кегля колоды, три
+       широкие цифры при нём не помещаются внутри рамки — длинное число получает мелкий. Строка плотная: число стоит по центру
+       высоты, а не с запасом строки снизу. */
+    .pile-count {
+        line-height: 1;
+    }
+
+    .pile-count.long {
+        font-size: 14px;
     }
 
     .card-list-popup {
@@ -598,7 +610,11 @@
         .pile {
             width: 27px;
             height: 35px;
-            font-size: 24px;
+            font-size: 16px;
+        }
+
+        .pile-count.long {
+            font-size: 11px;
         }
     }
 
