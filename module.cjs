@@ -56,7 +56,7 @@ function init(wsServer, path) {
                 karantin: {},
                 time: 20,
                 timed: true,
-                // Счётчик концов таймера: растёт, когда время вышло и сервер сделал ход сам.
+                // Счётчик сигналов конца таймера: растёт, когда время шага дошло до последней четверти.
                 // По его росту на экране звучит сигнал конца таймера.
                 timerEnds: 0,
                 readyPlayers: {},
@@ -120,17 +120,30 @@ function init(wsServer, path) {
 
             // Таймер хода: каждые 100 мс отнимает прошедшее время; когда время вышло, ход делает сервер.
             // На паузе время стоит только у обычного таймера хода.
-            // botStep — время вышло на шаге, где живого игрока не ждали (шаг бота тестового режима):
-            // сигнал конца таймера на нём не считается.
+            // botStep — шаг, где живого игрока не ждали (шаг бота тестового режима): сигнал конца таймера на нём не подаётся.
+            // Сигнал конца таймера звучит не в последний момент, а заранее: когда от времени шага осталась четверть.
+            // За шаг он подаётся один раз: время шага только убывает.
             const runTimer = (stopsOnPause, botStep = false) => {
                 let lastTick = new Date()
+                const signalAt = room.time / 4
                 interval = setInterval(() => {
                     if (stopsOnPause && room.paused) return
-                    room.time -= new Date() - lastTick
+                    const left = room.time - (new Date() - lastTick)
                     lastTick = new Date()
+                    const reachedSignal = !botStep && left > 0 && room.time > signalAt && left <= signalAt
+                    room.time = left
+                    if (reachedSignal) {
+                        room.timerEnds += 1
+                        // Игрокам уходит только общее состояние: по нему экран сверяет остаток времени и слышит сигнал,
+                        // а выбранная ходящим игроком карта и цель остаются — их снимает лишь личное состояние с рукой.
+                        try {
+                            sendCommonState()
+                        } catch (error) {
+                            logServerError(error)
+                        }
+                    }
                     if (room.time <= 0) {
                         clearInterval(interval)
-                        if (!botStep) room.timerEnds += 1
                         // Ход по таймеру — тот же обработчик, что и событие игрока: его ошибка пишется в лог
                         // и не роняет сервер.
                         try {
@@ -270,6 +283,9 @@ function init(wsServer, path) {
             }
             const endGame = (nechtoKilled) => {
                 const hasNechto = state.nechto !== null && state.nechto !== undefined
+                // Партия может кончиться, пока чей-то таймер ещё шёл (цель сама отказалась защищаться): таймер
+                // останавливается, иначе он дойдёт до последней четверти уже в лобби и подаст сигнал.
+                clearInterval(interval)
                 room.timed = false
                 room.currentPlayer = null
                 room.phase = 0

@@ -96,21 +96,72 @@ test('Таймер: таймеры хоста применяются к след
     assert.equal(h.common().isObmenReady, true)
 })
 
-test('Таймер: счётчик концов таймера растёт, только когда время вышло — по нему на экране звучит сигнал', () => {
+test('Таймер: сигнал конца таймера — за четверть до конца времени, один раз за шаг; в самом конце не повторяется', () => {
     const h = atDraw()
     assert.equal(h.common().timerEnds, 0)
-    // игрок успел сам: взял карту и сбросил её же — конца таймера не было
-    h.tick(10000)
+    // взятие карты — 15 секунд: от времени остаётся четверть на 11,25 секунде
+    h.tick(11200)
+    assert.equal(h.common().timerEnds, 0)
+    h.tick(100)
+    assert.equal(h.common().timerEnds, 1, 'сигнал ушёл игрокам')
+    assert.equal(h.common().phase, 1, 'ход ещё не закончен: у игрока осталась четверть времени')
+    assert.equal(h.common().time, 3700, 'вместе с сигналом игрокам уходит оставшееся время')
+    h.tick(3700)
+    assert.equal(h.common().phase, 2, 'время вышло — сервер взял карту за игрока')
+    assert.equal(h.common().timerEnds, 1, 'в самом конце сигнала нет: он уже прозвучал')
+    // розыгрыш — 35 секунд: сигнал на 26,25 секунде
+    h.tick(26200)
+    assert.equal(h.common().timerEnds, 1)
+    h.tick(100)
+    assert.equal(h.common().timerEnds, 2)
+    assert.equal(h.common().phase, 2)
+})
+
+test('Таймер: игрок сделал ход до сигнала — сигнала не было', () => {
+    const h = atDraw()
+    // на взятии карты до сигнала оставалась четверть секунды
+    h.tick(11000)
     h.draw('p1')
     h.drop('p1', 'strah')
     assert.equal(h.common().timerEnds, 0)
-    // время обмена вышло у того, кто выбирает карту, а затем у того, кто отвечает
-    h.tick(35000)
+    // обмен: сигнал за четверть до конца — у того, кто выбирает карту, а затем у того, кто отвечает
+    h.tick(26200)
+    assert.equal(h.common().timerEnds, 0)
+    h.tick(300)
+    assert.equal(h.common().timerEnds, 1)
+    assert.equal(h.common().isObmenReady, false, 'ход ещё не сделан за игрока')
+    h.tick(8500)
     assert.equal(h.common().isObmenReady, true)
     assert.equal(h.common().timerEnds, 1)
-    h.tick(35000)
+    h.tick(26200)
+    assert.equal(h.common().timerEnds, 1)
+    h.tick(300)
     assert.equal(h.common().timerEnds, 2)
+    assert.equal(h.common().phase, 3)
+    h.tick(8500)
     assert.equal(h.common().phase, 1)
+    assert.equal(h.common().timerEnds, 2)
+})
+
+test('Таймер: сигнал — четверть от времени, заданного хостом', () => {
+    const h = createGame().table(players(4))
+    // 5 секунд на взятие карты, 10 на остальное
+    h.act('p1', 'set-timer', 5, 10)
+    h.start()
+    assert.equal(h.common().fullTimer, 5000)
+    // взятие карты — 5 секунд: сигнал на 3,75 секунде
+    h.tick(3700)
+    assert.equal(h.common().timerEnds, 0)
+    h.tick(100)
+    assert.equal(h.common().timerEnds, 1)
+    assert.equal(h.common().phase, 1)
+    // розыгрыш — 10 секунд: сигнал на 7,5 секунде
+    h.tick(1300)
+    assert.equal(h.common().phase, 2)
+    h.tick(7400)
+    assert.equal(h.common().timerEnds, 1)
+    h.tick(100)
+    assert.equal(h.common().timerEnds, 2)
 })
 
 test('Таймер: на паузе время не идёт — конца таймера нет', () => {

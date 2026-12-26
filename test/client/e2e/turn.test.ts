@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { soundNames } from '../kit/fake-socket'
 import { closeScreens, openScreen } from '../kit/screen'
 import { deckOf, disposeTables, openTable, Table } from './table'
 
@@ -194,6 +195,36 @@ describe('Сквозные: ход через экран', () => {
         await table.tick(35000)
         expect(table.view('p2').phase).toBe(1)
         expect(table.screens.p2.buttons()).toContain('взять карту')
+    }, 60000)
+
+    it('сигнал конца таймера звучит за четверть до конца времени — на всех экранах; выбранные карта и цель при нём не слетают', async () => {
+        const table = await openTable(4, deckOf(['ognemet', 'viski', 'analiz', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const signals = () => soundNames().filter((name) => name === 'timerEnd.wav').length
+        // взятие карты — 15 секунд: сигнал на 11,25 секунде, по одному на каждом из четырёх экранов
+        await table.tick(11200)
+        expect(signals()).toBe(0)
+        await table.tick(100)
+        expect(signals()).toBe(4)
+        expect(table.view('p1').phase).toBe(1)
+        expect(table.view('p1').time).toBeLessThanOrEqual(3750)
+        // в самом конце сигнала нет: он уже прозвучал
+        await table.tick(3800)
+        expect(table.view('p1').phase).toBe(2)
+        expect(signals()).toBe(4)
+
+        // розыгрыш — 35 секунд: игрок выбрал карту и цель, сигнал их не снимает
+        await p1.clickHand('ognemet')
+        await p1.seatOf('p2').trigger('click')
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p1.seatClasses('p2')).toContain('selected')
+        await table.tick(26300)
+        expect(signals()).toBe(8)
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p1.seatClasses('p2')).toContain('selected')
+        await p1.clickButton('сыграть')
+        expect(table.view('p1').action).toBe('ognemet')
     }, 60000)
 })
 

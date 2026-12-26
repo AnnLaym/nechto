@@ -105,7 +105,8 @@ describe('Звуки на события игры', () => {
         expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
     })
 
-    it('конец таймера — сигнал; пока время не вышло, сигнала нет', async () => {
+    // Когда подавать сигнал, решает сервер: счётчик растёт за четверть до конца времени хода.
+    it('сигнал конца таймера — по росту счётчика; счётчик не вырос — сигнала нет', async () => {
         expect(await soundsBetween({ timerEnds: 0 }, { timerEnds: 1 })).toEqual(['timerEnd.wav'])
         expect(await soundsBetween({ timerEnds: 3 }, { timerEnds: 3 })).toEqual([])
     })

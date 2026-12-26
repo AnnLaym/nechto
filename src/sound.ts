@@ -108,7 +108,7 @@ export function stopAllSounds() {
 export function playStateSounds(before: NechtoState, after: NechtoState) {
     if (!before.inited) return
 
-    // Сервер считает концы таймера: на росте счётчика звучит сигнал.
+    // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
     if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
         playSound('timerEnd')
     }

@@ -111,6 +111,28 @@ test('Таймер: показ всем («Виски», «Уупс») закр�
     assert.equal(uups.common().phase, 3)
 })
 
+test('Таймер: на показе всем сигнал тот же — за четверть до конца малого таймера', () => {
+    const viski = afterPlay({ card: 'viski', hand: ['topor', 'viski', 'analiz'] })
+    // малый таймер — 15 секунд: сигнал на 11,25 секунде, показ ещё открыт
+    viski.tick(11200)
+    assert.equal(viski.common().timerEnds, 0)
+    viski.tick(100)
+    assert.equal(viski.common().timerEnds, 1)
+    assert.notEqual(viski.common().showAllHand, null)
+    viski.tick(3800)
+    assert.equal(viski.common().showAllHand, null)
+    assert.equal(viski.common().timerEnds, 1, 'в самом конце сигнал не повторяется')
+})
+
+test('Таймер: партия кончилась отказом цели, пока шёл её таймер, — таймер останавливается и в лобби сигнала не даёт', () => {
+    const h = afterPlay({ card: 'ognemet', hand: ['topor', 'viski', 'analiz'], roles: { nechto: 'p2' } })
+    h.ok('p2')
+    assert.equal(h.common().winner, 'ebanati')
+    h.tick(40000)
+    assert.equal(h.game.room.time, 35000, 'время шага стоит')
+    assert.equal(h.common().timerEnds, 0)
+})
+
 test('Таймер: на «Виски» нажали не все — показ закрывается сам, как и вовсе без нажатий', () => {
     const h = afterPlay({ card: 'viski', hand: ['topor', 'viski', 'analiz'] })
     h.seen('p2')
