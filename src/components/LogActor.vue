@@ -10,8 +10,9 @@
         user?: User
     }>()
     const state = useNechtoState()
-    // Цвет имени — цвет места за столом (палитра мест в theme.css).
-    const slot = computed(() => state.value.playerSlots.indexOf(props.user ?? ''))
+    // Цвет имени — цвет игрока: место, где он начал партию, как у его плашки за столом. После пересадки имя в журнале
+    // остаётся своего цвета. Пока партия не началась и цвета игрока нет, имя берёт цвет места, где сидит сейчас.
+    const slot = computed(() => state.value.startSlotColor[props.user ?? ''] ?? state.value.playerSlots.indexOf(props.user ?? ''))
 </script>
 
 <style scoped>

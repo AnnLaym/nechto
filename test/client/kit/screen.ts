@@ -142,6 +142,10 @@ export class Screen {
     seatColor(name: string) {
         return this.seatOf(name).element.style.getPropertyValue('--slot-color').trim()
     }
+    // Цвета имён в журнале в порядке записей: стиль, который имя ставит само из палитры мест.
+    logActorColors() {
+        return this.wrapper.findAll('.log .actor').map((actor) => actor.attributes('style') ?? '')
+    }
     // Где сидит игрок: ряд стола и место в нём, например «top#0» или «right#0».
     whereIs(name: string) {
         const seat = this.seatOf(name)

@@ -39,6 +39,22 @@ describe('Пересадка на экране', () => {
         expect(before).toEqual(['top#0', 'top#1', 'right#0', 'left#0'])
     })
 
+    it('после пересадки имя игрока в журнале остаётся цвета его плашки', async () => {
+        const screen = await openScreen()
+        const startSlotColor = { p1: 0, p2: 1, p3: 2, p4: 3 }
+        await screen.state({
+            ...started,
+            playerSlots: ['p1', 'p2', 'p3', 'p4', ...Array(8).fill(null)],
+            startSlotColor,
+            gameLog: [{ action: 'obmen', actors: ['p1', 'p3'] }],
+        })
+        const before = screen.logActorColors()
+        // p1 и p3 поменялись местами, p2 и p4 — тоже
+        await screen.state({ playerSlots: ['p3', 'p4', 'p1', 'p2', ...Array(8).fill(null)] })
+        expect(screen.logActorColors()).toEqual(['color: var(--slot-color-0);', 'color: var(--slot-color-2);'])
+        expect(before).toEqual(['color: var(--slot-color-0);', 'color: var(--slot-color-2);'])
+    })
+
     it('после пересадки очередь и обмен идут от нового места', async () => {
         const screen = await openScreen('p1')
         await screen.state({ ...started, playerSlots: ['p3', 'p2', 'p1', 'p4', ...Array(8).fill(null)] })
