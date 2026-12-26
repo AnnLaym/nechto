@@ -72,7 +72,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
     },
     topor: {
         log: {
-            ru: 'испольует на',
+            ru: 'использует на',
             ua: 'використовує на',
             en: 'uses on',
         },
@@ -82,7 +82,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
             en: 'Axe',
         },
         description: {
-            ru: "Сбросьте сыграную на вас или на соседнего игрока карту 'Карантин', или выложенную между вами карту 'Заколоченная дверь'",
+            ru: "Сбросьте сыгранную на вас или на соседнего игрока карту 'Карантин', или выложенную между вами карту 'Заколоченная дверь'",
             ua: "Скиньте зіграну на вас або на сусіднього гравця карту 'Карантин' або викладену між вами карту 'Забиті двері'",
             en: "Discard a 'Quarantine' card played on you or an adjacent player, or a 'Boarded Door' card placed between you",
         },
@@ -337,7 +337,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
             en: 'So this is the party?',
         },
         description: {
-            ru: "Все сыгранные карты 'Карантин' и 'Заколоченная дверь' сбрасываются. Затем начиная с Вас и по часовой стрелке все игроки парами меянются местами.",
+            ru: "Все сыгранные карты 'Карантин' и 'Заколоченная дверь' сбрасываются. Затем, начиная с Вас и по часовой стрелке, все игроки парами меняются местами.",
             ua: "Усі зіграні карти 'Карантин' і 'Забиті двері' скидаються. Потім, починаючи з Вас і за годинниковою стрілкою, всі гравці парами міняються місцями.",
             en: "All played 'quarantine' and 'barred door' cards are discarded. Then, starting with you and clockwise, all players switch places in pairs.",
         },
@@ -520,7 +520,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
         },
         title: {
             ru: 'Забывчивость',
-            ua: 'Забудьку- ватість',
+            ua: 'Забудькуватість',
             en: 'Forgetful',
         },
         description: {
@@ -583,7 +583,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
     necronomicon: {
         log: {
             ru: 'изгоняет',
-            ua: 'виганяючи',
+            ua: 'виганяє',
             en: 'banishes',
         },
         title: {
@@ -689,7 +689,7 @@ const actionTexts: Record<string, ActionMetaData> = {
     'pokaz': {
         log: {
             ru: 'показывает',
-            ua: 'показувати',
+            ua: 'показує',
             en: 'shows',
         },
     },
@@ -1127,7 +1127,7 @@ const hintTexts: Record<string, ActionMetaData> = {
     'свап картой': {
         log: {
             ru: 'отказывается или соглашается на обмен картой',
-            ua: 'відхиляє або походжуєтсья на обмін картою',
+            ua: 'відхиляє або погоджується на обмін картой',
             en: 'declining or accepting card exchange',
         },
     },
