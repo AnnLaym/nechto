@@ -27,11 +27,45 @@ const mark = (screen: Awaited<ReturnType<typeof openScreen>>, name: string) =>
         .map((image) => image.attributes('src'))
 
 describe('Значки ролей на местах', () => {
-    it('человек не видит ни одного значка', async () => {
+    it('без личной отметки о роли значков нет: состояние старого сервера', async () => {
         const screen = await openScreen('p3')
         await screen.state(started)
         await screen.own({ nechto: null, zarajennie: null })
         for (const name of players(4)) expect(mark(screen, name), name).toEqual([])
+    })
+
+    it('человек видит значок человека только на своём месте', async () => {
+        const screen = await openScreen('p3')
+        await screen.state(started)
+        await screen.own({ nechto: null, zarajennie: null, chelovek: 2 })
+        expect(mark(screen, 'p3')).toEqual([PICTURE.survivor])
+        for (const name of ['p1', 'p2', 'p4']) expect(mark(screen, name), name).toEqual([])
+    })
+
+    it('став Нечто, на своём месте видишь значок Нечто, а не человека', async () => {
+        const screen = await openScreen('p3')
+        await screen.state(started)
+        await screen.own({ nechto: null, zarajennie: null, chelovek: 2 })
+        await screen.own({ nechto: 2, zarajennie: [], chelovek: null })
+        expect(mark(screen, 'p3')).toEqual([PICTURE.nechto])
+    })
+
+    it('заразившись, видишь значок заражённого, а не человека', async () => {
+        const screen = await openScreen('p3')
+        await screen.state(started)
+        await screen.own({ nechto: null, zarajennie: null, chelovek: 2 })
+        await screen.own({ nechto: 0, zarajennie: [2], chelovek: null })
+        expect(mark(screen, 'p3')).toEqual([PICTURE.infected])
+        expect(mark(screen, 'p1')).toEqual([PICTURE.nechto])
+    })
+
+    it('умерший заражённый видит себя мёртвым заражённым, а кто Нечто — нет', async () => {
+        const screen = await openScreen('p3')
+        await screen.state({ ...started, umerSlots: [2] })
+        // умершему заражённому приходят только он сам из умерших заражённых
+        await screen.own({ nechto: null, zarajennie: null, chelovek: null, umerZarajennim: [2] })
+        expect(mark(screen, 'p3')).toEqual([PICTURE.deadInfected])
+        for (const name of ['p1', 'p2', 'p4']) expect(mark(screen, name), name).toEqual([])
     })
 
     it('Нечто видит свой значок и значки всех заражённых', async () => {

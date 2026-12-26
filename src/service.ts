@@ -96,6 +96,8 @@ export interface NechtoState {
     deckList?: Record<string, number>[]
     umerZarajennim?: Slot[]
     umerChelovekom?: Slot[]
+    // Отметка «ты человек» — уходит только самому игроку; по ней на его месте значок человека. В состоянии старого сервера нет.
+    chelovek?: Slot | null
     umerSlots: Slot[] | null
     userSlot: Slot | null
     currentCardPanik: Card | null

@@ -366,6 +366,8 @@ function init(wsServer, path) {
                     state.nechto = slot
                 }
             }
+            // Живой игрок — человек: не Нечто и не заражённый.
+            const isChelovek = (slot) => state.playerHand[slot] !== undefined && state.nechto !== slot && !state.zarajennie.includes(slot)
             const sendCommonState = () => {
                 let freshUmerSlots = []
                 if (room.phase !== 0) {
@@ -393,6 +395,7 @@ function init(wsServer, path) {
                         zarajennie: state.zarajennie,
                         umerZarajennim: state.umerZarajennim,
                         umerChelovekom: state.umerChelovekom,
+                        chelovek: null,
                         cards: null,
                         chekCards: null,
                         receivedCard: null,
@@ -415,6 +418,7 @@ function init(wsServer, path) {
                         nechto: state.nechto,
                         zarajennie: state.zarajennie,
                         umerZarajennim: state.umerZarajennim,
+                        chelovek: isChelovek(slot) ? slot : null,
                         cards: state.playerHand[slot],
                         chekCards: state.showCard[slot] ?? null,
                         receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
@@ -423,12 +427,16 @@ function init(wsServer, path) {
                 }
                 const isNechto = state.nechto === slot
                 const isInfected = state.zarajennie.includes(slot)
+                const isDeadInfected = state.umerZarajennim.includes(slot)
                 // Нечто знает всех заражённых, заражённый — только себя, человек — никого.
                 // Умершие заражёнными тоже известны одному Нечто — всю партию, а не только в итогах.
+                // Сам умерший заражённый видит себя среди них — и только себя; кем было Нечто, он не узнаёт.
                 userRegistry.send(user, 'player-state', {
                     nechto: isNechto || isInfected ? state.nechto : null,
                     zarajennie: isNechto ? state.zarajennie : isInfected ? [slot] : null,
-                    umerZarajennim: isNechto ? state.umerZarajennim : null,
+                    umerZarajennim: isNechto ? state.umerZarajennim : isDeadInfected ? [slot] : null,
+                    // Отметка «ты человек»: по ней игрок видит значок человека на своём месте.
+                    chelovek: isChelovek(slot) ? slot : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
                     receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,

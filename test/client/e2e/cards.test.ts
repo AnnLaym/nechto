@@ -138,14 +138,17 @@ describe('Сквозные: карты через экран', () => {
         for (const name of ['p1', 'p2', 'p3', 'p4']) expect(seen(p4, name), name).toBe(0)
     })
 
-    it('Нечто передаёт «Заражение» через экран: у соседа появился значок заражённого', async () => {
+    it('Нечто передаёт «Заражение» через экран: значок человека на соседе сменился значком заражённого', async () => {
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)
         const p1 = table.screens.p1
         const p2 = table.screens.p2
         const p3 = table.screens.p3
         expect(marks(p1, 'p1')).toEqual(['/nechto/img/nechto.png'])
-        expect(marks(p2, 'p2')).toEqual([])
+        // человек видит значок человека только на своём месте: кто Нечто, он не знает
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/survivor.png'])
+        expect(marks(p2, 'p1')).toEqual([])
+        expect(marks(p2, 'p3')).toEqual([])
 
         await p1.clickButton('взять карту')
         await p1.clickCard(4)
@@ -159,12 +162,14 @@ describe('Сквозные: карты через экран', () => {
         expect(marks(p2, 'p2')).toEqual(['/nechto/img/infected.png'])
         expect(p2.text).toContain('Вас заразили')
         expect(marks(p1, 'p2')).toEqual(['/nechto/img/infected.png'])
+        // другой человек по-прежнему видит только себя
         expect(marks(p3, 'p2')).toEqual([])
+        expect(marks(p3, 'p3')).toEqual(['/nechto/img/survivor.png'])
         expect(p1.handIds()).toContain('karantin')
         expect(p2.handIds()).toContain('z1')
     })
 
-    it('умерший заражённый через экран: Нечто видит его «мёртвым заражённым» ещё в партии, человек — просто выбывшим', async () => {
+    it('умерший заражённый через экран: Нечто видит его «мёртвым заражённым» ещё в партии, человек — просто выбывшим, он сам — «мёртвым заражённым»', async () => {
         // «Огнемёт» — первая карта третьего игрока: он сыграет его на второго.
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'ognemet']))
         await sitDown(table)
@@ -201,6 +206,9 @@ describe('Сквозные: карты через экран', () => {
         expect(table.view('p1').phase).toBe(3)
         expect(marks(p1, 'p2')).toEqual(['/nechto/img/deadInfected.png'])
         expect(marks(p3, 'p2')).toEqual(['/nechto/img/dead.png'])
+        // сам умерший видит себя «мёртвым заражённым», а кто Нечто — по-прежнему нет
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/deadInfected.png'])
+        expect(marks(p2, 'p1')).toEqual([])
     })
 
     it('«Огнемёт» через экран: цель спасается «Никакого шашлыка!»', async () => {
@@ -220,7 +228,8 @@ describe('Сквозные: карты через экран', () => {
 
         expect(p2.handIds()).toHaveLength(4)
         expect(p2.handIds()).not.toContain('nikakogoShahlika')
-        expect(marks(p2, 'p2')).toEqual([])
+        // спасшийся остаётся человеком — значок человека при нём
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/survivor.png'])
         expect(table.view('p1').phase).toBe(3)
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
     })

@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, infections, players } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -45,6 +45,55 @@ test('Приватность: умерший заражённый известе
     assert.equal(h.view('p3').umerZarajennim, null)
     assert.equal(h.view('p4').umerZarajennim, null)
     assert.equal('umerZarajennim' in h.common(), false)
+})
+
+// Отметка «ты человек»: по ней игрок видит значок человека на своём месте — так же, как Нечто и заражённый видят свои.
+test('Приватность: человек получает отметку о себе — и только о себе', () => {
+    const h = atPlay()
+    assert.equal(h.view('p3').chelovek, h.slot('p3'))
+    assert.equal(h.view('p4').chelovek, h.slot('p4'))
+    assert.equal(h.view('p1').chelovek, null, 'Нечто — не человек')
+    assert.equal(h.view('p2').chelovek, null, 'заражённый — не человек')
+    assert.equal('chelovek' in h.common(), false, 'отметка личная: в общем состоянии её нет')
+})
+
+test('Приватность: взяв карту «Нечто», человек перестаёт получать отметку человека и видит себя Нечто', () => {
+    const h = started().fresh({ hands: { p3: ['analiz', 'topor', 'viski', 'strah'] }, deck: ['nechto', 'analiz'], roles: {}, turn: 'p3' })
+    h.draw('p3')
+    assert.equal(h.view('p3').nechto, h.slot('p3'))
+    assert.equal(h.view('p3').chelovek, null)
+    assert.equal(h.view('p4').chelovek, h.slot('p4'), 'другой человек отметку получает')
+})
+
+test('Приватность: после заражения в обмене отметка человека уходит — игрок видит себя заражённым', () => {
+    const h = atPlay({
+        roles: { nechto: 'p1', infected: [] },
+        hands: { p1: infections(1, 'analiz', 'topor', 'viski'), p2: ['analiz', 'viski', 'glyadiPoStoronam', 'uups'] },
+    })
+    h.drop('p1', 'strah')
+    h.put('p1', 'zarajenie')
+    assert.equal(h.view('p2').chelovek, h.slot('p2'), 'обмен ещё не состоялся — человек остаётся человеком')
+    h.answer('p2', 'analiz')
+    assert.deepEqual(h.view('p2').zarajennie, [h.slot('p2')])
+    assert.equal(h.view('p2').chelovek, null)
+})
+
+test('Приватность: умерший заражённый видит себя умершим заражённым — и только себя; кем было Нечто, он не узнаёт', () => {
+    const h = atPlay({ hands: { p1: ['ognemet', 'analiz', 'topor', 'viski'] } })
+    h.play('p1', 'ognemet', 'p2')
+    h.ok('p2')
+    assert.deepEqual(h.view('p2').umerZarajennim, [h.slot('p2')])
+    assert.equal(h.view('p2').nechto, null)
+    assert.equal(h.view('p2').zarajennie, null, 'живых заражённых он не видит')
+    assert.equal(h.view('p2').chelovek, null)
+})
+
+test('Приватность: умерший человек отметки не получает', () => {
+    const h = atPlay({ roles: {}, hands: { p1: ['ognemet', 'analiz', 'topor', 'viski'] } })
+    h.play('p1', 'ognemet', 'p2')
+    assert.equal(h.view('p2').chelovek, h.slot('p2'), 'пока он жив, отметка при нём')
+    h.ok('p2')
+    assert.equal(h.view('p2').chelovek, null)
 })
 
 test('Приватность: игрок получает только свою руку', () => {
@@ -111,6 +160,8 @@ test('Приватность: после партии роли и итоги в�
         assert.equal(h.view(user).nechto, h.slot('p2'))
         assert.deepEqual(h.view(user).zarajennie, [h.slot('p3')])
         assert.equal(h.view(user).cards, null)
+        // в лобби отметки нет: значки на местах рисуются по итогам партии
+        assert.equal(h.view(user).chelovek, null)
     }
 })
 

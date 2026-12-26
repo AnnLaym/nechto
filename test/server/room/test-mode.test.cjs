@@ -159,7 +159,21 @@ test('Тестовый режим: игрок без «test» в нике и з�
     h.watch('test-guest')
     assert.equal(h.view('igor').nechto, null)
     assert.equal(h.view('igor').zarajennie, null)
+    // свою роль он всё равно видит
+    assert.equal(h.view('igor').chelovek, h.slot('igor'))
     assert.deepEqual(h.last('test-guest', 'player-state'), {})
+}))
+
+test('Тестовый режим: отметка о роли игрока с «test» в нике следует его роли — человек или заражённый', () => testMode(() => {
+    const h = kekRoom().start()
+    h.fresh({ roles: {}, turn: 'test-igor' })
+    h.draw('test-igor')
+    assert.equal(h.view('test-igor').chelovek, h.slot('test-igor'), 'человек видит отметку человека')
+    h.fresh({ roles: { nechto: 'kek4', infected: ['test-igor'] }, turn: 'test-igor' })
+    // В фазе розыгрыша карту не берут: команда ничего не меняет и лишь повторяет состояние игрокам.
+    h.unchanged('test-igor', 'grab-card')
+    assert.equal(h.view('test-igor').chelovek, null, 'заражённому отметка не нужна: он видит себя в списке заражённых')
+    assert.deepEqual(h.view('test-igor').zarajennie, [h.slot('test-igor')])
 }))
 
 test('Тестовый режим: без игрока с «test» в нике партию начинают «кеки» и ходят в ней сами', () => testMode(() => {

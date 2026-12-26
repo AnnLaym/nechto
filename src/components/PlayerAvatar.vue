@@ -28,7 +28,8 @@
             <img v-if="state.zarajennie?.includes(slot)" :src="'/nechto/img/infected.png'" class="status-mark" />
             <!-- Умерший заражённым: Нечто знает, кем был выбывший, всю партию, — на его месте одна метка, «мёртвый заражённый». -->
             <img v-if="state.umerSlots?.includes(slot) && state.phase !== 0 && !state.umerZarajennim?.includes(slot)" :src="'/nechto/img/dead.png'" class="status-mark" />
-            <img v-if="state.survivors?.includes(slot) && state.phase === 0" :src="'/nechto/img/survivor.png'" class="status-mark" />
+            <!-- Значок человека: в партии — только на своём месте, по личной отметке; в лобби — итог партии. -->
+            <img v-if="state.chelovek === slot || (state.phase === 0 && state.survivors?.includes(slot))" :src="'/nechto/img/survivor.png'" class="status-mark" />
             <img v-if="state.umerZarajennim?.includes(slot)" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
             <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="status-mark" />
             <!-- Нажал «ок» на показ руки всем («Виски», «Уупс»): галочка держится, пока показ открыт. -->
