@@ -48,6 +48,11 @@
                     {{ getButtonLabel('youLost') }}
                 </div>
             </div>
+            <!-- Партия кончилась сама, а победителя нет: остался один игрок, а Нечто не появилось, либо серверу
+                 нечего было выбрать за игрока. Прерванная хостом партия итогом не считается. -->
+            <div v-if="endedWithoutWinner" class="verdict">
+                {{ getButtonLabel('win-nobody') }}
+            </div>
             <div v-if="service.selectedCard.value! >= 0 && state.action !== 'soblazn'" class="controls play-or-discard">
                 <div
                     v-if="
@@ -354,6 +359,18 @@
     const hasDefenceCard = computed(() => state.value.cards?.some((card) => card.id === 'mimo' || card.id === 'netUjSpasibo' || card.id === 'strah'))
     const hasFireExtinguisher = computed(() => state.value.cards?.some((card) => card.id === 'nikakogoShahlika'))
     const hasRefusal = computed(() => state.value.cards?.some((card) => card.id === 'mneIZdesNePloha'))
+    // Итог «без победителя» держится на столе, пока хост не сбросит стол: вместе со списком выживших надпись уходит.
+    // Партия кончилась сама, если конец игры записан следом за «Невозможным действием»; прерванная хостом — без него.
+    const endedWithoutWinner = computed(() => {
+        const log = state.value.gameLog ?? []
+        return (
+            state.value.phase === 0 &&
+            !state.value.winner &&
+            (state.value.survivors?.length ?? 0) > 0 &&
+            log[log.length - 1]?.action === 'end-game' &&
+            log[log.length - 2]?.action === 'pizdets'
+        )
+    })
     // Открытый выбор стороны «Динамита» у инициатора: через кого из соседов полетит бросок.
     const dynamiteChoice = computed(() =>
         state.value.dynamiteChoice && state.value.currentPlayer === state.value.userSlot ? state.value.dynamiteChoice : null,

@@ -891,6 +891,13 @@ const buttonLabels = {
             en: 'Thing lost!',
         },
     },
+    'win-nobody': {
+        title: {
+            ru: 'Без победителя',
+            ua: 'Без переможця',
+            en: 'No winner',
+        },
+    },
     'cards': {
         title: {
             ru: 'Карты',

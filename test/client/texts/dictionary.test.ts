@@ -60,6 +60,7 @@ describe('Тексты кнопок', () => {
         'bannerLine2',
         'win',
         'win-ebanati',
+        'win-nobody',
         'cards',
         'infectedNotice',
         'youWon',

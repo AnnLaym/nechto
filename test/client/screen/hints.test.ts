@@ -108,4 +108,20 @@ describe('Подсказка: итог партии', () => {
         await screen.own({ nechto: null, zarajennie: null, umerZarajennim: [], umerChelovekom: [] })
         expect(screen.text).toContain('Ты проиграл!')
     })
+
+    it('без победителя: итог на столе, пока хост не сбросит стол; прерванная хостом партия — без надписи', async () => {
+        const screen = await openScreen()
+        // в лобби до партии надписи нет
+        expect(screen.text).not.toContain('Без победителя')
+        // партия кончилась сама: последний игрок остался один, а Нечто не появилось
+        await screen.state({ phase: 0, winner: null, survivors: [0], umerChelovekom: [1, 2, 3], gameLog: [{ action: 'pizdets' }, { action: 'end-game' }] })
+        expect(screen.text).toContain('Без победителя')
+        expect(screen.text).not.toContain('Ты победил!')
+        // хост сбросил стол в лобби: итоги очищены, надписи нет
+        await screen.state({ survivors: [], umerChelovekom: [] })
+        expect(screen.text).not.toContain('Без победителя')
+        // партия, прерванная хостом, тоже кончается без победителя, но это не итог партии
+        await screen.state({ survivors: [0], umerChelovekom: [3], gameLog: [{ action: 'end-game' }] })
+        expect(screen.text).not.toContain('Без победителя')
+    })
 })
