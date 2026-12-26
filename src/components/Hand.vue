@@ -1,29 +1,31 @@
 <template>
-    <ZarajenieNadpis />
-    <div class="ruka">
-        <div v-for="(card, index) in state.cards" v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
-            <Card
-                :card="card"
-                :selected="
-                    service.selectedCard.value === index ||
-                    service.selectedZabivchivost1.value === index ||
-                    service.selectedZabivchivost2.value === index ||
-                    service.selectedZabivchivost3.value === index
-                " />
-        </div>
+    <InfectionNotice />
+    <div class="hand">
+        <template v-for="(card, index) in state.cards" :key="index">
+            <div v-if="!state.umerSlots?.includes(state.userSlot!)" @click="cardClick(index)">
+                <Card
+                    :card="card"
+                    :selected="service.selectedCard.value === index || service.extraSelection.value.includes(index) || service.receivedCard.value === index" />
+            </div>
+        </template>
     </div>
 </template>
 
 <script lang="ts" setup>
     import { useNechtoService, useNechtoState } from '../service'
-    import { proccessSoundClient } from '../sound'
     import Card from './Card.vue'
-    import ZarajenieNadpis from './ZarajenieNadpis.vue'
+    import InfectionNotice from './InfectionNotice.vue'
 
     const service = useNechtoService()
     const state = useNechtoState()
 
     function cardClick(index: number) {
+        // Клик по подсвеченной полученной карте только гасит подсветку — в любой момент и без команды серверу.
+        // Выбрать эту карту можно следующим кликом, как любую другую.
+        if (service.receivedCard.value === index) {
+            service.dismissReceivedCard()
+            return
+        }
         if (
             ((state.value.phase === 2 ||
                 (state.value.phase === 3 && state.value.userSlot === state.value.currentPlayer && !state.value.isObmenReady) ||
@@ -31,48 +33,22 @@
                 (state.value.userSlot === state.value.currentPlayer || state.value.userSlot === state.value.target || state.value.userSlot === state.value.vremyaPriznaniySlot)) ||
             (state.value.phase === 2 && !state.value.readyPlayers[state.value.userSlot!] && state.value.currentPanika && state.value.currentPanika.id == 'tsepnayaReaksia')
         ) {
-            if ((state.value.currentPanika?.id !== 'zabivchivost' && state.value.currentPanika?.id !== 'vremyaPriznaniy') || !state.value.currentPanika) {
-                service.selectedCard.value = service.selectedCard.value === index ? null : index
-            } else if (state.value.currentPanika?.id === 'vremyaPriznaniy' && state.value.userSlot === state.value.vremyaPriznaniySlot) {
-                if (service.selectedCard.value === index) {
-                    service.selectedCard.value = null
-                } else if (service.selectedZabivchivost1.value === index) {
-                    service.selectedZabivchivost1.value = null
-                } else if (service.selectedZabivchivost2.value === index) {
-                    service.selectedZabivchivost2.value = null
-                } else if (service.selectedZabivchivost3.value === index) {
-                    service.selectedZabivchivost3.value = null
-                } else if (service.selectedCard.value === null) {
-                    service.selectedCard.value = index
-                } else if (service.selectedZabivchivost1.value === null) {
-                    service.selectedZabivchivost1.value = index
-                } else if (service.selectedZabivchivost2.value === null) {
-                    service.selectedZabivchivost2.value = index
-                } else if (service.selectedZabivchivost3.value === null) {
-                    service.selectedZabivchivost3.value = index
-                }
-            } else if (state.value.currentPanika?.id === 'zabivchivost') {
-                if (service.selectedZabivchivost1.value === index) {
-                    service.selectedZabivchivost1.value = null
-                } else if (service.selectedZabivchivost2.value === index) {
-                    service.selectedZabivchivost2.value = null
-                } else if (service.selectedZabivchivost3.value === index) {
-                    service.selectedZabivchivost3.value = null
-                } else if (service.selectedZabivchivost1.value === null) {
-                    service.selectedZabivchivost1.value = index
-                } else if (service.selectedZabivchivost2.value === null) {
-                    service.selectedZabivchivost2.value = index
-                } else if (service.selectedZabivchivost3.value === null) {
-                    service.selectedZabivchivost3.value = index
-                }
+            const panic = state.value.currentPanika?.id
+            if (panic === 'zabivchivost') {
+                // «Забывчивость»: выбираются три карты руки.
+                service.toggleForPanic(index, false)
+            } else if (panic === 'vremyaPriznaniy' && state.value.userSlot === state.value.vremyaPriznaniySlot) {
+                // «Время признаний»: тот, чей круг, показывает до четырёх карт.
+                service.toggleForPanic(index, true)
+            } else if (panic !== 'vremyaPriznaniy') {
+                service.toggleCard(index)
             }
         }
-        proccessSoundClient()
     }
 </script>
 
 <style scoped>
-    .ruka {
+    .hand {
         display: flex;
         padding: 19px;
         align-items: center;
@@ -88,16 +64,22 @@
         pointer-events: none;
     }
 
-    @media screen and (max-width: 600px) {
-        .ruka {
-        }
-    }
-
+    /* Узкий экран: рука стоит в общем потоке экрана. Карты, не поместившиеся в ряд, переносятся на следующий — иначе ряд
+       шире окна и страница уходит вбок. */
     @media screen and (max-width: 900px) {
-        .ruka {
+        .hand {
             position: relative;
             margin-bottom: 0;
             height: auto;
+            flex-wrap: wrap;
+            padding: 19px 0;
+        }
+    }
+
+    /* Телефон: четыре карты руки в ряд — без боковых полей, им и так тесно. */
+    @media screen and (max-width: 600px) {
+        .hand {
+            padding: 9px 0;
         }
     }
 </style>

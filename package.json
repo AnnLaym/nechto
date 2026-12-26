@@ -9,24 +9,25 @@
     "build": "vue-tsc && vite build",
     "preview": "vite preview",
     "postinstall": "npm run build",
+    "test": "npm run test:server && npm run test:client",
+    "test:server": "node --test \"test/server/**/*.test.cjs\"",
+    "test:client": "vitest run test/client/screen test/client/seats test/client/hand test/client/host test/client/sound test/client/texts test/client/styles",
+    "test:e2e": "vitest run e2e",
     "format": "eslint . --fix"
   },
   "dependencies": {
-    "vue": "3.4.21",
-    "randomcolor": "0.5.3",
-    "nedb-promises": "^6.0.3",
-    "primeflex": "3.3.1",
-    "primeicons": "^6.0.1",
-    "primevue": "3.49.1",
-    "sass": "^1.61.0",
     "@vite/vitejs-client": "^2.2.10",
     "@vitejs/plugin-vue": "^4.1.0",
+    "nedb-promises": "^6.0.3",
+    "randomcolor": "0.5.3",
     "typescript": "^4.9.3",
     "vite": "^4.2.0",
+    "vue": "3.4.21",
     "vue-tsc": "^1.2.0"
   },
   "devDependencies": {
-    "prettier": "2.8.8",
+    "@types/node": "^18.19.130",
+    "@vue/test-utils": "^2.4.2",
     "eslint": "8.0.1",
     "eslint-config-prettier": "8.8.0",
     "eslint-config-standard-with-typescript": "34.0.1",
@@ -36,6 +37,9 @@
     "eslint-plugin-promise": "6.0.0",
     "eslint-plugin-vue": "9.14.1",
     "eslint-plugin-yml": "1.7.0",
-    "prettier-plugin-organize-imports": "3.2.2"
+    "happy-dom": "^10.11.2",
+    "prettier": "2.8.8",
+    "prettier-plugin-organize-imports": "3.2.2",
+    "vitest": "^0.34.6"
   }
 }

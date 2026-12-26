@@ -1,8 +1,9 @@
 import { Ref, ref, watch } from 'vue'
 import { ReactAppWindow } from './react-common'
-import { proccessSound } from './sound'
+import { playStateSounds, stopAllSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
+const DEFAULT_AVATAR = '/nechto/img/defaultAvatar.png'
 
 export type User = string
 export type Slot = number
@@ -17,8 +18,21 @@ export interface Card {
     endTurn?: boolean
     allReady?: boolean
     id: string
-    zNumber?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18
+    // Номер картинки «Заражения» — файл z<номер>.png. Номер ставит сервер из файлов папки карт.
+    zNumber?: number
     target?: 'sosed' | 'any' | 'selfOrSosed'
+}
+
+// Адрес картинки карты: у событий и «Паники» файл назван по id, у «Заражения» — по номеру картинки.
+// pictures — номера картинок, имеющиеся на сервере (NechtoState.infectionPictures). Номера в этом списке нет —
+// партия сохранена, когда файл был другим: берётся запасная картинка из списка, своя для каждого номера.
+export function cardPicture(card: Card, pictures: readonly number[] = []) {
+    if (card.type === 'panika') return '/nechto/cards/panika.png'
+    if (card.id !== 'zarajenie') return `/nechto/cards/${card.id}.png`
+    const asked = card.zNumber ?? 0
+    const number = Number.isInteger(asked) && asked >= 0 ? asked : 0
+    const spare = pictures.length > 0 && !pictures.includes(number) ? pictures[number % pictures.length] : number
+    return `/nechto/cards/z${spare}.png`
 }
 
 export interface NechtoState {
@@ -33,26 +47,34 @@ export interface NechtoState {
     currentPlayer: Slot | null
     invertDirection: boolean
     startWithNechto: boolean
+    deathFromThreeInfections: boolean // смерть с трёх карт «Заражение»; меняет хост в лобби
     promo: {
         lovecraft: boolean
-        necronomicon: boolean
         dynamite: boolean
+        necronomicon: boolean
     }
     currentPanika: Card | null
     action: CardId | null | string
     karantin: Record<Slot, number>
     time: number
     timed: boolean
+    // Сколько раз за партию время хода дошло до последней четверти: по росту счётчика звучит сигнал конца таймера.
+    // В состоянии старого сервера нет.
+    timerEnds?: number
     readyPlayers: Record<Slot, boolean>
     target: Slot | null
     vremyaPriznaniySlot: Slot | null
     dveri: Slot[]
+    // Открытый выбор стороны «Динамита»: цель — вторая с обеих сторон, инициатор решает, через кого полетит бросок —
+    // через соседа слева (по часовой стрелке) или справа. null — выбора нет.
+    dynamiteChoice: { left: Slot; right: Slot } | null
     showAllHand?: Card[]
-    allReadyNedeed: boolean
     gameLog: {
         action?: string
         card?: Card
         actors?: User[]
+        // Сторона броска «Динамита»: налево или направо от того, кто кинул. Имени цели в записи нет.
+        side?: 'left' | 'right'
         panika?: boolean
         smetKrinj?: string
         nechto?: boolean
@@ -61,9 +83,11 @@ export interface NechtoState {
     smallTimer: number
     bigTimer: number
     isObmenReady: boolean
-    voting: boolean
     cards?: Card[]
     chekCards?: Card[]
+    // Карта, полученная в последнем обмене: место в руке и номер обмена. Уходит только тому, кто её получил;
+    // null — отметки нет. На экране карта торчит, как будто на неё нажали, но выбранной не считается.
+    receivedCard?: { index: number; exchange: number } | null
     discardSize: number
     deckSize: number
     userId: User
@@ -73,6 +97,8 @@ export interface NechtoState {
     deckList?: Record<string, number>[]
     umerZarajennim?: Slot[]
     umerChelovekom?: Slot[]
+    // Отметка «ты человек» — уходит только самому игроку; по ней на его месте значок человека. В состоянии старого сервера нет.
+    chelovek?: Slot | null
     umerSlots: Slot[] | null
     userSlot: Slot | null
     currentCardPanik: Card | null
@@ -90,61 +116,123 @@ export interface NechtoState {
     actionCard: Card | null
     bot: boolean | null
     paused: boolean
+    // Номера картинок «Заражения» (файлы z<номер>.png), имеющиеся на сервере; в состоянии старого сервера нет.
+    infectionPictures?: number[]
 }
 
 declare const window: ReactAppWindow<NechtoState>
-export const reactCommonRoom = () => window.commonRoom
+
+const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
+let stateMaintained = false
+let nechtoService: ReturnType<typeof createNechtoService> | undefined
+
+// Аватар игрока; если своего нет — картинка по умолчанию.
+export function avatarUrl(user: User) {
+    return window.commonRoom.getPlayerAvatarURL(user) || DEFAULT_AVATAR
+}
+
+// Имя игрока по его id.
+export function playerName(user: User | undefined): string {
+    return (user !== undefined && nechtoState.value.playerNames[user]) || ''
+}
+
+// Имя игрока, который занимает место за столом.
+export function playerNameAt(slot: Slot | null | undefined): string {
+    const user = slot === null || slot === undefined ? null : nechtoState.value.playerSlots[slot]
+    return user === null ? '' : playerName(user)
+}
+
 export function useNechtoService() {
     if (!nechtoService) nechtoService = createNechtoService()
     return nechtoService
 }
 export type UserLang = 'ua' | 'ru' | 'en'
 export const userLang: Ref<UserLang> = ref(localStorage.userLang || 'ru')
-export const hyphenate = ((window as any).createHyphenator as any)((window as any).hyphenationPatternsRu as any) as (text: string) => string
-export const hyphenateEn = ((window as any).createHyphenator as any)((window as any).hyphenationPatternsEnUs as any) as (text: string) => string
-export function toggleLanguage1() {
-    switch (userLang.value) {
-        case 'ua':
-            userLang.value = 'ru'
-            break
-        case 'ru':
-            userLang.value = 'en'
-            break
-        case 'en':
-            userLang.value = 'ua'
-            break
-        default:
-            break
-    }
+// Языки идут по кругу: украинский, русский, английский.
+const NEXT_LANGUAGE: Record<UserLang, UserLang> = { ua: 'ru', ru: 'en', en: 'ua' }
+export function cycleLanguage() {
+    const next = NEXT_LANGUAGE[userLang.value]
+    // Незнакомое значение из хранилища не трогаем.
+    if (next) userLang.value = next
     localStorage.userLang = userLang.value
 }
 
 export function createNechtoService() {
     const socket = window.socket.of(GAME_CHANNEL)
+    // Что игрок выбрал на экране: карту в руке, цель и до трёх карт для «Паник» с выбором нескольких карт.
+    const selectedCard = ref<number | null>(null)
+    const selectedTarget = ref<Slot | null>(null)
+    const extraSelection = ref<(number | null)[]>([null, null, null])
+    // Карта, полученная в последнем обмене: торчит в руке, как будто на неё нажали. Это только подсветка:
+    // выбранной картой для стола она не считается — чтобы сыграть или отдать её, нужно выбрать её кликом.
+    const receivedCard = ref<number | null>(null)
+    const clearCards = () => {
+        selectedCard.value = null
+        extraSelection.value = [null, null, null]
+    }
     return {
+        selectedCard,
+        selectedTarget,
+        extraSelection,
+        receivedCard,
+        clearCards,
+        // Снять выбор карт и цели.
+        clearSelection: () => {
+            clearCards()
+            selectedTarget.value = null
+        },
+        // Клик по карте в руке: подсветка полученной гаснет, карта выбирается; повторный клик снимает выбор.
+        toggleCard: (index: number) => {
+            receivedCard.value = null
+            selectedCard.value = selectedCard.value === index ? null : index
+        },
+        // Клик по подсвеченной полученной карте: подсветка гаснет, серверу ничего не уходит.
+        dismissReceivedCard: () => {
+            receivedCard.value = null
+        },
+        // Клик по карте в «Панике», где выбирают несколько: повторный клик снимает выделение,
+        // иначе карта занимает первое свободное место. Основное место — карта, которая выбирается и в обычном ходу.
+        toggleForPanic: (index: number, useMainCard: boolean) => {
+            receivedCard.value = null
+            const places = useMainCard ? [selectedCard.value, ...extraSelection.value] : [...extraSelection.value]
+            const chosen = places.indexOf(index)
+            if (chosen !== -1) {
+                places[chosen] = null
+            } else {
+                const free = places.indexOf(null)
+                if (free !== -1) places[free] = index
+            }
+            const [main, ...extra] = places
+            if (useMainCard) selectedCard.value = main
+            extraSelection.value = useMainCard ? extra : places
+        },
+
         toggleLock: () => socket.emit('toggle-lock'),
         dropCard: (index: number) => socket.emit('drop-card', index),
         playCard: (index: number, target?: null | Slot) => socket.emit('play-card', index, target),
         grabCard: () => socket.emit('grab-card'),
         resolveObmen: (index: number) => socket.emit('resolve-obmen', index),
-        vilojitCartuNaObmen: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
+        offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
-        resolvePassActin: () => socket.emit('resolve-pass-action'),
-        panicAction: (index: number | null, target?: Slot | null, index1?: number | null, index2?: number | null, index3?: number | null) =>
-            socket.emit('panic-action', target, index, index1, index2, index3),
+        resolvePassAction: () => socket.emit('resolve-pass-action'),
+        // «Ок» на показ всем: игрок подтвердил, что посмотрел руку.
+        confirmView: () => socket.emit('confirm-view'),
+        // Сторона броска «Динамита»: через какого соседа бросок летит в цель.
+        throwDynamite: (middle: Slot) => socket.emit('throw-dynamite', middle),
+        // Событие всегда несёт пять аргументов: незаданные номера карт заменяются на null.
+        panicAction: (index: number | null, target?: Slot | null, ...extra: (number | null)[]) => {
+            const [first = null, second = null, third = null] = extra
+            socket.emit('panic-action', target, index, first, second, third)
+        },
         startGame: () => socket.emit('start-game'),
         abortGame: () => socket.emit('abort-game'),
         playersJoin: (target: Slot) => socket.emit('players-join', target),
         spectatorsJoin: () => socket.emit('spectators-join'),
-        removePLayer: (target: User | null) => socket.emit('remove-player', target),
+        removePlayer: (target: User | null) => socket.emit('remove-player', target),
         giveHost: (target: User) => socket.emit('give-host', target),
         setRoomMode: () => socket.emit('set-room-mode', false),
         startWithNechto: () => socket.emit('start-with-nechto'),
-        selectedCard: ref<number | null>(null),
-        selectedTarget: ref<Slot | null>(null),
-        selectedZabivchivost1: ref<Slot | null>(null),
-        selectedZabivchivost2: ref<Slot | null>(null),
-        selectedZabivchivost3: ref<Slot | null>(null),
+        toggleDeathFromThree: () => socket.emit('toggle-death-from-three'),
         changeName: (name: string) => socket.emit('change-name', name),
         soblaznResolve: (index: number) => socket.emit('resolve-soblazn', index),
         shufflePlayers: () => socket.emit('shuffle-players'),
@@ -153,29 +241,16 @@ export function createNechtoService() {
         setPromo: (lovecraft: boolean, necronomicon: boolean, dynamite: boolean) => socket.emit('set-promo', lovecraft, necronomicon, dynamite),
     }
 }
-const zoomed = ref(false)
-let cardTimer: number
 
-window.addEventListener('mouseup', () => {
-    zoomed.value = false
-    window.clearTimeout(cardTimer)
-})
+// Ключ localStorage оставлен прежним: по нему игроки уже сохранили настройку звука.
+const savedSoundOff = localStorage.getItem('offZvuk')
+export const soundOff = ref(savedSoundOff !== null ? savedSoundOff === 'true' : false)
 
-export function mouseDaun() {
-    cardTimer = window.setTimeout(() => {
-        zoomed.value = true
-    }, 250)
-}
-
-const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
-let stateMaintained = false
-let nechtoService: ReturnType<typeof createNechtoService> | undefined
-const saved = localStorage.getItem('offZvuk')
-export const offZvuk = ref(saved !== null ? saved === 'true' : false)
-
-export function offnutZvuk() {
-    offZvuk.value = !offZvuk.value
-    localStorage.setItem('offZvuk', offZvuk.value ? 'true' : 'false')
+export function toggleSound() {
+    soundOff.value = !soundOff.value
+    localStorage.setItem('offZvuk', soundOff.value ? 'true' : 'false')
+    // Выключили звук — то, что уже играет, смолкает сразу, а не доигрывает до конца.
+    if (soundOff.value) stopAllSounds()
 }
 
 function maintainState() {
@@ -186,7 +261,7 @@ function maintainState() {
                 ...nechtoState.value,
                 ...state,
                 userId: window.gameApp.userId,
-                userSlot: getUserSLot(state),
+                userSlot: getUserSlot(state),
             }
         })
         window.socket.of(GAME_CHANNEL).on('player-state', (state: NechtoState) => {
@@ -196,68 +271,60 @@ function maintainState() {
                 userId: window.gameApp.userId,
             }
         })
-        watch(nechtoState, (state, prevState) => {
+        watch(nechtoState, (state, before) => {
             if (!nechtoService) return
-            if (nechtoService?.selectedCard.value !== null) {
-                if (prevState.target === prevState.userSlot && state.target !== state.userSlot) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.currentPlayer === prevState.userSlot && state.currentPlayer !== state.userSlot) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.phase === 2 && state.phase === 3) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (!prevState.showAllHand && state.showAllHand) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (!prevState.chekCards && state.chekCards) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.currentPanika && !state.currentPanika) {
-                    nechtoService.selectedCard.value = null
-                    nechtoService.selectedZabivchivost1.value = null
-                    nechtoService.selectedZabivchivost2.value = null
-                    nechtoService.selectedZabivchivost3.value = null
-                }
-                if (state.phase === 1) {
-                    nechtoService.selectedCard.value = null
-                }
-                if (prevState.cards !== state.cards) {
-                    nechtoService.selectedCard.value = null
-                }
-            } else if (
-                nechtoService.selectedZabivchivost1.value !== null ||
-                nechtoService.selectedZabivchivost2.value !== null ||
-                nechtoService.selectedZabivchivost3.value !== null
-            ) {
-                if (prevState.currentPanika && !state.currentPanika) {
-                    nechtoService.selectedCard.value = null
-                    nechtoService.selectedZabivchivost1.value = null
-                    nechtoService.selectedZabivchivost2.value = null
-                    nechtoService.selectedZabivchivost3.value = null
+            const service = nechtoService
+            // Ход или роль цели ушла от игрока к другому.
+            const turnPassed =
+                (before.target === before.userSlot && state.target !== state.userSlot) || (before.currentPlayer === before.userSlot && state.currentPlayer !== state.userSlot)
+            const panicOver = Boolean(before.currentPanika && !state.currentPanika)
+            const hasPanicCards = service.extraSelection.value.some((index) => index !== null)
+
+            // Выбор карт снимается, когда игроку больше нечего в них выбирать.
+            if (service.selectedCard.value !== null || hasPanicCards) {
+                if (
+                    turnPassed ||
+                    (before.phase === 2 && state.phase === 3) ||
+                    (!before.showAllHand && state.showAllHand) ||
+                    (!before.chekCards && state.chekCards) ||
+                    panicOver ||
+                    state.phase === 1 ||
+                    before.cards !== state.cards
+                ) {
+                    service.selectedCard.value = null
                 }
             }
-            if (nechtoService?.selectedTarget.value !== null) {
-                if (prevState.target === prevState.userSlot && state.target !== state.userSlot) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.currentPlayer === prevState.userSlot && state.currentPlayer !== state.userSlot) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.phase === 1 && state.phase === 2) {
-                    nechtoService.selectedTarget.value = null
-                }
-                if (prevState.phase === 2 && state.phase === 3) {
-                    nechtoService.selectedTarget.value = null
+            if (panicOver) service.extraSelection.value = [null, null, null]
+
+            // Подсветка полученной в обмене карты живёт, пока рука та же: место в отметке верно только для той руки,
+            // в которую карта пришла. Новое сообщение с той же рукой подсветку не трогает.
+            if (service.receivedCard.value !== null && !sameHand(before.cards, state.cards)) service.receivedCard.value = null
+            // Новый обмен подсвечивает полученную карту: номер обмена отличает его от прежнего, даже если карта легла
+            // на то же место. Состояние, пришедшее при открытии страницы, подсветки не даёт: обмен был раньше, и рука
+            // с тех пор могла измениться.
+            const received = state.receivedCard
+            if (received === null) service.receivedCard.value = null
+            if (received && before.receivedCard !== undefined && received.exchange !== before.receivedCard?.exchange) {
+                service.receivedCard.value = received.index
+            }
+
+            if (service.selectedTarget.value !== null) {
+                if (turnPassed || (before.phase === 1 && state.phase === 2) || (before.phase === 2 && state.phase === 3)) {
+                    service.selectedTarget.value = null
                 }
             }
-            proccessSound(prevState, state)
+            playStateSounds(before, state)
         })
     }
 }
 
-function getUserSLot(state: NechtoState) {
+// Одна и та же рука по картам: те же карты в том же порядке. Сама рука могла прийти новым сообщением.
+function sameHand(before: Card[] | undefined, after: Card[] | undefined) {
+    if (before === after) return true
+    return before?.length === after?.length && (before ?? []).every((card, index) => card.id === after?.[index].id && card.zNumber === after?.[index].zNumber)
+}
+
+function getUserSlot(state: NechtoState) {
     const slot = state.playerSlots.indexOf(window.gameApp.userId)
     return slot === -1 ? null : slot
 }

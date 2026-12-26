@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { playing, stoppedOffStart } from '../kit/fake-socket'
+import { card, closeScreens, openScreen, players } from '../kit/screen'
+
+// Выключенный звук запоминается между запусками: после каждого теста он снова включён.
+afterEach(() => {
+    closeScreens()
+    localStorage.removeItem('offZvuk')
+})
+
+const game = {
+    teamsLocked: true,
+    phase: 1,
+    currentPlayer: 1,
+    playerSlots: ['p1', 'p2', 'p3', 'p4', ...Array(8).fill(null)],
+    playerNames: { p1: 'p1', p2: 'p2', p3: 'p3', p4: 'p4' },
+    onlinePlayers: ['p1', 'p2', 'p3', 'p4'],
+    survivors: [0, 1, 2, 3],
+}
+
+// Звуки, которые сыграли при переходе из одного состояния в другое.
+async function soundsBetween(before: object, after: object, ownBefore: object = {}, ownAfter: object = ownBefore) {
+    const screen = await openScreen('p1')
+    await screen.state({ ...game, ...before })
+    await screen.own(ownBefore)
+    const heard = screen.sounds().length
+    await screen.state({ ...game, ...before, ...after })
+    await screen.own(ownAfter)
+    return screen.sounds().slice(heard)
+}
+
+describe('Звуки на события игры', () => {
+    it('начало моего хода', async () => {
+        expect(await soundsBetween({ currentPlayer: 1 }, { currentPlayer: 0 })).toEqual(['startRound.mp3'])
+    })
+
+    it('чужой ход — без звука', async () => {
+        expect(await soundsBetween({ currentPlayer: 0 }, { currentPlayer: 3 })).toEqual([])
+    })
+
+    it('старт партии: с «Нечто» в руках и без', async () => {
+        expect(await soundsBetween({ phase: 0, currentPlayer: null }, { phase: 1, startWithNechto: true })).toContain('startWithNechto.mp3')
+        expect(await soundsBetween({ phase: 0, currentPlayer: null }, { phase: 1, startWithNechto: false })).toContain('startGame.mp3')
+    })
+
+    it('появилась «Паника»', async () => {
+        expect(await soundsBetween({}, { currentPanika: card('uups', { type: 'panika' }) })).toContain('panika.mp3')
+    })
+
+    it('я взял карту', async () => {
+        expect(await soundsBetween({ phase: 1, currentPlayer: 0 }, { phase: 2 })).toContain('grabCard.mp3')
+    })
+
+    it('игроки пересели', async () => {
+        const moved = ['p2', 'p1', 'p3', 'p4', ...Array(8).fill(null)]
+        expect(await soundsBetween({ phase: 2, currentPlayer: 3 }, { playerSlots: moved })).toEqual(['swapSeats.mp3'])
+    })
+
+    it('в журнале новая запись с «Топором»', async () => {
+        expect(await soundsBetween({}, { gameLog: [{ card: card('topor'), actors: ['p1', 'p2'] }] })).toEqual(expect.arrayContaining(['click.mp3', 'topor.mp3']))
+    })
+
+    it('меня заразили', async () => {
+        expect(await soundsBetween({}, {}, {}, { zarajennie: [0] })).toEqual(['zarajenie.mp3'])
+    })
+
+    it('я стал Нечто', async () => {
+        expect(await soundsBetween({}, {}, {}, { nechto: 0 })).toEqual(['nechto.mp3'])
+    })
+
+    it('поставлен карантин', async () => {
+        expect(await soundsBetween({}, { karantin: { 1: 2 } })).toContain('karantin.mp3')
+    })
+
+    it('карантин уменьшился на шаг — звук на каждом шаге, до последнего', async () => {
+        expect(await soundsBetween({ karantin: { 1: 2 } }, { karantin: { 1: 1 } })).toEqual(['karantin.mp3'])
+        // последний шаг: карантина больше нет
+        expect(await soundsBetween({ karantin: { 1: 1 } }, { karantin: {} })).toEqual(['karantin.mp3'])
+    })
+
+    it('карантин не уменьшался на шаг — звука нет: не изменился или снят целиком', async () => {
+        expect(await soundsBetween({ karantin: { 1: 1 } }, { karantin: { 1: 1 } })).toEqual([])
+        // «Топор» или «Старые верёвки» снимают карантин сразу, не дожидаясь отсчёта
+        expect(await soundsBetween({ karantin: { 1: 2 } }, { karantin: {} })).toEqual([])
+    })
+
+    it('сожгли игрока', async () => {
+        const log = [{ action: 'start-round' }, { action: 'grab-card' }, { action: 'grab-card' }]
+        const heard = await soundsBetween({ phase: 2, action: 'ognemet', gameLog: log }, { umerSlots: [2], gameLog: [...log, { actors: ['p1', 'p3'] }] })
+        expect(heard).toContain('ognemet.mp3')
+    })
+
+    it('звук смерти — только тому, кого убили: на 12 игроках слоты 1 и 12 не путаются', async () => {
+        const names = players(12)
+        const twelve = { playerSlots: names, onlinePlayers: names, playerNames: Object.fromEntries(names.map((name) => [name, name])), survivors: names.map((_, slot) => slot) }
+        const log = [{ action: 'start-round' }, { action: 'grab-card' }, { action: 'grab-card' }]
+        // в журнале цель — p2 (слот 1), а выбыл p13 (слот 12)
+        const heard = await soundsBetween({ ...twelve, phase: 2, action: 'ognemet', gameLog: log }, { umerSlots: [12], gameLog: [...log, { actors: ['p1', 'p2'] }] })
+        // только щелчок журнала, звука смерти нет
+        expect(heard).toEqual(['click.mp3'])
+    })
+
+    it('победа Нечто', async () => {
+        const gameLog = Array.from({ length: 8 }, () => ({ action: 'grab-card' }))
+        expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
+    })
+
+    // Когда подавать сигнал, решает сервер: счётчик растёт за четверть до конца времени хода.
+    it('сигнал конца таймера — по росту счётчика; счётчик не вырос — сигнала нет', async () => {
+        expect(await soundsBetween({ timerEnds: 0 }, { timerEnds: 1 })).toEqual(['timerEnd.wav'])
+        expect(await soundsBetween({ timerEnds: 3 }, { timerEnds: 3 })).toEqual([])
+    })
+
+    it('выключение звука сразу останавливает то, что играет; включение обратно ничего не возобновляет', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ ...game, currentPlayer: 1 })
+        await screen.state({ ...game, currentPlayer: 0 })
+        expect(playing()).toEqual(['startRound.mp3'])
+
+        await screen.clickIcon('volume_up')
+        expect(playing()).toEqual([])
+        // остановленный звук смотан на начало: после включения он пойдёт сначала, а не с того места, где его выключили
+        expect(stoppedOffStart()).toEqual([])
+
+        await screen.clickIcon('volume_off')
+        expect(playing()).toEqual([])
+    })
+
+    it('выключенный звук не играет', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ ...game, currentPlayer: 1 })
+        await screen.clickIcon('volume_up')
+        const heard = screen.sounds().length
+        await screen.state({ ...game, currentPlayer: 0, currentPanika: card('uups', { type: 'panika' }) })
+        expect(screen.sounds().slice(heard)).toEqual([])
+    })
+})

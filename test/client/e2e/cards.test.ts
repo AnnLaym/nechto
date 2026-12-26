@@ -1,0 +1,274 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Screen } from '../kit/screen'
+import { deckOf, disposeTables, openTable, Table } from './table'
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+})
+afterEach(disposeTables)
+
+// Все садятся за стол через экран и хост начинает игру через экран.
+async function sitDown(table: Table) {
+    for (const user of Object.keys(table.screens)) {
+        const seat = table.screens[user].freeSeat()
+        await seat.find('.join-seat').trigger('click')
+    }
+    await table.screens.p1.clickIcon('play_arrow')
+}
+// Значки ролей на месте игрока.
+const marks = (screen: Screen, name: string) =>
+    screen
+        .seatOf(name)
+        .findAll('img.status-mark')
+        .map((image) => image.attributes('src'))
+const seatOf = (screen: Screen, name: string) => screen.seatOf(name)
+
+// Включить промокарту через меню хоста.
+async function enablePromo(screen: Screen, name: string) {
+    await screen.clickIcon('library_add')
+    const button = screen.wrapper.get('.promo-popup').findAll('.card-btn').find((item) => item.text() === name)
+    if (!button) throw new Error(`промокарты «${name}» нет в меню`)
+    await button.trigger('click')
+}
+
+describe('Сквозные: карты через экран', () => {
+    it('«Динамит» через экран: цель — вторая с обеих сторон, инициатор выбирает, через кого летит бросок, цель соглашается на смерть', async () => {
+        const table = await openTable(4, deckOf(['dynamite', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        await enablePromo(p1, 'Динамит')
+        await sitDown(table)
+        // Дверь между p1 и его соседом по часовой стоит с начала партии: в настоящей игре её ставит карта.
+        table.game.room.dveri.push(0)
+
+        await p1.clickButton('взять карту')
+        await p1.clickHand('dynamite')
+        await seatOf(p1, 'p3').trigger('click')
+        await p1.clickButton('сыграть')
+
+        expect(table.view('p1').dveriClient[0].next).toBe(true)
+        expect(p1.buttons()).toEqual(expect.arrayContaining(['кинуть налево', 'кинуть направо']))
+        expect(p1.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
+        // цель ждёт, пока идёт выбор; у остальных кнопок выбора нет
+        expect(p3.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
+        expect(p3.buttons()).not.toContain('пас')
+        expect(p2.buttons()).not.toContain('кинуть налево')
+
+        await p1.clickButton('кинуть налево')
+
+        expect(table.game.room.dveri).toEqual([])
+        expect(table.view('p1').dveriClient[0].next).toBe(false)
+        expect(p1.buttons()).not.toContain('кинуть налево')
+        expect(p3.hint()).toContain('p3 соглашается на смерть')
+        await p3.clickButton('пас')
+
+        expect(table.hand('p3')).toEqual([])
+        expect(marks(p1, 'p3')).toEqual(['/nechto/img/dead.png'])
+        expect(table.view('p1').phase).toBe(3)
+    })
+
+    it('«Виски» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен', async () => {
+        const table = await openTable(4, deckOf(['viski', 'topor', 'analiz', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        const p4 = table.screens.p4
+        await p1.clickButton('взять карту')
+        await p1.clickHand('viski')
+        await p1.clickButton('сыграть')
+
+        expect(p2.shownIds()).toEqual(p1.handIds())
+        expect(table.view('p2').fullTimer).toBe(15000)
+        // как и у других просмотров, кнопка «ок» появляется не сразу
+        expect(p2.buttons()).not.toContain('ок')
+        await table.tick(1100)
+        expect(p2.buttons()).toContain('ок')
+
+        // нажали не все — показ держится, у нажавших кнопки больше нет
+        for (const user of [p1, p2, p3]) {
+            await user.clickButton('ок')
+            expect(user.buttons()).not.toContain('ок')
+            expect(p4.shownIds()).toHaveLength(4)
+        }
+        await p4.clickButton('ок')
+
+        expect(p4.shownIds()).toEqual([])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
+    })
+
+    it('«Уупс» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен; нажавшие помечены галочкой', async () => {
+        // p1 берёт «Уупс» семнадцатой картой колоды: шестнадцать уходят в стартовые руки.
+        const quiet = ['analiz', 'topor', 'viski', 'strah']
+        const table = await openTable(4, deckOf([...quiet, ...quiet, ...quiet, ...quiet, 'uups', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        const p4 = table.screens.p4
+        // Галочка «нажал ок» на месте игрока.
+        const seen = (screen: Screen, name: string) => screen.seatOf(name).findAll('.seen-mark').length
+
+        await p1.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('uups')
+        // p1 показывает руку; кнопку показа нажимаем командой напрямую — здесь проверяется «ок».
+        table.act('p1', 'panic-action')
+        await table.tick(0)
+        expect(p2.shownIds()).toEqual(p1.handIds())
+        expect(table.view('p2').fullTimer).toBe(15000)
+        await table.tick(1100)
+        expect(p2.buttons()).toContain('ок')
+        expect(seen(p2, 'p1')).toBe(0)
+
+        // нажали не все — показ держится, у нажавших кнопки больше нет и их места помечены
+        for (const user of [p1, p2, p3]) {
+            await user.clickButton('ок')
+            expect(user.buttons()).not.toContain('ок')
+            expect(p4.shownIds()).toHaveLength(4)
+            expect(seen(p4, user.user)).toBe(1)
+        }
+        expect(seen(p4, 'p4')).toBe(0)
+        await p4.clickButton('ок')
+
+        expect(p4.shownIds()).toEqual([])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p4.hint()).toContain('p1 выбирает карту для обмена с p2')
+        for (const name of ['p1', 'p2', 'p3', 'p4']) expect(seen(p4, name), name).toBe(0)
+    })
+
+    it('Нечто передаёт «Заражение» через экран: значок человека на соседе сменился значком заражённого', async () => {
+        const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        expect(marks(p1, 'p1')).toEqual(['/nechto/img/nechto.png'])
+        // человек видит значок человека только на своём месте: кто Нечто, он не знает
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/survivor.png'])
+        expect(marks(p2, 'p1')).toEqual([])
+        expect(marks(p2, 'p3')).toEqual([])
+
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        expect(table.view('p1').phase).toBe(3)
+        await p1.clickHand('z1')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('karantin')
+        await p2.clickButton('положить карту на обмен')
+
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/infected.png'])
+        expect(p2.text).toContain('Вас заразили')
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/infected.png'])
+        // другой человек по-прежнему видит только себя
+        expect(marks(p3, 'p2')).toEqual([])
+        expect(marks(p3, 'p3')).toEqual(['/nechto/img/survivor.png'])
+        expect(p1.handIds()).toContain('karantin')
+        expect(p2.handIds()).toContain('z1')
+    })
+
+    it('умерший заражённый через экран: Нечто видит его «мёртвым заражённым» ещё в партии, человек — просто выбывшим, он сам — «мёртвым заражённым»', async () => {
+        // «Огнемёт» — первая карта третьего игрока: он сыграет его на второго.
+        const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'ognemet']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        // p1 — Нечто: заражает p2 при обмене
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('z1')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('karantin')
+        await p2.clickButton('положить карту на обмен')
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/infected.png'])
+
+        // ход p2: обмен с p3, у которого «Огнемёт»
+        await p2.clickButton('взять карту')
+        await p2.clickCard(4)
+        await p2.clickButton('скинуть')
+        await p2.clickCard(0)
+        await p2.clickButton('положить карту на обмен')
+        await p3.clickCard(1)
+        await p3.clickButton('положить карту на обмен')
+
+        // ход p3: «Огнемёт» на p2, тот соглашается на смерть
+        await p3.clickButton('взять карту')
+        await p3.clickHand('ognemet')
+        await seatOf(p3, 'p2').trigger('click')
+        await p3.clickButton('сыграть')
+        await p2.clickButton('пас')
+
+        expect(table.view('p1').umerSlots).toEqual([1])
+        expect(table.view('p1').phase).toBe(3)
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/deadInfected.png'])
+        expect(marks(p3, 'p2')).toEqual(['/nechto/img/dead.png'])
+        // сам умерший видит себя «мёртвым заражённым», а кто Нечто — по-прежнему нет
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/deadInfected.png'])
+        expect(marks(p2, 'p1')).toEqual([])
+    })
+
+    it('«Огнемёт» через экран: цель спасается «Никакого шашлыка!»', async () => {
+        const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz', 'nikakogoShahlika', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        await p1.clickButton('взять карту')
+        await p1.clickHand('ognemet')
+        await seatOf(p1, 'p2').trigger('click')
+        await p1.clickButton('сыграть')
+
+        expect(p2.hint()).toContain('p2 отказывается или соглашается на смерть')
+        expect(p2.buttons()).toEqual(expect.arrayContaining(['пас', 'сыграть']))
+        await p2.clickHand('nikakogoShahlika')
+        await p2.clickButton('сыграть')
+
+        expect(p2.handIds()).toHaveLength(4)
+        expect(p2.handIds()).not.toContain('nikakogoShahlika')
+        // спасшийся остаётся человеком — значок человека при нём
+        expect(marks(p2, 'p2')).toEqual(['/nechto/img/survivor.png'])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
+    })
+
+    it('«Огнемёт» через экран: цель промолчала по таймеру и выбыла', async () => {
+        const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        await p1.clickButton('взять карту')
+        await p1.clickHand('ognemet')
+        await seatOf(p1, 'p2').trigger('click')
+        await p1.clickButton('сыграть')
+        await table.tick(35000)
+        expect(table.hand('p2')).toEqual([])
+        expect(marks(p1, 'p2')).toEqual(['/nechto/img/dead.png'])
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
+    }, 60000)
+
+    it('пересадка через экран: игроки поменялись местами на всех экранах', async () => {
+        const table = await openTable(4, deckOf(['menyaemsyaMestami', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'glyadiPoStoronam']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        expect(p1.whereIs('p1')).toBe('top#0')
+        expect(p1.whereIs('p2')).toBe('top#1')
+
+        await p1.clickButton('взять карту')
+        await p1.clickHand('menyaemsyaMestami')
+        await seatOf(p1, 'p2').trigger('click')
+        await p1.clickButton('сыграть')
+        expect(p2.hint()).toContain('p2 отказывается или соглашается на смену мест')
+        await p2.clickButton('пас')
+
+        for (const user of Object.keys(table.screens)) {
+            expect(table.screens[user].whereIs('p1'), user).toBe('top#1')
+            expect(table.screens[user].whereIs('p2'), user).toBe('top#0')
+        }
+        expect(table.game.room.playerSlots.slice(0, 2)).toEqual(['p2', 'p1'])
+        expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
+    })
+})

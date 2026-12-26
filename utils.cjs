@@ -1,3 +1,6 @@
+const fs = require('node:fs')
+const path = require('node:path')
+
 const cardTypes = {
     panika: {},
     card: {},
@@ -161,67 +164,104 @@ for (let card in cardsDeck) {
     cardsDeck[card].id = card
 }
 
-const createDeck = (players, startWithNechto, promo, testMode) => {
-    if (testMode) {
-        const testDeck = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.podozrenie }))
-        const testDeck2 = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.lovecraft }))
-        const testDeck3 = Array(8).fill(NaN).map(_ => ({ ...cardsDeck.necronomicon }))
-        return [
-            ...shuffleArray([...testDeck, ...testDeck2, ...testDeck3]),
-            ...[cardsDeck.analiz],
-            ...[cardsDeck.nechto],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-            ...[cardsDeck.zarajenie],
-        ]
-    }
+// Колоды рассчитаны на 4–12 игроков.
+const MIN_PLAYERS = 4
+const MAX_PLAYERS = 12
+// Картинки «Заражения» — файлы z<число>.png в папке карт. Новый файл (например, z999.png) попадает в пул сам
+// при следующей сборке колоды, правка кода не нужна.
+// Игрокам папку отдаёт сервер из dist/cards, куда её копирует сборка; без сборки (нет dist) читается public/cards.
+const PICTURE_FOLDERS = ['dist/cards', 'public/cards'].map(folder => path.join(__dirname, folder))
+const PICTURE_NAME = /^z(0|[1-9]\d*)\.png$/
 
-    let deck = [], playersCardWillbe = players * 4 - 1, result = []
-    for (let card in cardsDeck) {
-        const cardCount = cardsDeck[card].count[players]
-        deck.push({
-            card: card,
-            cardFull: cardsDeck[card],
-            count: cardCount,
-            type: cardsDeck[card].type,
+// Номера картинок «Заражения» из папки, по возрастанию. Папку можно указать свою — для проверки.
+const infectionPictures = (folder) => {
+    const read = place => fs.readdirSync(place)
+        .flatMap(name => {
+            const match = PICTURE_NAME.exec(name)
+            return match && Number.isSafeInteger(Number(match[1])) ? [Number(match[1])] : []
         })
+        .sort((a, b) => a - b)
+    for (const place of folder ? [folder] : PICTURE_FOLDERS) {
+        if (fs.existsSync(place)) return read(place)
     }
-    let realdeck = []
-    let zCount = shuffleArray(new Array(19).fill().map((it, ind) => ind))
-    deck.forEach(el => {
-        for (let i = 0; i < el.count; i++) {
-            let cardFull = el.cardFull
-            if (cardFull.id === cardsDeck.zarajenie.id) {
-                cardFull = { ...cardFull }
-                cardFull.zNumber = zCount.pop()
-            }
-            realdeck.push(cardFull)
+    return []
+}
+
+// Номера картинок для карт «Заражение» в колоде. Картинки идут по кругу в случайном порядке: пока не кончились
+// уникальные, повтора нет; следующий круг перемешивается заново и не начинается с картинки, закрывавшей прошлый.
+const pictureSequence = (pictures, count) => {
+    const sequence = []
+    while (sequence.length < count && pictures.length > 0) {
+        const round = shuffleArray([...pictures])
+        // Круг начался с той же картинки, какой кончился прошлый: первая картинка круга меняется местами с последней.
+        if (round.length > 1 && round[0] === sequence[sequence.length - 1]) {
+            [round[0], round[round.length - 1]] = [round[round.length - 1], round[0]]
         }
-    })
-    const newDeck = realdeck.filter(card => card.id !== cardsDeck.zarajenie.id && card.type === cardTypes.card.id && card.id !== cardsDeck.nechto.id && card.promo !== true)
-    const panikDeck = realdeck.filter(card => card.type === cardTypes.panika.id)
-    const zarajenieDeck = realdeck.filter(card => card.id === cardsDeck.zarajenie.id)
-    const nechtoDeck = realdeck.filter(card => card.id === cardsDeck.nechto.id)
-    const promoDeck = realdeck.filter(card => card.promo && promo[card.id])
-    let shuffledDeck = shuffleArray([...newDeck, ...promoDeck])
-    if (startWithNechto) {
-        let shuffleArrayNechto = [...shuffledDeck].splice(0, playersCardWillbe)
-        shuffleArrayNechto.push(...nechtoDeck)
-        shuffleArray(shuffleArrayNechto)
-        let shuffleOstatok = shuffleArray(shuffledDeck.splice(playersCardWillbe, shuffledDeck.length - 1))
-        let ostatokDeck = shuffleArray([...shuffleOstatok, ...zarajenieDeck, ...panikDeck])
-        result = [...shuffleArrayNechto, ...ostatokDeck]
-    } else {
-        let firstdeckgo = [...shuffledDeck].splice(0, playersCardWillbe + 1)
-        let shufledFirsDeck = shuffleArray(firstdeckgo)
-        let ostatokDeck = shuffledDeck.splice(playersCardWillbe + 1, shuffledDeck.length - 1)
-        ostatokDeck.push(...nechtoDeck)
-        let shuffleDeki = shuffleArray([...ostatokDeck, ...panikDeck, ...zarajenieDeck])
-        result = [...shufledFirsDeck, ...shuffleDeki]
+        sequence.push(...round)
+    }
+    return sequence.slice(0, count)
+}
+
+// Тестовая колода: 32 карты вперемешку — по восемь «Динамит», «Заражение», «Топор» и «Заколоченная дверь», —
+// затем «Анализ», «Нечто» и четыре «Заражения» с картинками. От числа игроков и промокарт не зависит.
+// В стартовые руки уходят карты из перемешанной части, «Заражение» в том числе.
+const createTestDeck = () => [
+    ...shuffleArray([
+        ...Array(8).fill(cardsDeck.dynamite),
+        ...Array(8).fill(cardsDeck.zarajenie),
+        ...Array(8).fill(cardsDeck.topor),
+        ...Array(8).fill(cardsDeck.zakolchennayDver),
+    ]),
+    cardsDeck.analiz,
+    cardsDeck.nechto,
+    ...[0, 1, 2, 3].map(number => ({ ...cardsDeck.zarajenie, zNumber: number })),
+]
+
+// Колода на данное число игроков, в тестовом режиме — тестовая. Первые `игроки × 4` карт уходят в стартовые руки:
+// там только карты событий, включённые промокарты и при «старте с Нечто» карта «Нечто».
+// «Заражение» и «Паника» лежат после стартовых рук. pictures — номера картинок «Заражения» (см. infectionPictures).
+const createDeck = (players, startWithNechto, promo = {}, testMode = false, pictures = infectionPictures()) => {
+    if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) {
+        throw new RangeError(`Колода рассчитана на ${MIN_PLAYERS}–${MAX_PLAYERS} игроков, получено ${players}`)
+    }
+    if (testMode) return createTestDeck()
+    const startingHandsSize = players * 4
+
+    // Все карты колоды в количестве по числу игроков; у каждого «Заражения» картинка из круга.
+    const pictureNumbers = pictureSequence(pictures, cardsDeck.zarajenie.count[players])
+    const cards = []
+    let infectionsDealt = 0
+    for (const definition of Object.values(cardsDeck)) {
+        for (let copy = 0; copy < definition.count[players]; copy++) {
+            if (definition.id === cardsDeck.zarajenie.id) {
+                cards.push({ ...definition, zNumber: pictureNumbers[infectionsDealt] })
+                infectionsDealt++
+            } else {
+                cards.push(definition)
+            }
+        }
     }
 
-    return result
+    const isEvent = (card) => card.type === cardTypes.card.id && card.id !== cardsDeck.zarajenie.id && card.id !== cardsDeck.nechto.id && !card.promo
+    const events = shuffleArray([
+        ...cards.filter(isEvent),
+        ...cards.filter((card) => card.promo && promo[card.id]),
+    ])
+    const panics = cards.filter((card) => card.type === cardTypes.panika.id)
+    const infections = cards.filter((card) => card.id === cardsDeck.zarajenie.id)
+    const nechtoCards = cards.filter((card) => card.id === cardsDeck.nechto.id)
+
+    if (startWithNechto) {
+        // В стартовых руках «Нечто» занимает место одной карты событий.
+        const starting = shuffleArray([...events.slice(0, startingHandsSize - 1), ...nechtoCards])
+        const rest = shuffleArray(events.slice(startingHandsSize - 1))
+        return [...starting, ...shuffleArray([...rest, ...infections, ...panics])]
+    }
+
+    const starting = shuffleArray(events.slice(0, startingHandsSize))
+    const rest = events.slice(startingHandsSize)
+    rest.push(...nechtoCards)
+    return [...starting, ...shuffleArray([...rest, ...panics, ...infections])]
 }
 
 function shuffleArray(array) {
@@ -241,5 +281,7 @@ module.exports = {
     cardTypes,
     targets,
     createDeck,
+    infectionPictures,
+    pictureSequence,
     shuffleArray,
 }

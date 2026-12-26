@@ -1,17 +1,17 @@
 <template>
-    <div class="card" :class="{ selectedCard: selected && !zoomed, zoomed, stolCard, vLoge }" @mousedown="mouseDaun()">
-        <span v-if="vLoge && !zoomed" class="logImya">
-            <div class="nameLog">{{ getCardName(card.id).toUpperCase() }}</div>
+    <div class="game-card" :class="{ picked: selected && !zoomed, zoomed, 'table-card': tableCard, 'in-log': inLog, preview }" @mousedown="pressCard()">
+        <span v-if="inLog && !zoomed" class="log-title">
+            <div class="log-name">{{ getCardName(card.id).toUpperCase() }}</div>
         </span>
         <div
-            v-if="!vLoge || (vLoge && zoomed)"
-            class="kartinka"
+            v-if="!inLog || (inLog && zoomed)"
+            class="art"
             :style="{
-                'background-image': `url(/nechto/cards/${card.type !== 'panika' ? (card.id !== 'zarajenie' ? card.id : `z${card.zNumber}`) : 'panika'}.png)`,
+                'background-image': `url(${cardPicture(card, state.infectionPictures)})`,
             }">
             <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
-            <div v-if="selected || zoomed" class="podkladka">
-                <div v-if="selected || zoomed" class="opisanie">
+            <div v-if="selected || zoomed || preview" class="description-backdrop">
+                <div v-if="selected || zoomed || preview" class="description">
                     {{ getCardDescription(card.id) }}
                 </div>
             </div>
@@ -20,73 +20,56 @@
 </template>
 
 <script lang="ts" setup>
-    import { ref } from 'vue'
+    import { onMounted, onUnmounted, ref } from 'vue'
     import { getCardDescription, getCardName } from '../log'
-    import { Card, useNechtoService, useNechtoState } from '../service'
+    import { Card, cardPicture, useNechtoState } from '../service'
 
-    const service = useNechtoService()
+    // Предпросмотр: карта показывается статично, с описанием — без выбора и без приближения по нажатию.
+    const props = defineProps<{
+        card: Card
+        selected?: boolean
+        tableCard?: boolean
+        inLog?: boolean
+        preview?: boolean
+    }>()
+
     const state = useNechtoState()
+
     const zoomed = ref(false)
     let cardTimer: number
 
-    window.addEventListener('mouseup', () => {
+    // Отпускание кнопки мыши в любом месте экрана возвращает приближённую карту на место.
+    function releaseCard() {
         zoomed.value = false
         window.clearTimeout(cardTimer)
+    }
+    onMounted(() => {
+        window.addEventListener('mouseup', releaseCard)
+    })
+    // Слушатель снимается вместе с картой: иначе каждая убранная с экрана карта оставляла его в окне навсегда.
+    onUnmounted(() => {
+        window.removeEventListener('mouseup', releaseCard)
     })
 
-    function mouseDaun() {
+    function pressCard() {
+        if (props.preview) return
         cardTimer = window.setTimeout(() => {
             zoomed.value = true
         }, 250)
     }
-
-    defineProps<{
-        card: Card
-        selected?: boolean
-        stolCard?: boolean
-        vLoge?: boolean
-    }>()
 </script>
 
 <style scoped>
-    @font-face {
-        font-family: 'matToni';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/asphalticscratchrusbylyajka.otf') format('opentype');
-    }
-
-    @font-face {
-        font-family: 'matToni3';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/BebasNeue Bold.otf') format('opentype');
-    }
-
-    @font-face {
-        font-family: 'matToni5';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Bebas_Neue_Cyrillic.ttf');
-    }
-
-    @font-face {
-        font-family: 'matToni2';
-        src: url('/src/shrifty/HeadingPro-Regular.woff2') format('woff2'), url('/src/shrifty/HeadingPro-Regular.woff') format('woff');
-    }
-
-    @font-face {
-        font-family: 'matToni10';
-        src: url('/src/shrifty/HeadingPro-Light.ttf');
-    }
-
-    @font-face {
-        font-family: 'matToni1234';
-        /* Название вашего кастомного шрифта */
-        src: url('/src/shrifty/Montserrat-Regular.ttf');
-    }
-
-    .kartinka {
+    .art {
+        /* Картинка заполняет карту целиком; не совпадая по пропорциям, обрезается с двух сторон поровну, а не с одного края. */
         background-size: cover;
+        background-position: center;
         flex: 1;
         user-select: none;
+        display: flex;
+        flex-flow: column;
+        justify-content: space-between;
+        padding-bottom: 5px;
     }
 
     .zoomed {
@@ -97,36 +80,47 @@
         z-index: 230;
     }
 
-    .zoomed .podkladka {
+    .zoomed .description-backdrop {
         border-radius: 0px;
         bottom: 5px;
         padding-top: 10px;
     }
 
-    .zoomed .opisanie {
-        font-family: matToni10 !important;
+    /* Описание приближённой карты и предпросмотра — плотным шрифтом, чтобы длинный текст помещался. */
+    .zoomed .description,
+    .preview .description {
+        font-family: 'Heading Pro Light';
         font-size: 10px;
     }
 
-    .card.selectedCard {
+    /* Предпросмотр: карта вдвое крупнее обычной. */
+    .game-card.preview {
+        zoom: 2;
+        margin: 0px;
+    }
+
+    .game-card.picked {
         zoom: 1.5;
         margin-top: -50;
     }
 
-    .podkladka {
+    .description-backdrop {
         background-color: black;
         opacity: 0.7;
         bottom: 20px;
     }
 
-    .nameLog {
-        font-family: matToni1234 !important;
+    .log-name {
+        font-family: 'Montserrat';
         font-size: 16px;
         padding: 0px;
         margin: 0px;
     }
 
-    .card.vLoge:not(.zoomed) {
+    /* Название карты в записи журнала: без фона и тени карты, как остальные слова записи. */
+    .game-card.in-log:not(.zoomed) {
+        background: none;
+        box-shadow: none;
         padding: 0px;
         width: auto;
         margin: 0px;
@@ -134,9 +128,9 @@
         cursor: pointer;
     }
 
-    .card.vLoge.zoomed {
+    .game-card.in-log.zoomed {
         z-index: 100;
-        font-family: matToni10 !important;
+        font-family: 'Heading Pro Light';
         font-size: 10px;
         color: white;
     }
@@ -148,18 +142,18 @@
         transition: background 0.5s ease;
         background-clip: text;
         color: transparent;
-        font-family: matToni5;
+        font-family: 'Bebas Neue Cyrillic';
         filter: drop-shadow(2px 4px 6px black);
     }
 
-    .opisanie {
+    .description {
         font-size: 14px;
-        font-family: matToni2;
+        font-family: 'Heading Pro';
         text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
         max-width: 100%;
     }
 
-    .card {
+    .game-card {
         background-color: black;
         padding: 4px;
         display: flex;
@@ -171,7 +165,7 @@
         z-index: 4;
     }
 
-    .stolCard:not(.zoomed) {
+    .table-card:not(.zoomed) {
         width: 88px;
         height: 115px;
         padding: 3px;
@@ -179,15 +173,17 @@
         z-index: 101;
     }
 
-    .stolCard .name {
+    .table-card .name {
         font-size: 18px;
     }
 
+    /* Телефон: карта руки меньше и без полей по бокам — на экране 360 пикселей четырём картам и так тесно, с полями
+       они не помещались в ряд. */
     @media screen and (max-width: 600px) {
-        .card {
+        .game-card {
             height: 129px;
             width: 84px;
-            margin: 1px;
+            margin: 0;
         }
 
         .name {
@@ -195,10 +191,28 @@
         }
     }
 
-    .kartinka {
-        display: flex;
-        flex-flow: column;
-        justify-content: space-between;
-        padding-bottom: 5px;
+    /* Телефон: карты на столе меньше — на узком столе четыре помещаются в ряд и не вылезают за него. */
+    @media screen and (max-width: 431px) {
+        .table-card:not(.zoomed) {
+            width: 50px;
+            height: 65px;
+            padding: 2px;
+            margin: 2px;
+        }
+
+        .table-card .name {
+            font-size: 11px;
+        }
+    }
+
+    /* Самый узкий телефон (до 400 px): стол тесный, по бокам от него — места игроков. Карты на столе ещё меньше, чтобы
+       четыре помещались в ряд и стол не рос под них вторым рядом. */
+    @media screen and (max-width: 400px) {
+        .table-card:not(.zoomed) {
+            width: 44px;
+            height: 57px;
+            padding: 1px;
+            margin: 1px;
+        }
     }
 </style>

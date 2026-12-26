@@ -1,0 +1,103 @@
+/* База страницы: правила, от которых наследуют все элементы — и игры, и оболочки платформы.
+   Подключена в main.ts после стилей компонентов: при равной специфичности она побеждает правила
+   оболочки и компонентов. */
+
+:root {
+    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    font-weight: 400;
+
+    color-scheme: light dark;
+    color: rgba(255, 255, 255, 0.87);
+    background-color: #242424;
+
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* Размер элемента включает его поля и границы — так считала тема PrimeVue, под которую рисовалась игра. */
+* {
+    box-sizing: border-box;
+}
+
+/* Корневой размер шрифта: от него считаются отступы стилей игры в rem. */
+html {
+    font-size: 16px;
+}
+
+body {
+    margin: 0;
+    display: flex;
+    place-items: center;
+    min-width: 320px;
+    min-height: 100vh;
+}
+
+a {
+    font-weight: 500;
+    color: #646cff;
+    text-decoration: inherit;
+}
+a:hover {
+    color: #535bf2;
+}
+
+button {
+    border-radius: 8px;
+    border: 1px solid transparent;
+    padding: 0.6em 1.2em;
+    font-size: 1em;
+    font-weight: 500;
+    font-family: inherit;
+    background-color: #1a1a1a;
+    cursor: pointer;
+    transition: border-color 0.25s;
+}
+button:hover {
+    border-color: #646cff;
+}
+button:focus,
+button:focus-visible {
+    outline: 4px auto -webkit-focus-ring-color;
+}
+
+#app {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 2rem;
+    text-align: center;
+}
+
+/* Узкий экран: боковые поля корня узкие — их место нужно картам руки, четыре карты должны поместиться в ряд. */
+@media screen and (max-width: 900px) {
+    #app {
+        padding: 2rem 8px;
+    }
+}
+
+/* Телефон: поле корня под игрой узкое — высоту окна нужно оставить самой игре. Поле над игрой остаётся прежним: под ним
+   стоит шапка платформы, и с узким полем она закрывала бы первую строку баннера игры. */
+@media screen and (max-width: 600px) {
+    #app {
+        padding: 2rem 8px 8px;
+    }
+}
+
+/* У игроков со светлой схемой цвета системы — светлый текст корня и ссылки при наведении, светлые кнопки. */
+@media (prefers-color-scheme: light) {
+    :root {
+        color: #213547;
+        background-color: #ffffff;
+    }
+
+    a:hover {
+        color: #747bff;
+    }
+
+    button {
+        background-color: #f9f9f9;
+    }
+}

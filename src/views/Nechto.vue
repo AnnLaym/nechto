@@ -1,30 +1,36 @@
 <template>
-    <div v-if="state.inited" class="bigMain">
-        <PhoneXd />
-        <Plashka />
-        <SPECTATORSI />
-        <Stol />
-        <Pravii_corner />
+    <div v-if="state.inited" class="game-screen">
+        <ScreenFrame />
+        <BetaBanner />
+        <Spectators />
+        <Seating />
+        <SidePanel />
         <Hand />
-        <DashMenu :bottom-buttons="bottomButtons" :number-settings="numberSettings" />
+        <HostMenu :buttons="buttons" />
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
-                <i class="material-icons timer-icon">timer</i>
-                <input :value="localSmallTimer" type="number" min="5" max="99" @input="onSmallTimerChange($event)" />
-                <i class="material-icons timer-icon">hourglass_full</i>
-                <input :value="localBigTimer" type="number" min="10" max="99" @input="onBigTimerChange($event)" />
+                <i class="material-icons timer-icon" :title="getButtonLabel('timerToDraw')">timer</i>
+                <!-- Поля показывают таймеры прямо из состояния комнаты: окно открывается уже с текущими значениями. -->
+                <input :value="state.smallTimer" type="number" :min="TIMER_LIMITS.small.min" :max="TIMER_LIMITS.small.max" :title="getButtonLabel('timerToDraw')" @input="onTimerChange('small', $event)" />
+                <i class="material-icons timer-icon" :title="getButtonLabel('timerToPlay')">hourglass_full</i>
+                <input :value="state.bigTimer" type="number" :min="TIMER_LIMITS.big.min" :max="TIMER_LIMITS.big.max" :title="getButtonLabel('timerToPlay')" @input="onTimerChange('big', $event)" />
             </div>
         </div>
-        <div v-if="promoMenu" class="promo-popup">
+        <div v-if="promoMenu" class="promo-popup" @mouseleave="previewedPromo = null">
+            <!-- Предпросмотр промокарты, на которой стоит курсор: картинка, название, описание и с какого числа игроков она входит в колоду. -->
+            <div v-if="previewedPromo" class="promo-preview">
+                <Card :card="{ type: 'card', id: previewedPromo.id }" preview />
+                <div class="promo-preview-note">{{ getActionLog('players', previewedPromo.fromPlayers) }}</div>
+            </div>
             <div class="promo-list">
-                <button class="card-btn" :class="{ active: promo.lovecraft }" :title="getActionLog('players', 6)" @click="togglePromoCard('lovecraft')">
-                    {{ getCardName('lovecraft') }}
-                </button>
-                <button class="card-btn" :class="{ active: promo.necronomicon }" :title="getActionLog('players', 10)" @click="togglePromoCard('necronomicon')">
-                    {{ getCardName('necronomicon') }}
-                </button>
-                <button class="card-btn" :class="{ active: promo.dynamite }" :title="getActionLog('players', 8)" @click="togglePromoCard('dynamite')">
-                    {{ getCardName('dynamite') }}
+                <button
+                    v-for="card in PROMO_CARDS"
+                    :key="card.id"
+                    class="card-btn"
+                    :class="{ active: state.promo[card.id] }"
+                    @mouseenter="previewedPromo = card"
+                    @click="togglePromoCard(card.id)">
+                    {{ getCardName(card.id) }}
                 </button>
             </div>
         </div>
@@ -32,146 +38,110 @@
 </template>
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue'
-    import { DashMenuButton, DashMenuNumberSetting } from '../components/common/dash-menu'
-    import DashMenu from '../components/common/DashMenu.vue'
+    import BetaBanner from '../components/BetaBanner.vue'
+    import Card from '../components/Card.vue'
     import Hand from '../components/Hand.vue'
-    import PhoneXd from '../components/phoneXd.vue'
-    import Plashka from '../components/plashka.vue'
-    import Pravii_corner from '../components/pravii_corner.vue'
-    import SPECTATORSI from '../components/SPECTATORSI.vue'
-    import Stol from '../components/Stol.vue'
-    import { getActionLog, getCardName } from '../log'
-    import { offnutZvuk, offZvuk, toggleLanguage1, useNechtoService, useNechtoState } from '../service'
-
-    defineProps()
+    import ScreenFrame from '../components/ScreenFrame.vue'
+    import Seating from '../components/Seating.vue'
+    import SidePanel from '../components/SidePanel.vue'
+    import Spectators from '../components/Spectators.vue'
+    import HostMenu from '../components/common/HostMenu.vue'
+    import { HostMenuButton } from '../components/common/host-menu'
+    import { getActionLog, getButtonLabel, getCardName } from '../log'
+    import { toggleSound, soundOff, cycleLanguage, useNechtoService, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const service = useNechtoService()
 
     const showTimerPopup = ref(false)
-    const localSmallTimer = ref(state.value.smallTimer)
-    const localBigTimer = ref(state.value.bigTimer)
-    watch(
-        () => [state.value.smallTimer, state.value.bigTimer],
-        ([s, b]) => {
-            if (!showTimerPopup.value) return
-            localSmallTimer.value = s
-            localBigTimer.value = b
-        },
-    )
-
-    const bottomButtons = computed<DashMenuButton[]>(() => {
-        return [
-            {
-                icon: 'store',
-                onClick: () => {
-                    closePopups()
-                    service.setRoomMode()
-                },
-            },
-            {
-                icon: 'language',
-                onClick: () => {
-                    closePopups()
-                    toggleLanguage1()
-                },
-            },
-            {
-                icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open',
-                onClick: async () => {
-                    closePopups()
-                    service.toggleLock()
-                },
-            },
-            {
-                icon: 'play_arrow',
-                onClick: () => {
-                    closePopups()
-                    service.startGame()
-                },
-            },
-            {
-                icon: 'stop_circle',
-                onClick: () => {
-                    closePopups()
-                    service.abortGame()
-                },
-            },
-            {
-                icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
-                onClick: () => {
-                    closePopups()
-                    service.startWithNechto()
-                },
-            },
-            {
-                icon: offZvuk.value ? 'volume_off' : 'volume_up',
-                onClick: () => {
-                    closePopups()
-                    offnutZvuk()
-                },
-            },
-            {
-                icon: 'shuffle',
-                onClick: () => {
-                    closePopups()
-                    service.shufflePlayers()
-                },
-            },
-            {
-                icon: 'pause_circle_filled',
-                onClick: () => {
-                    closePopups()
-                    service.pauseGame()
-                },
-            },
-            {
-                icon: 'timer',
-                onClick: () => {
-                    closePopups('timer')
-                    showTimerPopup.value = !showTimerPopup.value
-                },
-            },
-            {
-                icon: 'library_add',
-                onClick: () => {
-                    closePopups('promo')
-                    promoMenu.value = !promoMenu.value
-                },
-            },
-        ]
-    })
-
-    const numberSettings: DashMenuNumberSetting[] = [
-        // {
-        //     icon: 'wb_sunny',
-        //     originalValue: 1,
-        //     onChange: (v) => {
-        //         console.log('wb_sunny', v);
-        //     },
-        // },
-    ]
-
-    function onSmallTimerChange(event: Event) {
-        const val = Number((event.target as HTMLInputElement)?.value)
-        if (!val) return
-        if (state.value.userId === state.value.hostId) {
-            const small = Math.max(5, Math.min(val, 69))
-            service.setTimer(small, state.value.bigTimer)
-        }
-    }
-
-    function onBigTimerChange(event: Event) {
-        const val = Number((event.target as HTMLInputElement)?.value)
-        if (!val) return
-        if (state.value.userId === state.value.hostId) {
-            const big = Math.max(10, Math.min(val, 99))
-            service.setTimer(state.value.smallTimer, big)
-        }
-    }
-
-    const promo = computed(() => state.value.promo)
     const promoMenu = ref(false)
+
+    // Кнопка меню: закрывает всплывающие окна и выполняет действие.
+    const run = (action: () => void) => () => {
+        closePopups()
+        action()
+    }
+    // Кнопка, которая открывает всплывающее окно: остальные закрывает, своё переключает.
+    const togglePopup = (name: 'timer' | 'promo') => () => {
+        closePopups(name)
+        if (name === 'timer') {
+            showTimerPopup.value = !showTimerPopup.value
+        } else {
+            promoMenu.value = !promoMenu.value
+        }
+    }
+
+    // Смерть с трёх «Заражений»: режим меняет хост между партиями, остальные только видят его.
+    function toggleDeathFromThree() {
+        if (state.value.phase === 0 && state.value.hostId === state.value.userId) {
+            service.toggleDeathFromThree()
+        }
+    }
+
+    // Подсказка каждой кнопки говорит, что делает нажатие; у правил партии («старт с Нечто», режим смерти) — их текущее состояние.
+    const buttons = computed<HostMenuButton[]>(() => [
+        { icon: 'store', title: getButtonLabel('roomSettings'), onClick: run(() => service.setRoomMode()) },
+        { icon: 'language', title: getButtonLabel('switchLanguage'), onClick: run(cycleLanguage) },
+        {
+            icon: state.value.teamsLocked ? 'lock_outline' : 'lock_open',
+            title: getButtonLabel(state.value.teamsLocked ? 'unlockSeats' : 'lockSeats'),
+            onClick: run(() => service.toggleLock()),
+        },
+        { icon: 'play_arrow', title: getButtonLabel('startGame'), onClick: run(() => service.startGame()) },
+        { icon: 'stop_circle', title: getButtonLabel('abortGame'), onClick: run(() => service.abortGame()) },
+        {
+            icon: state.value.startWithNechto ? '/nechto/icons/nechto_home.svg' : '/nechto/icons/nechto_home_off.svg',
+            title: getButtonLabel(state.value.startWithNechto ? 'startWithNechtoOn' : 'startWithNechtoOff'),
+            onClick: run(() => service.startWithNechto()),
+        },
+        {
+            icon: state.value.deathFromThreeInfections ? '/nechto/icons/infection_death_3.svg' : '/nechto/icons/infection_death_4.svg',
+            title: getButtonLabel(state.value.deathFromThreeInfections ? 'deathFromThree' : 'deathFromFour'),
+            onClick: run(toggleDeathFromThree),
+        },
+        {
+            icon: soundOff.value ? 'volume_off' : 'volume_up',
+            title: getButtonLabel(soundOff.value ? 'unmuteSound' : 'muteSound'),
+            onClick: run(toggleSound),
+        },
+        { icon: 'shuffle', title: getButtonLabel('shufflePlayers'), onClick: run(() => service.shufflePlayers()) },
+        {
+            icon: 'pause_circle_filled',
+            title: getButtonLabel(state.value.paused ? 'resumeGame' : 'pauseGame'),
+            onClick: run(() => service.pauseGame()),
+        },
+        { icon: 'timer', title: getButtonLabel('turnTimers'), onClick: togglePopup('timer') },
+        { icon: 'library_add', title: getButtonLabel('promoCards'), onClick: togglePopup('promo') },
+    ])
+
+    // Пределы те же, что на сервере: 5–69 секунд на взятие карты и 10–99 на остальное.
+    const TIMER_LIMITS = {
+        small: { min: 5, max: 69 },
+        big: { min: 10, max: 99 },
+    }
+
+    // Изменение поля таймера: новое значение отправляет только хост.
+    function onTimerChange(which: 'small' | 'big', event: Event) {
+        const value = Number((event.target as HTMLInputElement)?.value)
+        if (!value || state.value.userId !== state.value.hostId) return
+        const { min, max } = TIMER_LIMITS[which]
+        const timers = { small: state.value.smallTimer, big: state.value.bigTimer }
+        timers[which] = Math.max(min, Math.min(value, max))
+        service.setTimer(timers.small, timers.big)
+    }
+
+    // Промокарты и с какого числа игроков они входят в колоду — по возрастанию этого числа.
+    const PROMO_CARDS = [
+        { id: 'lovecraft', fromPlayers: 6 },
+        { id: 'dynamite', fromPlayers: 8 },
+        { id: 'necronomicon', fromPlayers: 10 },
+    ] as const
+    // Промокарта, на которой стоит курсор: для неё показывается предпросмотр.
+    const previewedPromo = ref<(typeof PROMO_CARDS)[number] | null>(null)
+    // Закрытое окно не помнит, на чём стоял курсор.
+    watch(promoMenu, (open) => {
+        if (!open) previewedPromo.value = null
+    })
 
     function togglePromoCard(key: 'lovecraft' | 'necronomicon' | 'dynamite') {
         if (state.value.phase === 0 && state.value.hostId === state.value.userId) {
@@ -186,25 +156,15 @@
     }
 </script>
 
-<style>
-    body.dark-theme {
-        background-color: #161816 !important;
-        color: var(--text-color);
-        padding-top: 10px;
-        place-items: start;
-        background: url(../components/img/phone.png);
-        background-size: contain;
-        background-repeat: repeat;
-    }
-
-    .bigMain {
+<style scoped>
+    .game-screen {
         display: flex;
         flex-flow: column;
         justify-content: space-between;
     }
 
     .timer-popup {
-        background-color: #161816 !important;
+        background-color: #161816;
         position: fixed;
         bottom: 48px;
         right: 0;
@@ -224,7 +184,7 @@
     }
 
     .promo-popup {
-        background-color: #161816 !important;
+        background-color: #161816;
         position: fixed;
         bottom: 48px;
         right: 0;
@@ -235,6 +195,19 @@
     .promo-list {
         display: flex;
         gap: 8px;
+    }
+
+    /* Предпросмотр наведённой промокарты: над рядом кнопок, по центру окна. */
+    .promo-preview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .promo-preview-note {
+        font-size: 14px;
     }
 
     .card-btn {
@@ -251,10 +224,27 @@
         outline: none;
     }
 
+    /* Узкий экран: экран занимает остаток окна и растёт, если содержимое не помещается, — не обрезает его. Над экраном стоят
+       10 px поля страницы платформы и 32 px верхнего поля корня, под ним — 32 px нижнего поля корня. Для телефона поле
+       под экраном уже — там действует отдельное правило ниже. */
     @media screen and (max-width: 900px) {
-        .bigMain {
-            height: 100vh;
-            overflow: hidden;
+        .game-screen {
+            min-height: calc(100vh - 74px);
+        }
+
+        /* Окна таймеров и промокарт — над меню: на узком экране меню стоит в общем потоке, и окно у нижнего края окна
+           закрывало бы его кнопки. */
+        .timer-popup,
+        .promo-popup {
+            bottom: 72px;
+        }
+    }
+
+    /* Телефон: поле корня под экраном узкое, восемь пикселей вместо тридцати двух; над экраном — те же 10 px поля страницы
+       платформы и 32 px поля корня. */
+    @media screen and (max-width: 600px) {
+        .game-screen {
+            min-height: calc(100vh - 50px);
         }
     }
 </style>
