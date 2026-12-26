@@ -12,11 +12,27 @@ const init = require(path.join(ROOT, 'module.cjs'))
 function createPlatform() {
     const platform = { sent: [], logs: [], pages: [], GameState: null }
 
+    // Как в базовом классе платформы: смена имени — его обработчик, и он сам рассылает общее состояние
+    // комнаты игрокам как есть.
     class RoomState extends EventEmitter {
-        constructor() {
+        constructor(hostId, hostData, userRegistry) {
             super()
+            this.userRegistry = userRegistry
             this.room = {}
-            this.eventHandlers = {}
+            this.eventHandlers = {
+                'change-name': (user, value) => {
+                    this.room.playerNames[user] = value.substr(0, 60)
+                    this.updatePublicState()
+                },
+            }
+        }
+
+        send(target, event, data) {
+            this.userRegistry.send(target, event, data)
+        }
+
+        updatePublicState() {
+            this.send(this.room.onlinePlayers, 'state', this.room)
         }
     }
 

@@ -1309,6 +1309,9 @@ function init(wsServer, path) {
             this.userJoin = userJoin
             this.userLeft = userLeft
             this.userEvent = userEvent
+            // Платформа рассылает общее состояние и сама — после смены имени, аватара или режима комнаты, —
+            // но без служебных полей игры. Поэтому её рассылку заменяет рассылка модуля.
+            this.updatePublicState = sendCommonState
             this.slotEventHandlers = {
                 'grab-card': (slot) => {
                     if (room.currentPlayer === slot && room.phase === 1) {

@@ -35,3 +35,18 @@ test('Платформа: время последней активности о�
     h.act('p1', 'update-avatar', 1)
     assert.equal(h.game.getLastInteraction().getTime() - first, 3000)
 })
+
+test('Платформа: после смены имени игроки получают общее состояние со служебными полями игры', () => {
+    const h = createGame().table(players(4)).start().fresh()
+    // Смена имени — обработчик самой платформы, а не модуля.
+    h.act('p2', 'change-name', 'renamed')
+    assert.equal(h.common().playerNames.p2, 'renamed')
+    for (const user of players(4)) {
+        const state = h.last(user, 'state')
+        const fields = ({ deckSize, discardSize, umerSlots, survivors, dveriClient, isNextCardPanika, isPrevCardPanika }) =>
+            ({ deckSize, discardSize, umerSlots, survivors, dveriClient, isNextCardPanika, isPrevCardPanika })
+        assert.deepEqual(fields(state), fields(h.common()), user)
+        assert.equal(state.deckSize, h.game.state.deck.length, user)
+        assert.equal(state.discardSize, h.game.state.discard.length, user)
+    }
+})
