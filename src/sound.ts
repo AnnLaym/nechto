@@ -20,14 +20,13 @@ import startRoundFile from './components/zvuki/startRound.mp3'
 import startWithNechtoFile from './components/zvuki/startWithNechto.mp3'
 import strahFile from './components/zvuki/strah.mp3'
 import swapSeatsFile from './components/zvuki/swapSeats.mp3'
+import timerEndFile from './components/zvuki/timerEnd.wav'
 import toporFile from './components/zvuki/topor.mp3'
 import uporstvoFile from './components/zvuki/uporstvo.mp3'
 import viskiFile from './components/zvuki/viski.mp3'
 import zakolchennayDverFile from './components/zvuki/zakolchennayDver.mp3'
 import zarajenieFile from './components/zvuki/zarajenie.mp3'
 import { NechtoState, soundOff } from './service'
-
-// TODO: добавить звук конца таймера
 
 // Звуки карт названы по id карты, звуки событий — по событию.
 // Звуки «Мимо!», «Никакого шашлыка!» и «Соблазна» записаны, но пока ни на что не назначены.
@@ -39,6 +38,7 @@ const sounds = {
     drawCard: new Audio(grabCardFile),
     swapSeats: new Audio(swapSeatsFile),
     click: new Audio(clickFile),
+    timerEnd: new Audio(timerEndFile),
     nechtoWin: new Audio(nechtoWinFile),
     nechto: new Audio(nechtoFile),
     zarajenie: new Audio(zarajenieFile),
@@ -107,6 +107,11 @@ export function stopAllSounds() {
 // Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
 export function playStateSounds(before: NechtoState, after: NechtoState) {
     if (!before.inited) return
+
+    // Сервер считает концы таймера: на росте счётчика звучит сигнал.
+    if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
+        playSound('timerEnd')
+    }
 
     const lastLog = after.gameLog[after.gameLog.length - 1]
     const lastCard = lastLog?.card?.id

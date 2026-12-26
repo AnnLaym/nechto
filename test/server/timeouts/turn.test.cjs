@@ -95,3 +95,27 @@ test('Таймер: таймеры хоста применяются к след
     h.tick(10000)
     assert.equal(h.common().isObmenReady, true)
 })
+
+test('Таймер: счётчик концов таймера растёт, только когда время вышло — по нему на экране звучит сигнал', () => {
+    const h = atDraw()
+    assert.equal(h.common().timerEnds, 0)
+    // игрок успел сам: взял карту и сбросил её же — конца таймера не было
+    h.tick(10000)
+    h.draw('p1')
+    h.drop('p1', 'strah')
+    assert.equal(h.common().timerEnds, 0)
+    // время обмена вышло у того, кто выбирает карту, а затем у того, кто отвечает
+    h.tick(35000)
+    assert.equal(h.common().isObmenReady, true)
+    assert.equal(h.common().timerEnds, 1)
+    h.tick(35000)
+    assert.equal(h.common().timerEnds, 2)
+    assert.equal(h.common().phase, 1)
+})
+
+test('Таймер: на паузе время не идёт — конца таймера нет', () => {
+    const h = atDraw()
+    h.act('p1', 'toggle-pause')
+    h.tick(60000)
+    assert.equal(h.common().timerEnds, 0)
+})

@@ -131,6 +131,18 @@ test('Тестовый режим: «кеки» ходят сами, по 0,4 с
     assert.deepEqual(h.common().karantin, { 0: 9, 2: 9, 4: 9, 6: 9 })
 }))
 
+test('Тестовый режим: конец таймера считается только у игрока — шаги «кеков» по 0,4 секунды сигнала не дают', () => testMode(() => {
+    const h = kekRoom().start()
+    h.toExchange('test-igor')
+    for (let step = 0; step < 60 && current(h) !== 'test-igor'; step++) h.tick(100)
+    assert.equal(current(h), 'test-igor')
+    assert.equal(h.common().timerEnds, 0, 'шаги «кеков» прошли — счётчик концов таймера не тронут')
+    h.tick(9900)
+    assert.equal(h.common().timerEnds, 0, 'пока время игрока не вышло, счётчик не растёт')
+    h.tick(100)
+    assert.equal(h.common().timerEnds, 1, 'время игрока вышло — счётчик вырос')
+}))
+
 test('Тестовый режим: игрок с «test» в нике видит, кто Нечто и кто заражён', () => testMode(() => {
     const h = kekRoom().start()
     h.fresh({ roles: { nechto: 'kek4', infected: ['kek6', 'test-igor'] }, turn: 'test-igor' })

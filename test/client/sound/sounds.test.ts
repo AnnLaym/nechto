@@ -105,6 +105,11 @@ describe('Звуки на события игры', () => {
         expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
     })
 
+    it('конец таймера — сигнал; пока время не вышло, сигнала нет', async () => {
+        expect(await soundsBetween({ timerEnds: 0 }, { timerEnds: 1 })).toEqual(['timerEnd.wav'])
+        expect(await soundsBetween({ timerEnds: 3 }, { timerEnds: 3 })).toEqual([])
+    })
+
     it('выключение звука сразу останавливает то, что играет; включение обратно ничего не возобновляет', async () => {
         const screen = await openScreen('p1')
         await screen.state({ ...game, currentPlayer: 1 })

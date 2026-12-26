@@ -56,6 +56,9 @@ function init(wsServer, path) {
                 karantin: {},
                 time: 20,
                 timed: true,
+                // Счётчик концов таймера: растёт, когда время вышло и сервер сделал ход сам.
+                // По его росту на экране звучит сигнал конца таймера.
+                timerEnds: 0,
                 readyPlayers: {},
                 target: null,
                 dveri: [],
@@ -117,7 +120,9 @@ function init(wsServer, path) {
 
             // Таймер хода: каждые 100 мс отнимает прошедшее время; когда время вышло, ход делает сервер.
             // На паузе время стоит только у обычного таймера хода.
-            const runTimer = (stopsOnPause) => {
+            // botStep — время вышло на шаге, где живого игрока не ждали (шаг бота тестового режима):
+            // сигнал конца таймера на нём не считается.
+            const runTimer = (stopsOnPause, botStep = false) => {
                 let lastTick = new Date()
                 interval = setInterval(() => {
                     if (stopsOnPause && room.paused) return
@@ -125,6 +130,7 @@ function init(wsServer, path) {
                     lastTick = new Date()
                     if (room.time <= 0) {
                         clearInterval(interval)
+                        if (!botStep) room.timerEnds += 1
                         // Ход по таймеру — тот же обработчик, что и событие игрока: его ошибка пишется в лог
                         // и не роняет сервер.
                         try {
@@ -138,11 +144,14 @@ function init(wsServer, path) {
 
             const startTimer = () => {
                 // Тестовый режим: время даётся тому, чьего действия ждут.
+                let botStep = false
                 if (settings.testMode === true) {
                     const isTestTurn = testUserId.includes(room.playerSlots[room.waitMoveSlot])
                         || testUserId.includes(room.playerSlots[room.vremyaPriznaniySlot])
                     room.smallTimer = isTestTurn ? 10 : 0.4
                     room.bigTimer = isTestTurn ? 15 : 0.4
+                    // Шаг бота идёт 0,4 секунды: сигнал конца таймера на каждом шаге — не сигнал, а треск.
+                    botStep = !isTestTurn
                 }
                 // Короткий таймер — у действий, где игрок только смотрит карты.
                 const isShortTimer = room.action === utils.cardsDeck.strah.id
@@ -156,13 +165,13 @@ function init(wsServer, path) {
                     // Взятие карты идёт по короткому таймеру, розыгрыш — по длинному, если это не просмотр.
                     const isLongTimer = room.phase === 3 || (room.phase === 2 && !isShortTimer)
                     room.time = (isLongTimer ? room.bigTimer : room.smallTimer) * 1000
-                    runTimer(true)
+                    runTimer(true, botStep)
                     room.fullTimer = room.time
                     broadcast()
                 } else if (isShortTimer) {
                     // Таймер хода выключен или стоит на паузе, а время на просмотр всё равно нужно.
                     room.time = room.smallTimer * 1000
-                    runTimer(false)
+                    runTimer(false, botStep)
                     broadcast()
                 }
             }

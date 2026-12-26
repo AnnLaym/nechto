@@ -58,6 +58,8 @@ export interface NechtoState {
     karantin: Record<Slot, number>
     time: number
     timed: boolean
+    // Сколько раз за партию вышло время: по росту счётчика звучит сигнал конца таймера. В состоянии старого сервера нет.
+    timerEnds?: number
     readyPlayers: Record<Slot, boolean>
     target: Slot | null
     vremyaPriznaniySlot: Slot | null
