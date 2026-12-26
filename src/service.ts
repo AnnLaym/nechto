@@ -70,6 +70,8 @@ export interface NechtoState {
         action?: string
         card?: Card
         actors?: User[]
+        // Сторона броска «Динамита»: налево или направо от того, кто кинул. Имени цели в записи нет.
+        side?: 'left' | 'right'
         panika?: boolean
         smetKrinj?: string
         nechto?: boolean

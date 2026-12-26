@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, card } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -189,6 +189,51 @@ test('«Динамит»: остановка партии закрывает в�
     h.act('p1', 'abort-game')
     assert.equal(h.common().dynamiteChoice, null)
     assert.equal(h.common().phase, 0)
+})
+
+// Запись журнала о броске «Динамита»: карта, кто кинул и сторона — без имени цели.
+const throwEntry = (user, side) => ({ card: card('dynamite'), actors: [user], side })
+
+test('«Динамит»: журнал пишет сторону броска — налево или направо, без имени цели', () => {
+    for (const direction of DIRECTIONS) {
+        for (const [neighbour, side] of [['p2', 'left'], ['p4', 'right']]) {
+            const h = atFour(direction)
+            h.door('p1', 'p2')
+            h.play('p1', 'dynamite', 'p3')
+            h.act('p1', 'throw-dynamite', h.slot(neighbour))
+            assert.deepEqual(h.newLog(), [throwEntry('p1', side)], `${direction}, через ${neighbour}`)
+        }
+    }
+})
+
+test('«Динамит» без выбора стороны: в журнале одна запись — со стороной наугад', () => {
+    for (const direction of DIRECTIONS) {
+        const h = atFour(direction)
+        h.play('p1', 'dynamite', 'p3')
+        assert.deepEqual(h.newLog(), [throwEntry('p1', 'left')], direction)
+    }
+})
+
+test('«Динамит»: цель — второй только с одной стороны: в журнале эта сторона', () => {
+    // При ходе против часовой для p1 игрок p5 — второй справа, p3 — второй слева.
+    const far = atPlay({ hands: { p1: ['dynamite', 'topor', 'viski', 'analiz'] }, direction: 'ccw' })
+    far.play('p1', 'dynamite', 'p5')
+    assert.equal(far.common().dynamiteChoice, null)
+    assert.deepEqual(far.newLog(), [throwEntry('p1', 'right')])
+
+    const near = atPlay({ hands: { p1: ['dynamite', 'topor', 'viski', 'analiz'] }, direction: 'ccw' })
+    near.play('p1', 'dynamite', 'p3')
+    assert.equal(near.common().dynamiteChoice, null)
+    assert.deepEqual(near.newLog(), [throwEntry('p1', 'left')])
+})
+
+test('Таймер: инициатор не выбрал, куда кинуть «Динамит», — в журнале запись о броске наугад', () => {
+    const h = atFour()
+    h.door('p1', 'p2')
+    h.play('p1', 'dynamite', 'p3')
+    h.tick(35000)
+    assert.deepEqual(h.newLog(), [throwEntry('p1', 'left')])
+    assert.equal(h.hasDoor('p1', 'p2'), false)
 })
 
 test('Промокарты не действуют на цель на карантине', () => {

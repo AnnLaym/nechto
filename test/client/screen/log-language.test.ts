@@ -27,6 +27,34 @@ describe('Журнал игры', () => {
         expect(actors[2].attributes('style')).toContain('color: var(--slot-color-2);')
     })
 
+    it('«Динамит»: в журнале сторона броска — налево или направо, без имени цели', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { card: card('dynamite'), actors: ['p1'], side: 'left' },
+                { card: card('dynamite'), actors: ['p2'], side: 'right' },
+            ],
+        })
+        const entries = screen.wrapper.findAll('.log .entry')
+        // текст записи без карточки: карточка подписана названием карты
+        const words = (index: number) => entries[index].text().replace('ДИНАМИТ', '')
+        expect(words(0)).toBe('p1кидает налево')
+        expect(words(1)).toBe('p2кидает направо')
+        // карточка остаётся в записи: по клику открывается описание промокарты
+        expect(entries[0].get('.entry-card').exists()).toBe(true)
+    })
+
+    it('сторона броска «Динамита» переводится вместе с языком интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'left' }] })
+        const entry = () => screen.wrapper.get('.log .entry').text()
+        expect(entry()).toContain('кидает налево')
+        await screen.clickIcon('language')
+        expect(entry()).toContain('throws left')
+        await screen.clickIcon('language')
+        expect(entry()).toContain('кидає ліворуч')
+    })
+
     it('«Паника» в журнале подписана словом «паника»', async () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ card: card('uups', { type: 'panika' }), panika: true }] })

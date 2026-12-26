@@ -78,8 +78,13 @@ function createGame(settings) {
     }
     h.leave = (user) => game.userLeft(user)
 
+    // Журнал партии: все записи либо появившиеся с начала последней команды игрока или шага таймера.
+    let logStart = 0
+    h.log = () => [...game.room.gameLog]
+    h.newLog = () => game.room.gameLog.slice(logStart)
     // Команда игрока: act('p1', 'grab-card'), act('p1', 'play-card', 0, 2).
     h.act = (user, event, ...args) => {
+        logStart = game.room.gameLog.length
         game.userEvent(user, event, args)
         return h
     }
@@ -191,7 +196,10 @@ function createGame(settings) {
     // --- время ---------------------------------------------------------------
 
     // Продвигает время: tick(15000) — прошли 15 секунд.
-    h.tick = (ms) => mock.timers.tick(ms)
+    h.tick = (ms) => {
+        logStart = game.room.gameLog.length
+        mock.timers.tick(ms)
+    }
 
     // --- команды по id карты -------------------------------------------------
 

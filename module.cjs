@@ -568,6 +568,12 @@ function init(wsServer, path) {
             // Бросок «Динамита» летит в цель через соседа middle: двери на этом пути снесены,
             // дальше цель отвечает как обычно.
             const throwDynamite = (middle) => {
+                // В журнале — сторона броска, налево или направо от инициатора, как на кнопках выбора; имени цели нет.
+                room.gameLog.push({
+                    card: utils.cardsDeck.dynamite,
+                    actors: [room.playerSlots[room.currentPlayer]],
+                    side: middle === getNextPlayer(false, room.currentPlayer) ? 'left' : 'right',
+                })
                 removeDoor(middle, room.currentPlayer)
                 removeDoor(room.target, middle)
                 room.dynamiteChoice = null
@@ -1488,7 +1494,6 @@ function init(wsServer, path) {
                                         room.waitMoveSlot = slot
                                         room.dynamiteChoice = choices
                                         discardPlayedCard()
-                                        logCard(target)
                                         startTimer()
                                         broadcast()
                                         return
@@ -1504,7 +1509,6 @@ function init(wsServer, path) {
                                 room.action = utils.cardsDeck.dynamite.id
                                 room.target = target
                                 discardPlayedCard()
-                                logCard(target)
                                 throwDynamite(middle)
                             }
                         } else {

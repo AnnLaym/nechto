@@ -700,6 +700,20 @@ const actionTexts: Record<string, ActionMetaData> = {
             en: 'swaps places with',
         },
     },
+    'throw-left': {
+        log: {
+            ru: 'кидает налево',
+            ua: 'кидає ліворуч',
+            en: 'throws left',
+        },
+    },
+    'throw-right': {
+        log: {
+            ru: 'кидает направо',
+            ua: 'кидає праворуч',
+            en: 'throws right',
+        },
+    },
     'smertKring': {
         log: {
             ru: 'умирает от кринжа',
