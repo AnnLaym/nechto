@@ -1,5 +1,7 @@
 <template>
-    <div class="table" :style="{ backgroundImage: state.invertDirection ? COUNTERCLOCKWISE_TABLE : CLOCKWISE_TABLE }">
+    <div
+        class="table"
+        :style="{ '--table-picture': TABLE, '--table-arrows': state.invertDirection ? COUNTERCLOCKWISE_ARROWS : CLOCKWISE_ARROWS }">
         <div class="top-row">
             <div class="piles">
                 <div class="pile-wrapper" style="position: relative; display: inline-block">
@@ -310,8 +312,12 @@
 
     const CARD_BACK = 'url(/nechto/cards/cardBack.png)'
     const PANIC_PICTURE = 'url(/nechto/cards/panika.png)'
-    const CLOCKWISE_TABLE = 'url(/nechto/img/tableClockwise.png)'
-    const COUNTERCLOCKWISE_TABLE = 'url(/nechto/img/tableCounterclockwise.png)'
+    // Стол — общая картинка, наконечники стрелки хода — отдельная картинка поверх неё. При смене направления
+    // догружается только она, а не второй цельный стол. Картинки одного размера, поэтому масштабируются одинаково
+    // и наконечники ложатся на стрелку точно.
+    const TABLE = 'url(/nechto/img/table.png)'
+    const CLOCKWISE_ARROWS = 'url(/nechto/img/tableArrowsClockwise.png)'
+    const COUNTERCLOCKWISE_ARROWS = 'url(/nechto/img/tableArrowsCounterclockwise.png)'
 
     const showCardList = ref(false)
 
@@ -449,13 +455,36 @@
     }
 
     .table {
+        /* Слои рисунка — псевдоэлементы: им нужен позиционированный родитель. */
+        position: relative;
         width: 750px;
         height: 400px;
         padding: 10px;
         border-radius: 100px;
-        background-size: cover;
         flex: 1;
         font-family: 'Montserrat';
+    }
+
+    /* Рисунок стола — двумя слоями: общая картинка и наконечники стрелки хода. Вторым слоем фона наконечники не
+       годятся: при сильном уменьшении стола линия стрелки выходит рваной. Слои лежат на уровне фона — под картами и
+       кнопками стола, а с местами игроков стол соприкасается как прежде. */
+    .table::before,
+    .table::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-size: cover;
+        background-repeat: no-repeat;
+        border-radius: inherit;
+    }
+
+    .table::before {
+        background-image: var(--table-picture);
+    }
+
+    .table::after {
+        background-image: var(--table-arrows);
     }
 
     .control {
