@@ -108,6 +108,13 @@ function init(wsServer, path) {
             }
             this.state = state
 
+            // Ошибка внутри обработчика не роняет сервер: она пишется в консоль и в лог платформы,
+            // а изменения, сделанные до неё, остаются.
+            const logServerError = (error) => {
+                console.error(error)
+                registry.log(error.message)
+            }
+
             // Таймер хода: каждые 100 мс отнимает прошедшее время; когда время вышло, ход делает сервер.
             // На паузе время стоит только у обычного таймера хода.
             const runTimer = (stopsOnPause) => {
@@ -118,7 +125,13 @@ function init(wsServer, path) {
                     lastTick = new Date()
                     if (room.time <= 0) {
                         clearInterval(interval)
-                        resolvePassAction()
+                        // Ход по таймеру — тот же обработчик, что и событие игрока: его ошибка пишется в лог
+                        // и не роняет сервер.
+                        try {
+                            resolvePassAction()
+                        } catch (error) {
+                            logServerError(error)
+                        }
                     }
                 }, 100)
             }
@@ -459,6 +472,7 @@ function init(wsServer, path) {
                 })
                 if (typeof state.obmenCardIndex !== 'number' || isNaN(state.obmenCardIndex)) {
                     endGameUnexpected()
+                    return
                 }
                 let firstCard = state.playerHand[room.currentPlayer][state.obmenCardIndex]
                 let secondCard = state.playerHand[room.target][index]
@@ -593,6 +607,10 @@ function init(wsServer, path) {
                 }
                 return utils.shuffleArray(result)[0]
             }
+            // Выбор наугад может не удаться: игроку нечего положить, ответить или сбросить — тогда партия
+            // непредвиденно кончается без победителя (endGameUnexpected). Ход за игрока на этом обрывается:
+            // после конца партии карты и очередь больше не меняются.
+            const gameOver = () => room.phase === 0
             const resolvePassAction = () => {
                 if (room.dynamiteChoice) {
                     // Инициатор не успел выбрать, куда кинуть «Динамит»: бросок наугад, цель отвечает дальше.
@@ -603,9 +621,13 @@ function init(wsServer, path) {
                     if (room.isObmenReady) {
                         startTimer()
                         broadcast()
-                        completeExchange(randomExchangeCardIndex(room.target))
+                        const answer = randomExchangeCardIndex(room.target)
+                        if (gameOver()) return
+                        completeExchange(answer)
                     } else {
-                        state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
+                        const offered = randomExchangeCardIndex(room.currentPlayer)
+                        if (gameOver()) return
+                        state.obmenCardIndex = offered
                         room.isObmenReady = true
                         room.waitMoveSlot = room.target
                         room.target = getNextPlayer(room.invertDirection, room.currentPlayer)
@@ -627,10 +649,14 @@ function init(wsServer, path) {
                         }
                     } else if (room.action === utils.cardsDeck.soblazn.id) {
                         if (room.isObmenReady) {
-                            completeExchange(randomExchangeCardIndex(room.target), state.obmenCardIndex)
+                            const answer = randomExchangeCardIndex(room.target)
+                            if (gameOver()) return
+                            completeExchange(answer, state.obmenCardIndex)
                         } else {
+                            const offered = randomExchangeCardIndex(room.currentPlayer)
+                            if (gameOver()) return
                             room.isObmenReady = true
-                            state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
+                            state.obmenCardIndex = offered
                             startTimer()
                             broadcast()
                         }
@@ -669,11 +695,11 @@ function init(wsServer, path) {
 
                     if (room.currentPanika) {
                         if (room.currentPanika.id === utils.cardsDeck.tsepnayaReaksia.id) {
-                            Object.keys(state.playerHand).map(Number).forEach(slot => {
-                                if (!room.readyPlayers[slot]) {
-                                    state.tsepnayaReaksiaObmenKard[slot] = randomExchangeCardIndex(slot, getNextPlayer(room.invertDirection, slot))
-                                }
-                            })
+                            for (const slot of Object.keys(state.playerHand).map(Number)) {
+                                if (room.readyPlayers[slot]) continue
+                                state.tsepnayaReaksiaObmenKard[slot] = randomExchangeCardIndex(slot, getNextPlayer(room.invertDirection, slot))
+                                if (gameOver()) return
+                            }
                             startTsepnayaReaksia()
                         } else if (room.currentPanika.id === utils.cardsDeck.tolkoMejduNami.id) {
                             if (room.target === null) {
@@ -704,13 +730,17 @@ function init(wsServer, path) {
                             startExchange()
                         } else if (room.currentPanika.id === utils.cardsDeck.davaiDrujit.id) {
                             if (room.isObmenReady) {
-                                completeExchange(randomExchangeCardIndex(room.target, room.currentPlayer))
+                                const answer = randomExchangeCardIndex(room.target, room.currentPlayer)
+                                if (gameOver()) return
+                                completeExchange(answer)
                             } else {
                                 const canBeTarget = Object.keys(state.playerHand).map(Number).filter(player => player !== room.currentPlayer)
                                 if (canBeTarget.length > 1) {
                                     room.target = utils.shuffleArray(canBeTarget)[0]
                                     if (!room.karantin[room.target]) {
-                                        state.obmenCardIndex = randomExchangeCardIndex(room.currentPlayer)
+                                        const offered = randomExchangeCardIndex(room.currentPlayer)
+                                        if (gameOver()) return
+                                        state.obmenCardIndex = offered
                                         room.isObmenReady = true
                                         room.waitMoveSlot = room.target
                                         startTimer()
@@ -725,7 +755,9 @@ function init(wsServer, path) {
                                 }
                             }
                         } else if (room.currentPanika.id === utils.cardsDeck.svidanieVSlepuyu.id) {
-                            svidanieVSlepuyuPanika(room.currentPlayer, randomDropCardIndex(room.currentPlayer))
+                            const dropped = randomDropCardIndex(room.currentPlayer)
+                            if (gameOver()) return
+                            svidanieVSlepuyuPanika(room.currentPlayer, dropped)
                         } else if (room.currentPanika.id === utils.cardsDeck.ubiraysyaProch.id) {
                             const slots = Object.keys(state.playerHand).map(Number).filter(player => player !== room.currentPlayer && !room.karantin[player])
                             if (slots.length === 0) {
@@ -771,6 +803,7 @@ function init(wsServer, path) {
                     }
                 } else if (room.phase === 2 && !room.currentPanika) {
                     const cardIndex = randomDropCardIndex(room.currentPlayer)
+                    if (gameOver()) return
                     state.discard.push(...state.playerHand[room.currentPlayer].splice(cardIndex, 1))
                     room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
                     broadcast()
@@ -1068,8 +1101,7 @@ function init(wsServer, path) {
                     else if (own(this.slotEventHandlers, event) && room.playerSlots.includes(user))
                         this.slotEventHandlers[event](room.playerSlots.indexOf(user), data[0], data[1], data[2], data[3], data[4])
                 } catch (error) {
-                    console.error(error)
-                    registry.log(error.message)
+                    logServerError(error)
                 }
             }
             const isAllPlayersReady = () => {
@@ -1239,6 +1271,7 @@ function init(wsServer, path) {
 
                 if (result.length < 3) {
                     endGameUnexpected()
+                    return
                 }
                 result = utils.shuffleArray(result)
                 zabivchivostPanika(slot, result[0], result[1], result[2])
