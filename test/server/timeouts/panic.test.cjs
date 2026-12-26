@@ -36,7 +36,7 @@ test('Таймер: «Давай дружить» — обмен случайн�
     assert.equal(target(h), 'p2')
 })
 
-test('Таймер: «Свидание в слепую» — случайная карта уходит на верх колоды, ход заканчивается', () => {
+test('Таймер: «Свидание вслепую» — случайная карта уходит на верх колоды, ход заканчивается', () => {
     const h = atPanic('svidanieVSlepuyu')
     h.tick(PANIC_TIMER)
     assert.equal(h.common().currentPanika, null)

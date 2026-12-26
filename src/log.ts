@@ -303,7 +303,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
             en: 'Quarantine',
         },
         description: {
-            ru: 'Сыграйте эту карту на себя или соседнего игрока. Следующие 2 своих хода игрок на карантине не может меняться картами, играть карты событий или становится целью таких карт',
+            ru: 'Сыграйте эту карту на себя или соседнего игрока. Следующие 2 своих хода игрок на карантине не может меняться картами, играть карты событий или становиться целью таких карт',
             ua: 'Зіграйте цю карту на себе або сусіднього гравця. Наступні 2 своїх ходи гравець на карантині не може обмінюватися картами, грати карти подій або стає цілью таких карт',
             en: 'Play this card on yourself or an adjacent player. For the next 2 of their turns, the quarantined player cannot swap cards, play event cards, or become the target of such cards',
         },
@@ -502,7 +502,7 @@ const cardTexts: PartialRecord<CardId, CardMetaData> = {
             en: '',
         },
         title: {
-            ru: 'Свидание в слепую',
+            ru: 'Свидание вслепую',
             ua: 'Побачення на осліп',
             en: 'Blind date',
         },

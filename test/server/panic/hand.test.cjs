@@ -9,7 +9,7 @@ afterEach(disposeGames)
 const HAND = ['topor', 'viski', 'analiz', 'mimo']
 const DRAW = ['strah', 'mneIZdesNePloha', 'netUjSpasibo', 'glyadiPoStoronam']
 
-test('«Свидание в слепую»: карта уходит на верх колоды, игрок получает прежнюю верхнюю, ход заканчивается', () => {
+test('«Свидание вслепую»: карта уходит на верх колоды, игрок получает прежнюю верхнюю, ход заканчивается', () => {
     const h = atPanic('svidanieVSlepuyu', { hands: { p1: HAND }, deck: DRAW })
     h.panic('p1', { index: 0 })
     assert.deepEqual(h.hand('p1'), ['viski', 'analiz', 'mimo', 'strah'])
@@ -20,14 +20,14 @@ test('«Свидание в слепую»: карта уходит на вер�
     assert.equal(current(h), 'p2')
 })
 
-test('«Свидание в слепую»: можно выбрать любую карту, кроме запретной', () => {
+test('«Свидание вслепую»: можно выбрать любую карту, кроме запретной', () => {
     const h = atPanic('svidanieVSlepuyu', { hands: { p1: HAND }, deck: DRAW })
     h.panic('p1', { index: 3 })
     assert.deepEqual(h.hand('p1'), ['topor', 'viski', 'analiz', 'strah'])
     assert.equal(h.deckIds()[0], 'mimo')
 })
 
-test('«Свидание в слепую»: карту «Нечто» и единственную карту «Заражение» отдать нельзя', () => {
+test('«Свидание вслепую»: карту «Нечто» и единственную карту «Заражение» отдать нельзя', () => {
     const nechto = atPanic('svidanieVSlepuyu', { hands: { p1: ['nechto', ...HAND.slice(1)] }, deck: DRAW, roles: { nechto: 'p1' } })
     nechto.unchanged('p1', 'panic-action', null, 0, null, null, null)
     assert.equal(nechto.common().currentPanika.id, 'svidanieVSlepuyu')
