@@ -1,5 +1,11 @@
+import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
+import { getCardLog } from '../../../src/log'
 import { card, closeScreens, openScreen } from '../kit/screen'
+
+const require = createRequire(import.meta.url)
+// Колода игры: те же определения карт, что читает сервер.
+const deck: Record<string, any> = require('../../../utils.cjs').cardsDeck
 
 // Тесты меняют язык через хранилище браузера: после каждого теста оно чистое, чтобы падение одного не меняло соседние.
 afterEach(() => {
@@ -69,6 +75,81 @@ describe('Журнал игры', () => {
         const entry = screen.wrapper.get('.log .entry')
         expect(entry.text()).toContain('p3')
         expect(entry.text()).toContain('умирает от кринжа')
+    })
+
+    it('каждое действие партии печатается строкой с именем игрока', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'start-game', nechto: true },
+                { action: 'start-round', actors: ['p2'] },
+                { action: 'grab-card', actors: ['p2'] },
+                { action: 'drop-card', actors: ['p2'] },
+                { action: 'obmen', actors: ['p1', 'p2'] },
+                { action: 'ne-obmen', actors: ['p1', 'p2'] },
+                { action: 'pokaz', actors: ['p1', 'p2'] },
+                { action: 'reshuffle' },
+                { action: 'pizdets' },
+                { action: 'end-game' },
+                { action: 'test-mode' },
+            ],
+        })
+        const lines = () => screen.wrapper.findAll('.log .message').map((item) => item.text())
+        expect(lines()).toEqual([
+            'Старт с Нечтов стартовых руках',
+            'p2ходит',
+            'p2берет карту',
+            'p2сбрасывает карту',
+            'p1обменивается сp2',
+            'p1не обменивается сp2',
+            'p1показываетp2',
+            'Колода перетасована',
+            'Невозможное действие',
+            'Конец игры',
+            'Тест-мод включен',
+        ])
+        // без «Нечто» в стартовых руках оно лежит в колоде
+        await screen.state({ gameLog: [{ action: 'start-game', nechto: false }] })
+        expect(lines()).toEqual(['Старт с Нечтов колоде'])
+    })
+
+    it('каждая карта печатается строкой журнала со своей карточкой', async () => {
+        const screen = await openScreen()
+        for (const [id, definition] of Object.entries(deck)) {
+            // «Заражение» и «Нечто» переходят из руки в руку: в журнале их не бывает
+            if (['zarajenie', 'nechto'].includes(id)) continue
+            // «Паника» подписана словом «паника»; у «Динамита» вместо цели — сторона броска
+            const entry = definition.type === 'panika'
+                ? { card: definition, panika: true }
+                : id === 'dynamite' ? { card: definition, actors: ['p1'], side: 'left' } : { card: definition, actors: ['p1', 'p2'] }
+            await screen.state({ gameLog: [entry] })
+            const line = screen.wrapper.get('.log .message')
+            // «Динамит» печатается не глаголом карты, а стороной броска
+            expect(line.text(), id).toContain(id === 'dynamite' ? 'кидает налево' : getCardLog(id))
+            expect(line.get('.game-card').exists(), id).toBe(true)
+            if (definition.type === 'panika') expect(line.get('.panic').text(), id).toContain('паника')
+        }
+        await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'right' }] })
+        expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает направо')
+    })
+
+    it('служебные записи — выкладывание карты на обмен, ответ, молчание цели — на экран не печатаются', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { act: 'start-obmenivatsa', actors: 0 },
+                { act: 'resolve-obmenivatsa', actors: 0 },
+                { action: 'obmen', actors: ['p1', 'p2'] },
+                { actors: ['p1', 'p3'], bot: true },
+                { actors: [null, null], bot: true },
+            ],
+        })
+        const messages = screen.wrapper.findAll('.log .message')
+        expect(messages.map((item) => item.text())).toEqual(['', '', 'p1обменивается сp2', '', ''])
+        // строка без текста — пустой элемент: в нём нет ни имени, ни карточки
+        for (const empty of [messages[0], messages[1], messages[3], messages[4]]) {
+            expect(empty.element.childElementCount).toBe(0)
+        }
     })
 
     it('кнопка сворачивает и разворачивает журнал', async () => {

@@ -674,7 +674,9 @@ function init(wsServer, path) {
                         if (room.isObmenReady) {
                             const answer = randomExchangeCardIndex(room.target)
                             if (gameOver()) return
-                            completeExchange(answer, state.obmenCardIndex)
+                            // Карта для обмена уже отмечена: completeExchange берёт её сам. Вторым аргументом
+                            // он ждёт отметку «обмен сделал сервер» — с индексом карты она попадала в запись журнала.
+                            completeExchange(answer)
                         } else {
                             const offered = randomExchangeCardIndex(room.currentPlayer)
                             if (gameOver()) return

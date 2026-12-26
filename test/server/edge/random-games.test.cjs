@@ -2,6 +2,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { createGame, disposeGames, players, seedRandom, utils } = require('../../kit/game.cjs')
+const { logEntryProblem } = require('../log/shape.cjs')
 
 afterEach(disposeGames)
 
@@ -30,12 +31,14 @@ function randomGame(seed, found) {
     }
 
     let baseline
+    let logSeen = 0
     const start = () => {
         h.act(names[0], 'start-game')
         baseline = {}
         for (const card of new Set([...state.deck, ...state.discard, ...Object.values(state.playerHand).flat()])) {
             baseline[card.id] = (baseline[card.id] ?? 0) + 1
         }
+        logSeen = 0
     }
     start()
 
@@ -78,6 +81,13 @@ function randomGame(seed, found) {
                 if (process.env.NECHTO_FUZZ_DEBUG) describe(id)
             }
         }
+        // каждая новая запись журнала — строка на экране либо служебная запись известного вида,
+        // с именами игроков за столом и без карт, которые переходят из руки в руку
+        for (const entry of room.gameLog.slice(logSeen)) {
+            const problem = logEntryProblem(entry, names)
+            if (problem) report(found.broken, 'запись журнала не в порядке', problem)
+        }
+        logSeen = room.gameLog.length
     }
 
     const badIndex = () => pick([-1, 0, 1, 2, 3, 4, 5, 99, 1.5, '1', null, undefined])

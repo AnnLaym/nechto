@@ -63,6 +63,35 @@ describe('Сквозные: ход через экран', () => {
         expect(p2.buttons()).toContain('взять карту')
     })
 
+    it('журнал ведётся по ходу партии: каждая запись сервера — строка на экране у каждого игрока', async () => {
+        const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        // тексты строк журнала на экране игрока
+        const lines = (user: string) => table.screens[user].wrapper.findAll('.log .message').map((item) => item.text())
+        // строки, которые сервер пишет за ход: две без текста — служебные записи обмена
+        const expected = [
+            'Старт с Нечтов стартовых руках', 'p1ходит', 'p1берет карту', 'p1сбрасывает карту', '', '', 'p1обменивается сp2', 'p2ходит',
+        ]
+        expect(lines('p1')).toEqual(expected.slice(0, 2))
+        await p1.clickButton('взять карту')
+        expect(lines('p1')).toEqual(expected.slice(0, 3))
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        expect(lines('p1')).toEqual(expected.slice(0, 4))
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        expect(lines('p1')).toEqual(expected.slice(0, 5))
+        await p2.clickHand('strah')
+        await p2.clickButton('положить карту на обмен')
+        expect(lines('p1')).toEqual(expected)
+        // журнал общий: те же строки видит и сосед
+        expect(lines('p2')).toEqual(expected)
+        // строк на экране столько, сколько записей прислал сервер
+        expect(table.view('p1').gameLog).toHaveLength(expected.length)
+    })
+
     it('после обмена пришедшие карты торчат у обоих — это подсветка, а не выбор: клик снимает её без команды серверу', async () => {
         const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']))
         await sitDown(table)
