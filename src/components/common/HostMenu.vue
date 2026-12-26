@@ -63,4 +63,26 @@
         color: var(--primary-color-text);
         filter: invert(0);
     }
+
+    /* Узкий экран: меню стоит в общем потоке под рукой, а не поверх неё; кнопки, не поместившиеся в ряд, переносятся. */
+    @media screen and (max-width: 900px) {
+        .host-menu {
+            position: static;
+        }
+
+        .host-menu-row {
+            flex-wrap: wrap;
+        }
+    }
+
+    /* Телефон: кнопки почти вплотную — на экране от 375 px все помещаются в один ряд, на более узком переносятся. */
+    @media screen and (max-width: 600px) {
+        .host-menu {
+            padding: 4px;
+        }
+
+        .host-menu-row {
+            gap: 2px;
+        }
+    }
 </style>

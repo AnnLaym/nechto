@@ -11,11 +11,33 @@ const stylesOf = (file: string) =>
         .descriptor.styles.map((style) => style.content)
         .join('\n')
         .replace(/\/\*[\s\S]*?\*\//g, '')
-// Правила стиля: список селекторов и объявления. Селекторы одного правила перечислены через запятую.
-const rules = (css: string) =>
-    [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => ({ selectors: match[1].split(',').map((part) => part.trim()), body: match[2] }))
+// Правила стиля: список селекторов и объявления. Селекторы одного правила перечислены через запятую. Правила из медиа-блоков
+// читаются как обычные: условие блока к селектору первого правила внутри не приклеивается.
+const rules = (css: string) => {
+    const found: { selectors: string[]; body: string }[] = []
+    const walk = (text: string) => {
+        for (let at = 0; at < text.length; ) {
+            const open = text.indexOf('{', at)
+            if (open < 0) break
+            const head = text.slice(at, open).trim()
+            let depth = 1
+            let close = open + 1
+            for (; depth > 0 && close < text.length; close += 1) {
+                if (text[close] === '{') depth += 1
+                if (text[close] === '}') depth -= 1
+            }
+            if (head.startsWith('@media')) walk(text.slice(open + 1, close - 1))
+            else found.push({ selectors: head.split(',').map((part) => part.trim()), body: text.slice(open + 1, close - 1) })
+            at = close
+        }
+    }
+    walk(css)
+    return found
+}
 // Объявления правила, где этот селектор — единственный: общее правило нескольких селекторов несёт только общее.
 const declarations = (css: string, selector: string) => rules(css).find((rule) => rule.selectors.length === 1 && rule.selectors[0] === selector)?.body ?? ''
+// Объявления последнего из таких правил: общее правило — первое, за ним правило для телефона.
+const phone = (css: string, selector: string) => rules(css).filter((rule) => rule.selectors.length === 1 && rule.selectors[0] === selector).at(-1)?.body ?? ''
 const value = (rule: string, property: string) => rule.match(new RegExp(`(?:^|[;\\s])${property}\\s*:\\s*([^;]+)`))?.[1]?.trim()
 // Светлота краски: доля яркости от белой (0 — чёрная, 1 — белая). Краска не цветом — чёрная.
 const lightness = (color: string) => {
@@ -72,5 +94,25 @@ describe('Рамка рубашек на столе: закрытые карты
         const paint = lightness(value(pile, 'border-color'))
         expect(paint).toBeGreaterThan(0.15)
         expect(paint).toBeLessThan(0.3)
+    })
+
+    it('на телефоне закрытые карты меньше и равны картам на столе: рамка той же толщины, размер тот же', () => {
+        // у карты рамка — это фон под отступом вокруг картинки
+        const faceDownOnPhone = phone(table, '.face-down-card')
+        const tableCardOnPhone = phone(card, '.table-card:not(.zoomed)')
+        expect(faceDownOnPhone).not.toBe(faceDown)
+        expect(value(faceDownOnPhone, 'width')).toBe(value(tableCardOnPhone, 'width'))
+        expect(value(faceDownOnPhone, 'height')).toBe(value(tableCardOnPhone, 'height'))
+        expect(value(faceDownOnPhone, 'border-width')).toBe(value(tableCardOnPhone, 'padding'))
+    })
+
+    it('на самом узком столе четыре закрытые карты помещаются в ряд: стол не растёт под них вторым рядом', () => {
+        // длина в пикселях из объявления; другого вида длины здесь нет
+        const pixels = (rule: string, property: string) => Number(value(rule, property)?.replace('px', ''))
+        // место для ряда карт — ширина стола без его полей
+        const room = pixels(phone(table, '.table'), 'width') - 2 * pixels(declarations(table, '.table'), 'padding')
+        const faceDown = phone(table, '.face-down-card')
+        const row = 4 * (pixels(faceDown, 'width') + 2 * pixels(faceDown, 'margin')) + 3 * pixels(phone(table, '.shown-row'), 'gap')
+        expect(row).toBeLessThanOrEqual(room)
     })
 })

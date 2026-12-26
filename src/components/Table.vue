@@ -583,18 +583,29 @@
         }
     }
 
+    /* Стол узких экранов не ниже перечисленных высот: когда на нём лежат карты, он растёт под них — фиксированная высота
+       оставляла карты за краем стола. Ряды стола — от содержимого: их высоты заданы в процентах от стола, а при высоте от
+       содержимого стол и ряды мерили бы высоту друг через друга, и стол не дорастал до карт. */
     @media screen and (max-width: 1115px) {
         .table {
             width: 455px;
-            height: 225px;
+            height: auto;
+            min-height: 225px;
             flex: unset;
+        }
+
+        .top-row,
+        .controls,
+        .panic-card {
+            height: auto;
         }
     }
 
     @media screen and (max-width: 640px) {
         .table {
             width: 370px;
-            height: 201px;
+            height: auto;
+            min-height: 201px;
             flex: unset;
         }
 
@@ -621,24 +632,57 @@
     @media screen and (max-width: 550px) {
         .table {
             width: 390px;
-            height: 220px;
+            height: auto;
+            min-height: 220px;
             flex: unset;
         }
     }
 
     @media screen and (max-width: 431px) {
+        /* Стол на шесть пикселей уже, чем был: с прежней шириной ряд «место, стол, место» делал страницу шире окна
+           на экранах от 401 до 406 пикселей. */
         .table {
-            width: 273px;
-            height: 140px;
+            width: 267px;
+            height: auto;
+            min-height: 140px;
             flex: unset;
+        }
+
+        /* Телефон: закрытые карты — того же размера, что карты на столе; ряд карт и ряд кнопок переносятся, если не
+           помещаются в ширину стола. */
+        .face-down-card {
+            width: 50px;
+            height: 65px;
+            margin: 2px;
+            border-width: 2px;
+        }
+
+        .shown-row,
+        .controls {
+            flex-wrap: wrap;
         }
     }
 
     @media screen and (max-width: 400px) {
+        /* Стол уже: по бокам от него — места игроков, и всем троим нужно уместиться в ширину экрана — от 360 пикселей,
+           как у многих телефонов на Android. */
         .table {
-            width: 180px;
-            height: 90px;
+            width: 224px;
+            height: auto;
+            min-height: 90px;
             flex: unset;
+        }
+
+        /* Карты на столе ещё меньше: четыре помещаются в ряд, и стол не растёт под них вторым рядом. */
+        .face-down-card {
+            width: 44px;
+            height: 57px;
+            margin: 1px;
+            border-width: 1px;
+        }
+
+        .shown-row {
+            gap: 4px;
         }
     }
 </style>

@@ -64,11 +64,22 @@
         pointer-events: none;
     }
 
+    /* Узкий экран: рука стоит в общем потоке экрана. Карты, не поместившиеся в ряд, переносятся на следующий — иначе ряд
+       шире окна и страница уходит вбок. */
     @media screen and (max-width: 900px) {
         .hand {
             position: relative;
             margin-bottom: 0;
             height: auto;
+            flex-wrap: wrap;
+            padding: 19px 0;
+        }
+    }
+
+    /* Телефон: четыре карты руки в ряд — без боковых полей, им и так тесно. */
+    @media screen and (max-width: 600px) {
+        .hand {
+            padding: 9px 0;
         }
     }
 </style>

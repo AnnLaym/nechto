@@ -32,4 +32,14 @@
         text-align: center;
         white-space: nowrap;
     }
+
+    /* Узкий экран: строка уведомления длиннее окна — плашка шириной в самую длинную свою строку, но не шире окна; строка,
+       которая всё же не помещается, переносится. */
+    @media screen and (max-width: 900px) {
+        .notice {
+            width: max-content;
+            max-width: calc(100vw - 48px);
+            white-space: normal;
+        }
+    }
 </style>

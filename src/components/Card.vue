@@ -177,15 +177,42 @@
         font-size: 18px;
     }
 
+    /* Телефон: карта руки меньше и без полей по бокам — на экране 360 пикселей четырём картам и так тесно, с полями
+       они не помещались в ряд. */
     @media screen and (max-width: 600px) {
         .game-card {
             height: 129px;
             width: 84px;
-            margin: 1px;
+            margin: 0;
         }
 
         .name {
             font-size: 17px;
+        }
+    }
+
+    /* Телефон: карты на столе меньше — на узком столе четыре помещаются в ряд и не вылезают за него. */
+    @media screen and (max-width: 431px) {
+        .table-card:not(.zoomed) {
+            width: 50px;
+            height: 65px;
+            padding: 2px;
+            margin: 2px;
+        }
+
+        .table-card .name {
+            font-size: 11px;
+        }
+    }
+
+    /* Самый узкий телефон (до 400 px): стол тесный, по бокам от него — места игроков. Карты на столе ещё меньше, чтобы
+       четыре помещались в ряд и стол не рос под них вторым рядом. */
+    @media screen and (max-width: 400px) {
+        .table-card:not(.zoomed) {
+            width: 44px;
+            height: 57px;
+            padding: 1px;
+            margin: 1px;
         }
     }
 </style>
