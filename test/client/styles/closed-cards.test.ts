@@ -27,7 +27,7 @@ describe('Рамка рубашек на столе: закрытые карты
     const table = stylesOf('Table.vue')
     const card = stylesOf('Card.vue')
     // Вид рамки и обрезку рубашки даёт одно общее правило. Толщину и краску каждое берёт из своего правила: закрытая карта —
-    // как карты на столе, колода и сброс — тонкая и приглушённая.
+    // как карты на столе, колода и сброс — тонкая и тёмно-серая.
     const shared = rules(table).filter((rule) => rule.selectors.includes('.face-down-card') && rule.selectors.includes('.pile'))
     const frame = shared[0]?.body ?? ''
     const faceDown = declarations(table, '.face-down-card')
@@ -67,10 +67,10 @@ describe('Рамка рубашек на столе: закрытые карты
         expect(value(faceDown, 'border-color')).toBe(paint)
     })
 
-    it('колода и сброс — в приглушённой серой рамке: светлее тёмного стола, но не белая', () => {
-        // серой считается светлее трети и темнее середины между чёрным и белым
+    it('колода и сброс — в тёмно-серой рамке: темнее трети, но светлее тёмного стола', () => {
+        // тёмно-серой считается светлота от 0.15 до 0.3: темнее рамка сольётся со столом (#1e1e1e — 0.12), светлее — заметная
         const paint = lightness(value(pile, 'border-color'))
-        expect(paint).toBeGreaterThan(0.3)
-        expect(paint).toBeLessThan(0.5)
+        expect(paint).toBeGreaterThan(0.15)
+        expect(paint).toBeLessThan(0.3)
     })
 })
