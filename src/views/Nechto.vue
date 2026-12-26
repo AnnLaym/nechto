@@ -10,9 +10,10 @@
         <div v-if="showTimerPopup" class="timer-popup">
             <div class="timer-inputs">
                 <i class="material-icons timer-icon" :title="getButtonLabel('timerToDraw')">timer</i>
-                <input :value="localSmallTimer" type="number" min="5" max="99" :title="getButtonLabel('timerToDraw')" @input="onTimerChange('small', $event)" />
+                <!-- Поля показывают таймеры прямо из состояния комнаты: окно открывается уже с текущими значениями. -->
+                <input :value="state.smallTimer" type="number" :min="TIMER_LIMITS.small.min" :max="TIMER_LIMITS.small.max" :title="getButtonLabel('timerToDraw')" @input="onTimerChange('small', $event)" />
                 <i class="material-icons timer-icon" :title="getButtonLabel('timerToPlay')">hourglass_full</i>
-                <input :value="localBigTimer" type="number" min="10" max="99" :title="getButtonLabel('timerToPlay')" @input="onTimerChange('big', $event)" />
+                <input :value="state.bigTimer" type="number" :min="TIMER_LIMITS.big.min" :max="TIMER_LIMITS.big.max" :title="getButtonLabel('timerToPlay')" @input="onTimerChange('big', $event)" />
             </div>
         </div>
         <div v-if="promoMenu" class="promo-popup" @mouseleave="previewedPromo = null">
@@ -53,17 +54,6 @@
     const service = useNechtoService()
 
     const showTimerPopup = ref(false)
-    const localSmallTimer = ref(state.value.smallTimer)
-    const localBigTimer = ref(state.value.bigTimer)
-    watch(
-        () => [state.value.smallTimer, state.value.bigTimer],
-        ([s, b]) => {
-            if (!showTimerPopup.value) return
-            localSmallTimer.value = s
-            localBigTimer.value = b
-        },
-    )
-
     const promoMenu = ref(false)
 
     // Кнопка меню: закрывает всплывающие окна и выполняет действие.

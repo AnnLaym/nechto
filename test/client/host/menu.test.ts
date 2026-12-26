@@ -317,13 +317,27 @@ describe('Промокарты: меню хоста', () => {
 
 describe('Таймеры: меню хоста', () => {
     const inputs = (screen: Screen) => screen.wrapper.findAll('.timer-popup input')
+    // Числовое поле возвращает число: пустое поле даёт NaN.
+    const values = (screen: Screen) => inputs(screen).map((input) => Number(input.element.value))
+
+    it('окно таймеров открывается с текущими значениями, даже если состояние пришло, пока оно было закрыто', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ smallTimer: 20, bigTimer: 50 })
+        await screen.clickIcon('timer')
+        expect(values(screen)).toEqual([20, 50])
+        // окно закрыли, таймеры сменились, окно открыли снова
+        await screen.clickIcon('timer')
+        await screen.state({ smallTimer: 30, bigTimer: 60 })
+        await screen.clickIcon('timer')
+        expect(values(screen)).toEqual([30, 60])
+    })
 
     it('хост задаёт таймеры, значения удерживаются в пределах 5–69 и 10–99', async () => {
         const screen = await openScreen('p1')
         await screen.state()
         expect(screen.wrapper.find('.timer-popup').exists()).toBe(false)
         await screen.clickIcon('timer')
-        expect(inputs(screen).map((input) => input.attributes('min') + '-' + input.attributes('max'))).toEqual(['5-99', '10-99'])
+        expect(inputs(screen).map((input) => input.attributes('min') + '-' + input.attributes('max'))).toEqual(['5-69', '10-99'])
         await inputs(screen)[0].setValue('3')
         expect(screen.sent('set-timer')[0]).toEqual([5, 35])
         await inputs(screen)[0].setValue('200')
