@@ -192,6 +192,9 @@ function init(wsServer, path) {
                     // Таймер хода выключен или стоит на паузе, а время на просмотр всё равно нужно.
                     room.time = room.smallTimer * 1000
                     runTimer(false, botStep)
+                    // Полная длина шага уходит на экран единицей рамки таймера: без этого рамка считалась бы
+                    // от длины прошлого шага.
+                    room.fullTimer = room.time
                     broadcast()
                 }
             }

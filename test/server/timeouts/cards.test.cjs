@@ -111,6 +111,33 @@ test('Таймер: показ всем («Виски», «Уупс») закр�
     assert.equal(uups.common().phase, 3)
 })
 
+test('Таймер: показ всем на паузе идёт по малому таймеру, и полная длина шага — тоже он', () => {
+    const viski = createGame()
+    viski.table(players(4))
+    viski.act('p1', 'set-promo', true, true, true)
+    viski.start()
+    viski.fresh({ hands: { ...HANDS, p1: ['viski', 'topor', 'viski', 'analiz'] }, deck: DECK })
+    viski.toPlay()
+    viski.act('p1', 'toggle-pause')
+    viski.play('p1', 'viski', 'p2')
+    assert.equal(viski.common().paused, true)
+    assert.equal(viski.common().action, 'viski')
+    assert.equal(viski.common().time, 15000)
+    // Полная длина шага — единица, от которой экран рисует рамку. С длиной прошлого шага розыгрыша рамка
+    // начиналась бы с 43 % круга.
+    assert.equal(viski.common().fullTimer, 15000)
+    viski.tick(15000)
+    assert.equal(viski.common().showAllHand, null)
+
+    const uups = atPanic('uups')
+    uups.act('p1', 'toggle-pause')
+    uups.panic('p1')
+    assert.equal(uups.common().time, 15000)
+    assert.equal(uups.common().fullTimer, 15000)
+    uups.tick(15000)
+    assert.equal(uups.common().showAllHand, null)
+})
+
 test('Таймер: на показе всем сигнал тот же — за четверть до конца малого таймера', () => {
     const viski = afterPlay({ card: 'viski', hand: ['topor', 'viski', 'analiz'] })
     // малый таймер — 15 секунд: сигнал на 11,25 секунде, показ ещё открыт
