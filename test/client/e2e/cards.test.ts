@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { soundNames } from '../kit/fake-socket'
 import { Screen } from '../kit/screen'
 import { deckOf, disposeTables, openTable, Table } from './table'
 
@@ -270,5 +271,34 @@ describe('Сквозные: карты через экран', () => {
         }
         expect(table.game.room.playerSlots.slice(0, 2)).toEqual(['p2', 'p1'])
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
+    })
+
+    it('пересадка Нечто, стоящего в карантине: «стал Нечто» не звучит заново, карантин — только настоящим шагом', async () => {
+        // p1 — Нечто: карта «Нечто» у него в стартовой руке. «Убирайся прочь» лежит сразу за стартовыми руками.
+        const quiet = ['analiz', 'topor', 'viski', 'strah']
+        const table = await openTable(4, deckOf(['nechto', ...quiet, ...quiet, ...quiet, ...quiet.slice(0, 3), 'ubiraysyaProch', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        // p1 стоит в карантине на два шага: в настоящей партии его туда ставит карта «Карантин», здесь — напрямую
+        table.game.room.karantin[0] = 2
+        await p1.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('ubiraysyaProch')
+
+        // p1 переезжает на место p3. Команду шлём напрямую: здесь проверяются звуки после пересадки.
+        const heard = soundNames().length
+        table.act('p1', 'panic-action', 2, null, null, null, null)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(table.game.room.playerSlots.slice(0, 4)).toEqual(['p3', 'p2', 'p1', 'p4'])
+        // карантин уехал вместе с p1 и тут же отсчитал шаг: «Убирайся прочь» заканчивается обменом,
+        // а обмен при неполной руке проходит сам
+        expect(table.view('p1').karantin).toEqual({ 2: 1 })
+
+        // Звуки записывают экраны всех игроков. «Стал Нечто» уже звучал у p1 на старте партии — после пересадки
+        // его нет; пересадку слышит каждый, шаг карантина — каждый по одному разу. Щелчки журнала и звук начала
+        // чужого хода — не его: ход перешёл к следующему игроку.
+        const sounds = soundNames().slice(heard)
+        expect(sounds).not.toContain('nechto.mp3')
+        expect(sounds.filter((name) => name === 'swapSeats.mp3')).toHaveLength(4)
+        expect(sounds.filter((name) => name === 'karantin.mp3')).toHaveLength(4)
     })
 })

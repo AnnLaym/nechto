@@ -256,7 +256,10 @@ export function toggleSound() {
 function maintainState() {
     if (!stateMaintained) {
         stateMaintained = true
+        // Каким было последнее сообщение: личным — в нём роли сходятся с рассадкой — или общим.
+        let personal = false
         window.socket.of(GAME_CHANNEL).on('state', (state: NechtoState) => {
+            personal = false
             nechtoState.value = {
                 ...nechtoState.value,
                 ...state,
@@ -265,6 +268,7 @@ function maintainState() {
             }
         })
         window.socket.of(GAME_CHANNEL).on('player-state', (state: NechtoState) => {
+            personal = true
             nechtoState.value = {
                 ...nechtoState.value,
                 ...state,
@@ -313,7 +317,7 @@ function maintainState() {
                     service.selectedTarget.value = null
                 }
             }
-            playStateSounds(before, state)
+            playStateSounds(before, state, personal)
         })
     }
 }

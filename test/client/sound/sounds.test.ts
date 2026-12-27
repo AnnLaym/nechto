@@ -135,3 +135,69 @@ describe('Звуки на события игры', () => {
         expect(screen.sounds().slice(heard)).toEqual([])
     })
 })
+
+describe('Пересадка игроков', () => {
+    // Сервер рассылает пересадку двумя сообщениями: общее меняет игроков местами, личное следом — слоты ролей.
+    const playing = { ...game, phase: 2, currentPlayer: 3 }
+    // p1 (место 0) и p2 (место 1) поменялись местами
+    const swapped = ['p2', 'p1', 'p3', 'p4', ...Array(8).fill(null)]
+
+    // Экран до пересадки: партия идёт, у игрока — заданные роли и карантин.
+    async function screenBeforeReseat(own: object, common: object = {}) {
+        const screen = await openScreen('p1')
+        await screen.state({ ...playing, ...common })
+        await screen.own(own)
+        return screen
+    }
+    // Пересадка, как её рассылает сервер: общее состояние с новыми местами, затем личное с новыми ролями.
+    async function reseat(screen: Awaited<ReturnType<typeof screenBeforeReseat>>, ownAfter: object = {}, common: object = {}) {
+        const heard = screen.sounds().length
+        await screen.state({ ...common, playerSlots: swapped })
+        await screen.own(ownAfter)
+        return screen.sounds().slice(heard)
+    }
+
+    it('Нечто пересадили на другое место — звук «стал Нечто» не повторяется', async () => {
+        const screen = await screenBeforeReseat({ nechto: 0 })
+        // p1 — Нечто; после пересадки Нечто сидит на месте 1
+        expect(await reseat(screen, { nechto: 1 })).toEqual(['swapSeats.mp3'])
+    })
+
+    it('заражённого пересадили на другое место — звук заражения не повторяется', async () => {
+        const screen = await screenBeforeReseat({ zarajennie: [0] })
+        expect(await reseat(screen, { zarajennie: [1] })).toEqual(['swapSeats.mp3'])
+    })
+
+    it('карантин едет вместе с игроком — звук карантина не повторяется', async () => {
+        // в карантине p2 (место 1); после пересадки p2 — на месте 0, карантин там же
+        const screen = await screenBeforeReseat({}, { karantin: { 1: 2 } })
+        expect(await reseat(screen, {}, { karantin: { 0: 2 } })).toEqual(['swapSeats.mp3'])
+        // карантин из двух шагов в один шаг — это пересадка игрока с карантином из одного шага, а не отсчёт
+        const shorter = await screenBeforeReseat({}, { karantin: { 1: 1 } })
+        expect(await reseat(shorter, {}, { karantin: { 0: 1 } })).toEqual(['swapSeats.mp3'])
+    })
+
+    it('после пересадки роль по-прежнему слышна, когда она и правда меняется', async () => {
+        // p1 — человек; после пересадки p1 на месте 1
+        const infected = await screenBeforeReseat({ zarajennie: null })
+        await reseat(infected)
+        await infected.own({ zarajennie: [1] })
+        expect(infected.sounds().slice(-1)).toEqual(['zarajenie.mp3'])
+
+        // Нечто не было; после пересадки им стал p1
+        const nechto = await screenBeforeReseat({ nechto: null })
+        await reseat(nechto)
+        await nechto.own({ nechto: 1 })
+        expect(nechto.sounds().slice(-1)).toEqual(['nechto.mp3'])
+    })
+
+    it('после пересадки карантин слышен, когда его ставят и когда он отсчитывает шаг', async () => {
+        // p2 в карантине переехал на место 0
+        const screen = await screenBeforeReseat({}, { karantin: { 1: 2 } })
+        await reseat(screen, {}, { karantin: { 0: 2 } })
+        const heard = screen.sounds().length
+        // карантин p2 отсчитал шаг, а p1 на месте 1 получили карантин
+        await screen.state({ karantin: { 0: 1, 1: 2 } })
+        expect(screen.sounds().slice(heard)).toEqual(['karantin.mp3', 'karantin.mp3'])
+    })
+})

@@ -104,9 +104,16 @@ export function stopAllSounds() {
     }
 }
 
+// Роли приходят личным сообщением следом за общим, а место игрока меняется уже в общем. После пересадки на один шаг
+// новый слот игрока расходится с прежними ролями, и выходило, что роль сменилась. Поэтому прежняя роль берётся
+// из последнего личного сообщения: в нём роли ещё сходятся с рассадкой.
+let lastPersonal: NechtoState | null = null
+
 // Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
-export function playStateSounds(before: NechtoState, after: NechtoState) {
+// personal — after пришло личным сообщением: с этого момента его роли сходятся с рассадкой.
+export function playStateSounds(before: NechtoState, after: NechtoState, personal: boolean) {
     if (!before.inited) return
+    const was = lastPersonal ?? before
 
     // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
     if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
@@ -196,12 +203,17 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
     }
 
     if (!soundOff.value) {
-        // Смотрим на новые записи: прежнего списка может вообще не быть, и тогда проверять нечего.
         // Карантин звучит, когда его поставили, и на каждый шаг отсчёта — до последнего.
-        const quarantines = new Set([...Object.keys(before.karantin ?? {}), ...Object.keys(after.karantin ?? {})])
-        for (const slot of quarantines) {
-            const now = after.karantin?.[Number(slot)] ?? 0
-            const was = before.karantin?.[Number(slot)] ?? 0
+        // Карантин стоит у игрока и при пересадке едет вместе с ним: сравнивается по игрокам, а не по местам.
+        const seated = new Set([...before.playerSlots, ...after.playerSlots])
+        for (const player of seated) {
+            if (player === null) continue
+            const wasSlot = before.playerSlots.indexOf(player)
+            const nowSlot = after.playerSlots.indexOf(player)
+            // игрока не было или не стало — сравнивать не с чем
+            if (wasSlot === -1 || nowSlot === -1) continue
+            const now = after.karantin?.[nowSlot] ?? 0
+            const was = before.karantin?.[wasSlot] ?? 0
             if ((now === 2 && was !== 2) || now === was - 1) {
                 playSound('karantin')
             }
@@ -217,11 +229,13 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
         playSound('nechtoWin')
     }
 
-    if (after.nechto === after.userSlot && before.nechto !== after.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
+    if (after.nechto === after.userSlot && was.nechto !== was.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
         playSound('nechto')
     }
 
-    if (!before.zarajennie?.includes(before.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
+    if (!was.zarajennie?.includes(was.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
         playSound('zarajenie')
     }
+
+    if (personal) lastPersonal = after
 }
