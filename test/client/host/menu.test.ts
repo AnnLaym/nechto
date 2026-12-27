@@ -55,7 +55,7 @@ describe('Подсказки нижнего меню', () => {
             'infection_death_3.svg → Смерть с трёх «Заражений»',
             'volume_off → Включить звук',
             'shuffle → Перемешать игроков',
-            'pause_circle_filled → Продолжить',
+            'play_circle_filled → Продолжить',
             'timer → Таймеры хода',
             'library_add → Промокарты',
         ])
@@ -94,6 +94,29 @@ describe('Подсказки нижнего меню', () => {
             'timer → Таймери ходу',
             'library_add → Промокарти',
         ])
+    })
+})
+
+describe('Пауза: меню хоста', () => {
+    // Кнопка паузы — по одному из двух её значков.
+    const pauseButton = (screen: Screen) => {
+        const icon = screen.wrapper.findAll('.host-menu i.material-icons.button').find((node) => ['pause_circle_filled', 'play_circle_filled'].includes(node.text()))
+        if (!icon) throw new Error('кнопки паузы нет в меню')
+        return icon
+    }
+
+    it('пока пауза стоит, кнопка показывает «продолжить» и остаётся подсвеченной; без паузы — значок паузы без подсветки', async () => {
+        const screen = await openScreen()
+        await screen.state()
+        expect(pauseButton(screen).text()).toBe('pause_circle_filled')
+        expect(pauseButton(screen).classes()).not.toContain('active')
+        await screen.state({ paused: true })
+        expect(pauseButton(screen).text()).toBe('play_circle_filled')
+        // Подсвечена одна кнопка меню — та, что снимает паузу.
+        expect(screen.wrapper.findAll('.host-menu .active').map((node) => node.element)).toEqual([pauseButton(screen).element])
+        await screen.state({ paused: false })
+        expect(pauseButton(screen).text()).toBe('pause_circle_filled')
+        expect(screen.wrapper.findAll('.host-menu .active')).toHaveLength(0)
     })
 })
 

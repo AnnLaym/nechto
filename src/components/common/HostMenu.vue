@@ -6,7 +6,7 @@
                     <img :src="button.icon" class="button-icon" :title="button.title" @click="button.onClick" />
                 </template>
                 <template v-else>
-                    <MaterialIcon :icon="button.icon" button :title="button.title" @click="button.onClick" />
+                    <MaterialIcon :icon="button.icon" button :active="button.active" :title="button.title" @click="button.onClick" />
                 </template>
             </div>
             <MaterialIcon icon="settings" />
