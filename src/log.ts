@@ -1068,6 +1068,27 @@ const buttonLabels = {
             en: 'Give host',
         },
     },
+    'giveHostConfirm': {
+        title: {
+            ru: 'Передать хоста игроку {name}?',
+            ua: 'Передати хоста гравцю {name}?',
+            en: 'Give host to {name}?',
+        },
+    },
+    'giveHostOk': {
+        title: {
+            ru: 'Передать',
+            ua: 'Передати',
+            en: 'Give',
+        },
+    },
+    'cancel': {
+        title: {
+            ru: 'Отмена',
+            ua: 'Скасувати',
+            en: 'Cancel',
+        },
+    },
     'gameHost': {
         title: {
             ru: 'Хост',

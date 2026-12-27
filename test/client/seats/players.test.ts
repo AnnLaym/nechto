@@ -97,14 +97,51 @@ describe('Управление хоста на местах', () => {
         expect(icons.filter((icon) => icon === 'star')).toHaveLength(1)
     })
 
-    it('кнопки шлют команды удаления и передачи хоста', async () => {
+    // Хост нажимает «передать хоста» на месте игрока: окно платформы спрашивает хоста, а тест отвечает за него.
+    async function askGiveHost(screen: Awaited<ReturnType<typeof openScreen>>, name: string) {
+        const icon = screen.seatOf(name).findAll('i.material-icons').find((item) => item.text() === 'military_tech')
+        if (!icon) throw new Error(`на месте игрока ${name} нет значка «передать хоста»`)
+        const confirm = (window as any).popup.confirm as { mock: { calls: unknown[][] } }
+        const asked = confirm.mock.calls.length
+        await icon.trigger('click')
+        const [options, onDone] = confirm.mock.calls[asked] as [{ content: string; default_btns: object }, (answer: object) => void]
+        return { options, onDone }
+    }
+
+    it('кнопка удаления шлёт команду сразу, а передача хоста — только после подтверждения', async () => {
         const screen = await openScreen('p1')
         await screen.state(locked())
-        const seatOf = (name: string) => screen.seatOf(name)
-        await seatOf('p3').find('i[title="Удалить игрока"]').trigger('click')
+        await screen.seatOf('p3').find('i[title="Удалить игрока"]').trigger('click')
         expect(screen.sent('remove-player')).toEqual([['p3']])
-        await seatOf('p4').find('i[title="Передать хоста"]').trigger('click')
-        expect(screen.sent('give-host')).toEqual([['p4']])
+        expect(screen.sent('give-host')).toEqual([])
+
+        const refused = await askGiveHost(screen, 'p4')
+        expect(refused.options).toEqual({ content: 'Передать хоста игроку p4?', default_btns: { ok: 'Передать', cancel: 'Отмена' } })
+        // пока хост не согласился и когда он передумал — команда не уходит
+        expect(screen.sent('give-host')).toEqual([])
+        refused.onDone({ proceed: false })
+        expect(screen.sent('give-host')).toEqual([])
+
+        const agreed = await askGiveHost(screen, 'p2')
+        agreed.onDone({ proceed: true })
+        expect(screen.sent('give-host')).toEqual([['p2']])
+    })
+
+    it('вопрос о передаче хоста — на языке интерфейса', async () => {
+        const screen = await openScreen('p1')
+        await screen.state(locked())
+        await screen.clickIcon('language')
+        const { options } = await askGiveHost(screen, 'p3')
+        expect(options).toEqual({ content: 'Give host to p3?', default_btns: { ok: 'Give', cancel: 'Cancel' } })
+        expect(screen.sent('give-host')).toEqual([])
+    })
+
+    it('имя игрока в вопросе о передаче хоста показывается текстом: разметка в нике не срабатывает', async () => {
+        const screen = await openScreen('p1')
+        await screen.state({ ...locked(), playerNames: { ...locked().playerNames, p3: '<b>кот</b> &company' } })
+        const { options } = await askGiveHost(screen, 'кот')
+        // вопрос уходит в окно платформы как разметку, поэтому символы разметки в нике заменены
+        expect(options.content).toBe('Передать хоста игроку &#60;b&#62;кот&#60;/b&#62; &#38;company?')
     })
 
     it('значки на местах подписаны на языке интерфейса', async () => {

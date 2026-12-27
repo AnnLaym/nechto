@@ -91,6 +91,9 @@ describe('Тексты кнопок', () => {
         // место игрока
         'removePlayer',
         'giveHost',
+        'giveHostConfirm',
+        'giveHostOk',
+        'cancel',
         'gameHost',
         'changeName',
         'newName',

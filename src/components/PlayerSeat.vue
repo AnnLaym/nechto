@@ -47,7 +47,7 @@
                         </span>
                         <span
                             v-if="state.hostId === state.userId && slot !== state.userSlot && state.playerSlots[slot] !== null"
-                            @click="service.giveHost(state.playerSlots[slot]!)">
+                            @click="confirmGiveHost(state.playerSlots[slot]!)">
                             <i class="material-icons host-button settings-button" :title="getButtonLabel('giveHost')">military_tech</i>
                         </span>
                         <span v-if="state.playerSlots[slot] === state.hostId">
@@ -69,11 +69,30 @@
 <script lang="ts" setup>
     import { computed } from 'vue'
     import { getButtonLabel } from '../log'
-    import { playerName, playerNameAt, Slot, useNechtoService, useNechtoState } from '../service'
+    import { playerName, playerNameAt, Slot, useNechtoService, useNechtoState, User } from '../service'
     import PlayerAvatar from './PlayerAvatar.vue'
 
     const service = useNechtoService()
     const state = useNechtoState()
+
+    // Хоста легко передать не тому: значки мест появляются при наведении и стоят в ряд. Поэтому окно платформы
+    // спрашивает хоста, и команда уходит только после согласия.
+    function confirmGiveHost(target: User) {
+        ;(window as any).popup.confirm(
+            {
+                content: getButtonLabel('giveHostConfirm')?.replace('{name}', asMarkupText(playerName(target))) ?? '',
+                default_btns: { ok: getButtonLabel('giveHostOk'), cancel: getButtonLabel('cancel') },
+            },
+            (evt: any) => {
+                if (evt.proceed) service.giveHost(target)
+            },
+        )
+    }
+
+    // Окно платформы принимает текст как разметку: символы разметки в нике заменяются, и ник остаётся текстом.
+    function asMarkupText(text: string) {
+        return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
+    }
 
     function slotClick(index: number) {
         if (
