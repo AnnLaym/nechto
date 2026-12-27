@@ -8,6 +8,8 @@ afterEach(() => {
     localStorage.removeItem('offZvuk')
 })
 
+const HAND = [card('ognemet', { target: 'sosed' }), card('topor'), card('viski'), card('analiz')]
+
 const game = {
     teamsLocked: true,
     phase: 1,
@@ -105,10 +107,11 @@ describe('Звуки на события игры', () => {
         expect(await soundsBetween({ gameLog }, { phase: 0, winner: 'nechto and team' })).toContain('nechtoWin.mp3')
     })
 
-    // Когда подавать сигнал, решает сервер: счётчик растёт за четверть до конца времени хода.
+    // Когда подавать сигнал, решает сервер: счётчик растёт за четверть до конца времени хода. Слышит его только тот,
+    // кого партия ждёт на этом шаге, — см. «Сигнал конца таймера» ниже.
     it('сигнал конца таймера — по росту счётчика; счётчик не вырос — сигнала нет', async () => {
-        expect(await soundsBetween({ timerEnds: 0 }, { timerEnds: 1 })).toEqual(['timerEnd.wav'])
-        expect(await soundsBetween({ timerEnds: 3 }, { timerEnds: 3 })).toEqual([])
+        expect(await soundsBetween({ waitMoveSlot: 0, timerEnds: 0 }, { waitMoveSlot: 0, timerEnds: 1 })).toEqual(['timerEnd.wav'])
+        expect(await soundsBetween({ waitMoveSlot: 0, timerEnds: 3 }, { waitMoveSlot: 0, timerEnds: 3 })).toEqual([])
     })
 
     it('выключение звука сразу останавливает то, что играет; включение обратно ничего не возобновляет', async () => {
@@ -133,6 +136,78 @@ describe('Звуки на события игры', () => {
         const heard = screen.sounds().length
         await screen.state({ ...game, currentPlayer: 0, currentPanika: card('uups', { type: 'panika' }) })
         expect(screen.sounds().slice(heard)).toEqual([])
+    })
+})
+
+describe('Сигнал конца таймера', () => {
+    // Счётчик сигналов вырос: сервер разослал его всем, но услышать его должен только тот, чьё время вышло.
+    const signal = (step: object) => soundsBetween({ ...step, timerEnds: 0 }, { ...step, timerEnds: 1 })
+
+    it('мой шаг — сигнал звучит: взятие карты, розыгрыш, ответ на карту, обмен', async () => {
+        expect(await signal({ phase: 1, currentPlayer: 0, waitMoveSlot: 0 })).toEqual(['timerEnd.wav'])
+        expect(await signal({ phase: 2, currentPlayer: 0, action: 'analiz', waitMoveSlot: 0 })).toEqual(['timerEnd.wav'])
+        expect(await signal({ phase: 2, currentPlayer: 1, action: 'ognemet', target: 0, waitMoveSlot: 0 })).toEqual(['timerEnd.wav'])
+        expect(await signal({ phase: 3, currentPlayer: 1, target: 0, waitMoveSlot: 0 })).toEqual(['timerEnd.wav'])
+    })
+
+    it('ждут другого игрока — сигнала нет', async () => {
+        expect(await signal({ waitMoveSlot: 1 })).toEqual([])
+        expect(await signal({ waitMoveSlot: 3 })).toEqual([])
+    })
+
+    it('сигнал пришёл вместе со сменой шага: считается тот, кого ждут теперь', async () => {
+        // за одним сообщением шаг сменился: было моё время, теперь ждут соседа — и наоборот
+        expect(await soundsBetween({ waitMoveSlot: 0, timerEnds: 0 }, { waitMoveSlot: 1, timerEnds: 1 })).toEqual([])
+        expect(await soundsBetween({ waitMoveSlot: 1, timerEnds: 0 }, { waitMoveSlot: 0, timerEnds: 1 })).toEqual(['timerEnd.wav'])
+    })
+
+    it('после пересадки моё место смотрится по новой рассадке', async () => {
+        // p1 пересадили с места 0 на место 1
+        const moved = ['p2', 'p1', 'p3', 'p4', ...Array(8).fill(null)]
+        // ждут место 1 — теперь это p1
+        const mine = { currentPlayer: 0, playerSlots: moved, waitMoveSlot: 1 }
+        expect(await soundsBetween({ ...mine, timerEnds: 0 }, { ...mine, timerEnds: 1 })).toEqual(['timerEnd.wav'])
+        // ждут место 0 — там теперь сидит p2
+        const theirs = { currentPlayer: 0, playerSlots: moved, waitMoveSlot: 0 }
+        expect(await soundsBetween({ ...theirs, timerEnds: 0 }, { ...theirs, timerEnds: 1 })).toEqual([])
+    })
+
+    it('«Цепная реакция»: сигнал тем, кто ещё не выбрал карту; кто выбрал или выбыл — не слышит', async () => {
+        const chain = { phase: 2, currentPanika: card('tsepnayaReaksia', { type: 'panika' }) }
+        expect(await signal({ ...chain, readyPlayers: {} })).toEqual(['timerEnd.wav'])
+        expect(await signal({ ...chain, readyPlayers: { 1: true, 2: true } })).toEqual(['timerEnd.wav'])
+        expect(await signal({ ...chain, readyPlayers: { 0: true } })).toEqual([])
+        expect(await signal({ ...chain, readyPlayers: {}, umerSlots: [0] })).toEqual([])
+    })
+
+    it('«Виски»: сигнал остальным живым, кто ещё не нажал «ок»; показавший и нажавшие не слышат', async () => {
+        const viski = { phase: 2, currentPlayer: 0, action: 'viski', showAllHand: HAND, waitMoveSlot: 0 }
+        expect(await signal({ ...viski, readyPlayers: {} })).toEqual([])
+        expect(await signal({ ...viski, readyPlayers: { 1: true } })).toEqual([])
+        // p1 показывает руку p4: у p1 сигнал, пока он не нажал «ок»
+        const other = { ...viski, currentPlayer: 3, waitMoveSlot: 3 }
+        expect(await signal({ ...other, readyPlayers: { 1: true, 2: true } })).toEqual(['timerEnd.wav'])
+        expect(await signal({ ...other, readyPlayers: { 0: true, 1: true, 2: true } })).toEqual([])
+        // показ уже закрыт — сигнал этого сообщения не мой
+        expect(await signal({ ...other, showAllHand: null, action: null, readyPlayers: {} })).toEqual([])
+    })
+
+    it('«Уупс»: то же, что на «Виски»', async () => {
+        const uups = { phase: 2, currentPlayer: 0, currentPanika: card('uups', { type: 'panika' }), showAllHand: HAND, waitMoveSlot: 0 }
+        expect(await signal({ ...uups, readyPlayers: {} })).toEqual([])
+        expect(await signal({ ...uups, currentPlayer: 3, waitMoveSlot: 3, readyPlayers: {} })).toEqual(['timerEnd.wav'])
+        expect(await signal({ ...uups, currentPlayer: 3, waitMoveSlot: 3, readyPlayers: { 0: true } })).toEqual([])
+    })
+
+    it('я выбыл или смотрю партию со стороны — сигнала нет', async () => {
+        expect(await signal({ phase: 2, waitMoveSlot: 0, umerSlots: [0] })).toEqual([])
+        // p1 не сидит за столом: он зритель
+        const watching = ['p2', 'p3', 'p4', ...Array(9).fill(null)]
+        expect(await soundsBetween({ playerSlots: watching, waitMoveSlot: 0, timerEnds: 0 }, { playerSlots: watching, waitMoveSlot: 0, timerEnds: 1 })).toEqual([])
+    })
+
+    it('в лобби сигнала нет, даже если в состоянии остаётся прежнее место хода', async () => {
+        expect(await signal({ phase: 0, waitMoveSlot: 0 })).toEqual([])
     })
 })
 

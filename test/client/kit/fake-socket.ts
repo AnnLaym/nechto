@@ -28,7 +28,14 @@ export class FakeSocket {
     }
 }
 
-export const played: string[] = []
+// Звуки создаются одним набором при загрузке экрана и помнят, чьи они: журнал игры общий для всех экранов,
+// а тесту бывает нужно узнать, какой именно экран что сыграл. Чей экран загружается, сообщает openScreen.
+let opening: string | null = null
+export function openingScreen(user: string | null) {
+    opening = user
+}
+
+export const played: FakeAudio[] = []
 
 // Подделка звука: запоминает, что играли, и молчит. Как у настоящего, у остановленного звука
 // позиция сохраняется, пока её не смотают на начало.
@@ -36,11 +43,14 @@ export class FakeAudio {
     currentTime = 0
     paused = true
     volume = 1
-    constructor(public src: string) {
+    constructor(
+        public src: string,
+        readonly owner: string | null = opening,
+    ) {
         created.push(this)
     }
     play() {
-        played.push(this.src)
+        played.push(this)
         this.paused = false
         this.currentTime += 1
     }
@@ -52,7 +62,9 @@ export class FakeAudio {
 export const created: FakeAudio[] = []
 
 const fileOf = (path: string) => path.replace(/\\/g, '/').split('/').pop()
-export const soundNames = () => played.map(fileOf)
+export const soundNames = () => played.map((sound) => fileOf(sound.src))
+// Звуки, сыгранные на экране этого игрока.
+export const soundsOf = (owner: string) => played.filter((sound) => sound.owner === owner).map((sound) => fileOf(sound.src))
 // Звуки, которые играют сейчас.
 export const playing = () => created.filter((sound) => !sound.paused).map((sound) => fileOf(sound.src))
 // Остановленные звуки, которые стоят не на начале.

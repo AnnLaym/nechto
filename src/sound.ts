@@ -26,7 +26,7 @@ import uporstvoFile from './components/zvuki/uporstvo.mp3'
 import viskiFile from './components/zvuki/viski.mp3'
 import zakolchennayDverFile from './components/zvuki/zakolchennayDver.mp3'
 import zarajenieFile from './components/zvuki/zarajenie.mp3'
-import { NechtoState, soundOff } from './service'
+import { isAwaited, NechtoState, soundOff } from './service'
 
 // Звуки карт названы по id карты, звуки событий — по событию.
 // Звуки «Мимо!», «Никакого шашлыка!» и «Соблазна» записаны, но пока ни на что не назначены.
@@ -120,8 +120,9 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
         return
     }
 
-    // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
-    if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
+    // Сервер считает сигналы конца таймера — время шага дошло до последней четверти: на росте счётчика звучит сигнал.
+    // Счётчик уходит всем игрокам, а слышит его только тот, кого партия ждёт на этом шаге.
+    if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0) && isAwaited(after, after.userSlot)) {
         playSound('timerEnd')
     }
 

@@ -108,6 +108,30 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
     })
 
+    it('«Виски» через экран: сигнал конца таймера слышат те, кто ещё не нажал «ок», — показавший его не слышит', async () => {
+        const table = await openTable(4, deckOf(['viski', 'topor', 'analiz', 'karantin', 'strah', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        await p1.clickButton('взять карту')
+        await p1.clickHand('viski')
+        await p1.clickButton('сыграть')
+        const signals = (user: string) => table.signalsHeard(user)
+        await table.tick(1100)
+        await table.screens.p2.clickButton('ок')
+
+        // малый таймер — 15 секунд: сигнал на 11,25 секунде. p1 показывает руку, p2 уже нажал — им он не адресован
+        await table.tick(11300)
+        expect(signals('p3')).toBe(1)
+        expect(signals('p4')).toBe(1)
+        expect(signals('p1')).toBe(0)
+        expect(signals('p2')).toBe(0)
+        // в самом конце сигнала нет: он уже прозвучал
+        await table.tick(3700)
+        expect(table.view('p1').phase).toBe(3)
+        expect(signals('p3')).toBe(1)
+        expect(signals('p4')).toBe(1)
+    }, 60000)
+
     it('«Уупс» через экран: остальные живые нажали «ок» — показ закрылся сразу и начался обмен; у показавшего ни кнопки, ни рамки таймера', async () => {
         // p1 берёт «Уупс» семнадцатой картой колоды: шестнадцать уходят в стартовые руки.
         const quiet = ['analiz', 'topor', 'viski', 'strah']

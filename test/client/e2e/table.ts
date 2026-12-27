@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { vi } from 'vitest'
+import { soundsOf } from '../kit/fake-socket'
 import { closeScreens, openScreen, players, Screen } from '../kit/screen'
 
 const require = createRequire(import.meta.url)
@@ -54,6 +55,11 @@ export class Table {
     // Продвинуть время: таймеры хода сработают.
     async tick(ms: number) {
         await vi.advanceTimersByTimeAsync(ms)
+    }
+    // Сколько раз сигнал конца таймера сыграл на экране игрока: звук у экранов общий, а слушать его должны те,
+    // кого партия ждёт. Звуки помнят свой экран, поэтому известно, кто его сыграл.
+    signalsHeard(user: string) {
+        return soundsOf(user).filter((name) => name === 'timerEnd.wav').length
     }
 }
 

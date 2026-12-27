@@ -1,7 +1,7 @@
 import { mount, VueWrapper } from '@vue/test-utils'
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
-import { created, FakeSocket, played, soundNames } from './fake-socket'
+import { created, FakeSocket, openingScreen, played, soundNames } from './fake-socket'
 
 export const players = (count: number) => Array.from({ length: count }, (_, index) => `p${index + 1}`)
 export const card = (id: string, extra: object = {}) => ({ type: 'card', id, ...extra })
@@ -201,10 +201,13 @@ export async function openScreen(user = 'p1'): Promise<Screen> {
     ;(window as any).gameApp = { userId: user }
     played.length = 0
     created.length = 0
+    // Звуки, созданные при загрузке этого экрана, считаются его: так тест узнаёт, какой экран что сыграл.
+    openingScreen(user)
     const socket = new FakeSocket()
     ;(window as any).socket = socket
     document.body.innerHTML = '<div id="app"></div>'
     const { default: App } = await import('../../../src/App.vue')
+    openingScreen(null)
     const wrapper = mount(App, { attachTo: '#app' })
     const screen = new Screen(wrapper, socket, user)
     screens.push(screen)
