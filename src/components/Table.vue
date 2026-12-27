@@ -53,7 +53,9 @@
             <div v-if="endedWithoutWinner" class="verdict">
                 {{ getButtonLabel('win-nobody') }}
             </div>
-            <div v-if="service.selectedCard.value! >= 0 && state.action !== 'soblazn'" class="controls play-or-discard">
+            <!-- Сыграть или сбросить карту руки ходящий может, только когда по его прошлой карте уже ничего не ждут —
+                 выбора после «Упорства», ответа цели. Сыгранная карта ушла, рука неполная: сервер такую команду не примет. -->
+            <div v-if="service.selectedCard.value! >= 0 && state.action === null" class="controls play-or-discard">
                 <div
                     v-if="
                         service.selectedCard.value !== null &&

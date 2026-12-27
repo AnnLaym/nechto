@@ -280,6 +280,44 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
     }, 60000)
 
+    it('«Упорство» через экран: пока карта из трёх не выбрана, клик по карте руки не даёт кнопок; после выбора кнопки возвращаются', async () => {
+        // «Упорство» — первая карта p1. За шестнадцатью картами рук лежат взятая им карта и три, которые «Упорство» тянет
+        // из колоды: «Страх», «Виски» и «Мимо».
+        const quiet = ['analiz', 'topor', 'strah', 'mimo']
+        const table = await openTable(4, deckOf(['uporstvo', ...quiet.slice(0, 3), ...quiet, ...quiet, ...quiet, 'karantin', 'strah', 'viski', 'mimo']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        await p1.clickButton('взять карту')
+        await p1.clickHand('uporstvo')
+        await p1.clickButton('сыграть')
+
+        expect(table.view('p1').action).toBe('uporstvo')
+        expect(p1.hint()).toContain('p1 выбирает карту')
+        expect(p1.shownIds()).toEqual(['strah', 'viski', 'mimo'])
+        // сыгранная карта ушла из руки: в руке четыре, и выбрать нужно из трёх показанных
+        expect(p1.handIds()).toEqual(['analiz', 'topor', 'strah', 'karantin'])
+        await p1.clickCard(0)
+        expect(p1.buttons()).not.toContain('сыграть')
+        expect(p1.buttons()).not.toContain('скинуть')
+        // остальным в это время тоже нечего играть из руки
+        for (const other of [p2, table.screens.p3, table.screens.p4]) {
+            await other.clickCard(0)
+            expect(other.buttons(), other.user).not.toContain('сыграть')
+            expect(other.buttons(), other.user).not.toContain('скинуть')
+        }
+
+        await p1.wrapper.findAll('.shown-cards .selectable')[1].trigger('click')
+        expect(p1.handIds()).toEqual(['analiz', 'topor', 'strah', 'karantin', 'viski'])
+        expect(table.view('p1').action).toBe(null)
+        // рука снова полная — в тот же ход играется следующая карта
+        await p1.clickCard(4)
+        expect(p1.buttons()).toEqual(expect.arrayContaining(['сыграть', 'скинуть']))
+        await p1.clickButton('сыграть')
+        expect(table.view('p1').action).toBe('viski')
+        expect(p1.handIds()).toEqual(['analiz', 'topor', 'strah', 'karantin'])
+    })
+
     it('пересадка через экран: игроки поменялись местами на всех экранах', async () => {
         const table = await openTable(4, deckOf(['menyaemsyaMestami', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'glyadiPoStoronam']))
         await sitDown(table)

@@ -267,6 +267,9 @@ test('«Упорство»: взято 3 карты, 1 осталась, 2 уш�
     h.play('p1', 'uporstvo')
     assert.deepEqual(shown(h, 'p1'), ['strah', 'mimo', 'netUjSpasibo'])
     assert.equal(h.common().action, 'uporstvo')
+    // Пока карта из трёх не выбрана, рука неполная: сыграть или сбросить другую карту сервер не примет.
+    h.unchanged('p1', 'play-card', 0, null)
+    h.unchanged('p1', 'drop-card', 0)
     h.choose('p1', 1)
     assert.deepEqual(h.hand('p1'), ['analiz', 'topor', 'viski', 'podozrenie', 'mimo'])
     for (const id of ['uporstvo', 'strah', 'netUjSpasibo']) assert.equal(h.discardIds().includes(id), true, id)

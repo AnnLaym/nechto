@@ -73,6 +73,45 @@ describe('Кнопки хода', () => {
         expect(screen.buttons()).not.toContain('сыграть')
         expect(screen.buttons()).toContain('скинуть')
     })
+
+    // Сыгранная карта уже ушла из руки, и рука неполная, пока по ней что-то не решится. Сыграть или сбросить другую
+    // карту сервер в это время не примет — кнопок быть не должно, какое бы действие ни ждало.
+    it.each([
+        ['«Упорство» — ходящий выбирает карту из трёх', { action: 'uporstvo', target: null }],
+        ['«Виски» — остальные смотрят его руку', { action: 'viski', target: null }],
+        ['«Огнемёт» — цель отвечает', { action: 'ognemet', target: 1 }],
+        ['«Анализ» — цель подтверждает показ', { action: 'analiz', target: 1 }],
+        ['«Подозрение» — цель подтверждает показ', { action: 'podozrenie', target: 1 }],
+        ['«Меняемся местами» — цель отвечает', { action: 'menyaemsyaMestami', target: 1 }],
+        ['«Смывай удочки» — цель отвечает', { action: 'smativayUdochki', target: 1 }],
+        ['«Соблазн» — ходящий предлагает карту', { action: 'soblazn', target: 1 }],
+        ['«Некрономикон» — цель отвечает', { action: 'necronomicon', target: 1 }],
+        ['«Лавкрафт» — цель смотрит его руку', { action: 'lovecraft', target: 1 }],
+        ['«Динамит» — ходящий выбирает путь', { action: 'dynamite', target: 2, dynamiteChoice: { left: 1, right: 3 } }],
+    ])('%s: в руке ходящего нет кнопок «сыграть» и «скинуть»', async (_, pending) => {
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, ...pending })
+        await screen.own({ cards: HAND })
+        await screen.clickCard(0)
+        expect(screen.buttons()).not.toContain('сыграть')
+        expect(screen.buttons()).not.toContain('скинуть')
+    })
+
+    it('«Упорство»: карта из трёх выбрана, рука снова полная — кнопки руки возвращаются', async () => {
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, action: 'uporstvo' })
+        await screen.own({ cards: HAND, chekCards: [card('strah'), card('mimo'), card('uups')] })
+        await screen.clickCard(0)
+        expect(screen.buttons()).not.toContain('сыграть')
+        expect(screen.buttons()).not.toContain('скинуть')
+        // выбор сделан: карта пришла в руку, показ закрыт, ход продолжается
+        await screen.state({ ...myTurn, action: null })
+        await screen.own({ cards: [...HAND, card('mimo')], chekCards: null })
+        await screen.clickCard(4)
+        expect(screen.buttons()).toEqual(expect.arrayContaining(['сыграть', 'скинуть']))
+        await screen.clickButton('сыграть')
+        expect(screen.sent('play-card')).toEqual([[4, null]])
+    })
 })
 
 describe('Кнопки обмена', () => {
