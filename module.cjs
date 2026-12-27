@@ -5,9 +5,16 @@ const utils = require('./utils.cjs')
 // false — с четырёх, как в исходной игре. Дальше режим комнаты переключает хост.
 // testMode — тестовый режим: true — в каждой новой комнате уже сидят боты «кеки», а игрок,
 // у которого в нике есть «test», ходит не спеша и видит все роли; остальные ходят сами за 0,4 секунды.
+// Действуют только при включённом testMode:
+// testDeck — true — партии идут на короткой тестовой колоде, false — на обычной, полной;
+// testBotSlots — места, на которые садятся «кеки»;
+// testBotQuarantine — на сколько своих ходов «кеки» попадают в карантин (0 — без карантина).
 const settings = {
     deathFromThreeInfections: false,
     testMode: false,
+    testDeck: true,
+    testBotSlots: [0, 2, 4, 6],
+    testBotQuarantine: 10,
 }
 
 function init(wsServer, path) {
@@ -85,10 +92,10 @@ function init(wsServer, path) {
             this.room = room
             // Тестовый режим: боты «кеки» садятся за стол вместе с созданием комнаты.
             if (settings.testMode === true) {
-                [0, 2, 4, 6].forEach(slot => {
+                settings.testBotSlots.forEach(slot => {
                     room.playerSlots[slot] = `kek${slot}`
                     room.playerNames[`kek${slot}`] = `kek${slot}`
-                    room.karantin[slot] = 10
+                    if (settings.testBotQuarantine > 0) room.karantin[slot] = settings.testBotQuarantine
                 })
             }
             this.lastInteraction = new Date()
@@ -235,7 +242,13 @@ function init(wsServer, path) {
                     state.receivedCard = {}
                     // Картинки «Заражения» берутся из папки карт на старте партии: файл, добавленный между партиями, попадает в колоду сам.
                     room.infectionPictures = utils.infectionPictures()
-                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true, room.infectionPictures)
+                    state.deck = utils.createDeck(
+                        playersCount,
+                        room.startWithNechto,
+                        room.promo,
+                        settings.testMode === true && settings.testDeck === true,
+                        room.infectionPictures
+                    )
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)
