@@ -39,17 +39,12 @@ const declarations = (css: string, selector: string) => rules(css).find((rule) =
 // Объявления последнего из таких правил: общее правило — первое, за ним правило для телефона.
 const phone = (css: string, selector: string) => rules(css).filter((rule) => rule.selectors.length === 1 && rule.selectors[0] === selector).at(-1)?.body ?? ''
 const value = (rule: string, property: string) => rule.match(new RegExp(`(?:^|[;\\s])${property}\\s*:\\s*([^;]+)`))?.[1]?.trim()
-// Светлота краски: доля яркости от белой (0 — чёрная, 1 — белая). Краска не цветом — чёрная.
-const lightness = (color: string) => {
-    const [red, green, blue] = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)?.slice(1).map((hex) => parseInt(hex, 16)) ?? [0, 0, 0]
-    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
-}
 
 describe('Рамка рубашек на столе: закрытые карты, колода, сброс', () => {
     const table = stylesOf('Table.vue')
     const card = stylesOf('Card.vue')
     // Вид рамки и обрезку рубашки даёт одно общее правило. Толщину и краску каждое берёт из своего правила: закрытая карта —
-    // как карты на столе, колода и сброс — тонкая и тёмно-серая.
+    // как карты на столе, колода и сброс — тонкая, в пиксель.
     const shared = rules(table).filter((rule) => rule.selectors.includes('.face-down-card') && rule.selectors.includes('.pile'))
     const frame = shared[0]?.body ?? ''
     const faceDown = declarations(table, '.face-down-card')
@@ -89,11 +84,8 @@ describe('Рамка рубашек на столе: закрытые карты
         expect(value(faceDown, 'border-color')).toBe(paint)
     })
 
-    it('колода и сброс — в тёмно-серой рамке: темнее трети, но светлее тёмного стола', () => {
-        // тёмно-серой считается светлота от 0.15 до 0.3: темнее рамка сольётся со столом (#1e1e1e — 0.12), светлее — заметная
-        const paint = lightness(value(pile, 'border-color'))
-        expect(paint).toBeGreaterThan(0.15)
-        expect(paint).toBeLessThan(0.3)
+    it('колода и сброс — в чёрной рамке, той же краски, что закрытые карты', () => {
+        expect(value(pile, 'border-color')).toBe(value(faceDown, 'border-color'))
     })
 
     it('на телефоне закрытые карты меньше и равны картам на столе: рамка той же толщины, размер тот же', () => {
