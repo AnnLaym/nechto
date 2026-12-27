@@ -1,10 +1,15 @@
 <template>
-    <div class="game-card" :class="{ picked: selected && !zoomed, zoomed, 'table-card': tableCard, 'in-log': inLog, preview }" @mousedown="pressCard()">
-        <span v-if="inLog && !zoomed" class="log-title">
+    <div
+        class="game-card"
+        :class="{ picked: selected && !zoomed, zoomed: zoomed && !inLog, 'table-card': tableCard, 'in-log': inLog, preview }"
+        @mousedown="pressCard()">
+        <!-- В журнале карта — это название в строке. Долгое нажатие показывает карту целиком отдельным элементом поверх
+             экрана, а название остаётся в строке журнала на своём месте. -->
+        <span v-if="inLog" class="log-title">
             <div class="log-name">{{ getCardName(card.id).toUpperCase() }}</div>
         </span>
         <div
-            v-if="!inLog || (inLog && zoomed)"
+            v-if="!inLog"
             class="art"
             :style="{
                 'background-image': `url(${cardPicture(card, state.infectionPictures)})`,
@@ -13,6 +18,20 @@
             <div v-if="selected || zoomed || preview" class="description-backdrop">
                 <div v-if="selected || zoomed || preview" class="description">
                     {{ getCardDescription(card.id) }}
+                </div>
+            </div>
+        </div>
+        <div v-if="inLog && zoomed" class="game-card in-log zoomed">
+            <div
+                class="art"
+                :style="{
+                    'background-image': `url(${cardPicture(card, state.infectionPictures)})`,
+                }">
+                <div class="name">{{ getCardName(card.id).toUpperCase() }}</div>
+                <div class="description-backdrop">
+                    <div class="description">
+                        {{ getCardDescription(card.id) }}
+                    </div>
                 </div>
             </div>
         </div>

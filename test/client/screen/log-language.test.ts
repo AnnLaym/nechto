@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { getCardLog } from '../../../src/log'
 import { card, closeScreens, openScreen } from '../kit/screen'
 
@@ -131,6 +132,27 @@ describe('Журнал игры', () => {
         }
         await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'right' }] })
         expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает против часовой')
+    })
+
+    it('карту записи можно рассмотреть: долгое нажатие приближает её, а строка журнала с названием карты остаётся на месте', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('ognemet'), actors: ['p1', 'p3'] }] })
+        const entry = screen.wrapper.get('.log .entry')
+        const name = () => entry.findAll('.log-name').map((item) => item.text())
+        expect(name()).toEqual(['ОГНЕМЁТ'])
+        await entry.get('.game-card').trigger('mousedown')
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        // карта приближена — на экране одна, с картинкой и описанием
+        const zoomed = screen.wrapper.findAll('.log .game-card.zoomed')
+        expect(zoomed).toHaveLength(1)
+        expect(zoomed[0].get('.description').exists()).toBe(true)
+        // название карты остаётся в строке журнала на своём месте, а не улетает вместе с картой
+        expect(name()).toEqual(['ОГНЕМЁТ'])
+        expect(entry.get('.log-name').element.closest('.zoomed')).toBe(null)
+        window.dispatchEvent(new Event('mouseup'))
+        await nextTick()
+        expect(screen.wrapper.find('.log .game-card.zoomed').exists()).toBe(false)
+        expect(name()).toEqual(['ОГНЕМЁТ'])
     })
 
     it('служебные записи — выкладывание карты на обмен, ответ, молчание цели — на экран не печатаются', async () => {
