@@ -432,8 +432,18 @@ function init(wsServer, path) {
                     return
                 }
                 if (!room.playerSlots.includes(user)) {
-                    // Зрителю личного состояния нет.
-                    userRegistry.send(user, 'player-state', {})
+                    // Зрителю личного состояния нет: личные поля приходят пустыми, а не пропущенными. Экран накладывает
+                    // новое сообщение на прежнее, и игрок, вставший из-за стола посреди партии, иначе остался бы
+                    // с прежней рукой, ролями и картами, показанными лично ему.
+                    userRegistry.send(user, 'player-state', {
+                        nechto: null,
+                        zarajennie: null,
+                        umerZarajennim: null,
+                        chelovek: null,
+                        cards: null,
+                        chekCards: null,
+                        receivedCard: null,
+                    })
                     return
                 }
                 const slot = room.playerSlots.indexOf(user)

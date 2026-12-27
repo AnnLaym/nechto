@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, infections, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, infections, players, NO_PERSONAL_STATE } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -142,7 +142,43 @@ test('Приватность: зритель получает общее сос�
     h.watch('p5')
     h.start()
     assert.equal(h.last('p5', 'state').phase, 1)
-    assert.deepEqual(h.last('p5', 'player-state'), {})
+    assert.deepEqual(h.last('p5', 'player-state'), NO_PERSONAL_STATE)
+})
+
+// Встать из-за стола посреди партии можно, когда хост снял замок слотов. Пока игрок в зрителях, партия ничего личного
+// ему не показывает: экран накладывает каждое личное сообщение на прежнее, и пропущенные поля остались бы прежними.
+test('Приватность: вставший из-за стола игрок получает пустое личное состояние — показанные лично ему карты, рука и роли уходят', () => {
+    // p1 вытянул «Только между нами» и показал руку p2 — заражённому.
+    const h = started().fresh({ roles: { nechto: 'p1', infected: ['p2'] }, hands: { p1: ['topor', 'viski', 'analiz', 'mimo'] }, deck: ['tolkoMejduNami', 'analiz', 'topor', 'viski'] })
+    h.draw('p1')
+    h.panic('p1', { target: 'p2' })
+    assert.deepEqual(h.view('p2').chekCards.map(item => item.id), h.hand('p1'))
+    assert.deepEqual(h.view('p2').cards.map(item => item.id), h.hand('p2'))
+    assert.deepEqual(h.view('p2').zarajennie, [h.slot('p2')])
+    // при замке слотов, поставленном стартом партии, встать нельзя
+    h.unchanged('p2', 'spectators-join')
+    h.act('p1', 'toggle-lock')
+    h.act('p2', 'spectators-join')
+    assert.equal(h.userAt(1), null)
+    assert.equal(h.common().spectators.includes('p2'), true)
+    assert.deepEqual(h.last('p2', 'player-state'), NO_PERSONAL_STATE)
+    // у остальных игроков их личное состояние при этом не меняется
+    assert.deepEqual(h.view('p1').cards.map(item => item.id), h.hand('p1'))
+    assert.equal(h.view('p3').chekCards, null)
+})
+
+test('Приватность: вернувшийся за своё место снова получает руку, роли и показанные лично ему карты', () => {
+    // Вставание убирает личное состояние только из окна игрока: партия его ждёт, и показ ему ещё открыт.
+    const h = started().fresh({ roles: { nechto: 'p1', infected: ['p2'] }, hands: { p1: ['topor', 'viski', 'analiz', 'mimo'] }, deck: ['tolkoMejduNami', 'analiz', 'topor', 'viski'] })
+    h.draw('p1')
+    h.panic('p1', { target: 'p2' })
+    h.act('p1', 'toggle-lock')
+    h.act('p2', 'spectators-join')
+    h.seat('p2', 1)
+    assert.equal(h.userAt(1), 'p2')
+    assert.deepEqual(h.view('p2').chekCards.map(item => item.id), h.hand('p1'))
+    assert.deepEqual(h.view('p2').cards.map(item => item.id), h.hand('p2'))
+    assert.deepEqual(h.view('p2').zarajennie, [h.slot('p2')])
 })
 
 test('Приватность: общее состояние всем приходит одинаковое', () => {

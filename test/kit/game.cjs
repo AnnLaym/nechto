@@ -37,6 +37,18 @@ const withInfections = (count, ...rest) => infections(count, ...rest, ...['viski
 // Имена игроков: players(4) → ['p1', 'p2', 'p3', 'p4'].
 const players = (count, prefix = 'p') => Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`)
 
+// Личное состояние зрителя: партия ничего личного ему не показывает — рука, роли, показанные лично карты
+// и отметка полученной карты приходят пустыми, а не пропущенными.
+const NO_PERSONAL_STATE = Object.freeze({
+    nechto: null,
+    zarajennie: null,
+    umerZarajennim: null,
+    chelovek: null,
+    cards: null,
+    chekCards: null,
+    receivedCard: null,
+})
+
 function createGame(settings) {
     mock.timers.reset()
     mock.timers.enable({ apis: ['Date', 'setInterval'] })
@@ -290,4 +302,4 @@ const LETHAL_INFECTIONS_VARIANTS = [
     { deathFromThreeInfections: true, lethal: 3, cards: 'три', fewer: 'две' },
 ]
 
-module.exports = { createGame, disposeGames, card, cards, infections, withInfections, ids, players, seedRandom, utils, LETHAL_INFECTIONS_VARIANTS }
+module.exports = { createGame, disposeGames, card, cards, infections, withInfections, ids, players, seedRandom, utils, LETHAL_INFECTIONS_VARIANTS, NO_PERSONAL_STATE }

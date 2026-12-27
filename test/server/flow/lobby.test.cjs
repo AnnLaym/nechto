@@ -1,7 +1,7 @@
 'use strict'
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, NO_PERSONAL_STATE } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -31,7 +31,7 @@ test('Лобби: зритель не получает карт и не ходи
     h.watch('p5')
     h.start()
     assert.equal(h.hand('p5').length, 0)
-    assert.deepEqual(h.last('p5', 'player-state'), {})
+    assert.deepEqual(h.last('p5', 'player-state'), NO_PERSONAL_STATE)
     h.unchanged('p5', 'grab-card')
     assert.equal(h.common().phase, 1)
 })
