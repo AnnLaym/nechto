@@ -31,6 +31,21 @@ async function soundsBetween(before: object, after: object, ownBefore: object = 
     return screen.sounds().slice(heard)
 }
 
+// Экран в заданном состоянии, затем сообщения сервера по одному — как они приходят в настоящей партии.
+// Возвращаются звуки, сыгранные на этих сообщениях.
+type Message = [kind: 'state' | 'own', data: object]
+async function hear(start: object, own: object, messages: Message[]) {
+    const screen = await openScreen('p1')
+    await screen.state({ ...game, ...start })
+    await screen.own(own)
+    const heard = screen.sounds().length
+    for (const [kind, data] of messages) {
+        if (kind === 'state') await screen.state(data)
+        else await screen.own(data)
+    }
+    return screen.sounds().slice(heard)
+}
+
 describe('Звуки на события игры', () => {
     it('начало моего хода', async () => {
         expect(await soundsBetween({ currentPlayer: 1 }, { currentPlayer: 0 })).toEqual(['startRound.mp3'])
@@ -287,6 +302,113 @@ describe('Пересадка игроков', () => {
         // карантин p2 отсчитал шаг, а p1 на месте 1 получили карантин
         await screen.state({ karantin: { 0: 1, 1: 2 } })
         expect(screen.sounds().slice(heard)).toEqual(['karantin.mp3', 'karantin.mp3'])
+    })
+})
+
+describe('Вставание из-за стола и возврат', () => {
+    const playing = { phase: 2, currentPlayer: 1 }
+    const seated = ['p1', 'p2', 'p3', 'p4', ...Array(8).fill(null)]
+    const noRoles = { nechto: null, zarajennie: null }
+    // Встал и вернулся, как это рассылает сервер: общее состояние без него, следом личное без ролей;
+    // затем общее с ним и личное с его ролями.
+    const away = [null, 'p2', 'p3', 'p4', ...Array(8).fill(null)]
+    const leaveAndReturn = (own: object): Message[] => [
+        ['state', { playerSlots: away }],
+        ['own', noRoles],
+        ['state', { playerSlots: seated }],
+        ['own', own],
+    ]
+
+    it('человек, заражённый и Нечто встали и вернулись посреди партии — без звука', async () => {
+        const human = { nechto: null, zarajennie: null }
+        const infected = { nechto: null, zarajennie: [0] }
+        const nechto = { nechto: 0, zarajennie: [1] }
+        for (const own of [human, infected, nechto]) {
+            expect(await hear(playing, own, leaveAndReturn(own)), JSON.stringify(own)).toEqual([])
+        }
+    })
+
+    it('на любом шаге партии — взятие карты, розыгрыш, обмен — без звука', async () => {
+        const own = { nechto: null, zarajennie: [0] }
+        for (const step of [{ phase: 1, currentPlayer: 1 }, playing, { phase: 3, currentPlayer: 1, target: 0 }]) {
+            expect(await hear(step, own, leaveAndReturn(own)), JSON.stringify(step)).toEqual([])
+        }
+    })
+
+    it('встал и вернулся на своём ходе — начало хода не звучит: партия ждала его всё это время', async () => {
+        expect(await hear({ ...playing, currentPlayer: 0 }, noRoles, leaveAndReturn(noRoles))).toEqual([])
+    })
+
+    it('сосед встал и вернулся — без звука', async () => {
+        const neighbourAway = ['p1', 'p2', 'p3', null, ...Array(8).fill(null)]
+        expect(await hear(playing, noRoles, [['state', { playerSlots: neighbourAway }], ['state', { playerSlots: seated }]])).toEqual([])
+    })
+
+    it('в лобби роли раскрыты всем — и там вставание и возврат без звука', async () => {
+        // после партии p1 был заражён
+        const shown = { nechto: 1, zarajennie: [0, 2] }
+        expect(await hear({ phase: 0, currentPlayer: null }, shown, leaveAndReturn(shown))).toEqual([])
+    })
+
+    it('конец партии — не начало хода: ни у зрителя, ни у того, кто ходил последним', async () => {
+        const watching = ['p2', 'p3', 'p4', ...Array(9).fill(null)]
+        expect(await soundsBetween({ ...playing, playerSlots: watching }, { phase: 0, currentPlayer: null })).toEqual([])
+        expect(await soundsBetween({ ...playing, currentPlayer: 0 }, { phase: 0, currentPlayer: null })).toEqual([])
+    })
+
+    it('пересел сам на другое место — без звука пересадки и без звука роли этого места', async () => {
+        // p4 — Нечто на месте 3: встал, и p1 сел на его место
+        const neighbourAway = ['p1', 'p2', 'p3', null, ...Array(8).fill(null)]
+        expect(await hear(playing, noRoles, [['state', { playerSlots: neighbourAway }], ['state', { playerSlots: [null, 'p2', 'p3', 'p1', ...Array(8).fill(null)] }], ['own', { nechto: 3, zarajennie: null }]])).toEqual([])
+        // p1 пересел на пустое пятое место
+        expect(await hear(playing, { nechto: 3, zarajennie: null }, [['state', { playerSlots: [null, 'p2', 'p3', 'p4', null, 'p1', ...Array(6).fill(null)] }]])).toEqual([])
+    })
+
+    it('после возврата настоящие события звучат: смена роли и начало хода', async () => {
+        expect(await hear(playing, noRoles, [...leaveAndReturn(noRoles), ['own', { zarajennie: [0] }]])).toEqual(['zarajenie.mp3'])
+        expect(await hear(playing, noRoles, [...leaveAndReturn(noRoles), ['own', { nechto: 0 }]])).toEqual(['nechto.mp3'])
+        expect(await hear({ ...playing, currentPlayer: 3 }, noRoles, [...leaveAndReturn(noRoles), ['state', { currentPlayer: 0 }]])).toEqual(['startRound.mp3'])
+    })
+})
+
+describe('Карантин — только события партии', () => {
+    const noRoles = { nechto: null, zarajennie: null }
+    // p1 пересел с места 0 на пустое пятое место
+    const moved = [null, 'p2', 'p3', 'p4', null, 'p1', ...Array(6).fill(null)]
+
+    it('в лобби пересел на место с карантином прошлой партии — без звука', async () => {
+        expect(await hear({ phase: 0, currentPlayer: null, karantin: { 5: 2 } }, noRoles, [['state', { playerSlots: moved }]])).toEqual([])
+    })
+
+    it('карантин прошлой партии ушёл с началом новой — без звука отсчёта', async () => {
+        // Первый ход — p1: начало хода звучит вместе со стартом партии, как всегда.
+        expect(await hear({ phase: 0, currentPlayer: null, karantin: { 0: 1 } }, noRoles, [['state', { phase: 1, currentPlayer: 0, karantin: {} }]])).toEqual([
+            'startRound.mp3',
+            'startWithNechto.mp3',
+        ])
+    })
+
+    it('посреди партии пересел сам на место с карантином — без звука', async () => {
+        expect(await hear({ phase: 2, currentPlayer: 1, karantin: { 5: 2 } }, noRoles, [['state', { playerSlots: moved }]])).toEqual([])
+    })
+})
+
+describe('Звук карты — один раз, пока действие висит', () => {
+    // «Страх», «Подозрение», «Анализ» и «Лавкрафт» остаются в состоянии, пока игрок смотрит руку или цель отвечает.
+    const record = (id: string) => ({ card: card(id), actors: ['p1', 'p2'] })
+    const playing = (id: string, log: object[]) => ({ phase: 2, currentPlayer: 0, action: id, waitMoveSlot: 0, gameLog: log })
+
+    it.each(['strah', 'podozrenie', 'analiz', 'lovecraft'])('«%s»: звук — вместе с записью в журнале и больше не повторяется', async (id) => {
+        const log = [{ action: 'start-round' }, { action: 'grab-card' }, record(id)]
+        expect(await soundsBetween({ phase: 2, currentPlayer: 0, gameLog: log.slice(0, -1) }, { action: id, gameLog: log })).toEqual(['click.mp3', `${id}.mp3`])
+
+        // Действие висит, состояние приходит снова — с посторонними изменениями: пауза, сосед встал, сигнал таймера.
+        expect(await soundsBetween(playing(id, log), { paused: true })).toEqual([])
+        expect(await soundsBetween(playing(id, log), { playerSlots: ['p1', 'p2', 'p3', null, ...Array(8).fill(null)] })).toEqual([])
+        expect(await soundsBetween({ ...playing(id, log), timerEnds: 0 }, { timerEnds: 1 })).toEqual(['timerEnd.wav'])
+
+        // Карта сыграна снова — новая запись в журнале, и звук снова
+        expect(await soundsBetween(playing(id, log), { gameLog: [...log, record(id)] })).toEqual(['click.mp3', `${id}.mp3`])
     })
 })
 

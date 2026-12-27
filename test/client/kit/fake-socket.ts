@@ -63,8 +63,8 @@ export const created: FakeAudio[] = []
 
 const fileOf = (path: string) => path.replace(/\\/g, '/').split('/').pop()
 export const soundNames = () => played.map((sound) => fileOf(sound.src))
-// Звуки, сыгранные на экране этого игрока.
-export const soundsOf = (owner: string) => played.filter((sound) => sound.owner === owner).map((sound) => fileOf(sound.src))
+// Звуки, сыгранные на экране этого игрока; from — с какого места общего журнала (см. mark у стола).
+export const soundsOf = (owner: string, from = 0) => played.slice(from).filter((sound) => sound.owner === owner).map((sound) => fileOf(sound.src))
 // Звуки, которые играют сейчас.
 export const playing = () => created.filter((sound) => !sound.paused).map((sound) => fileOf(sound.src))
 // Остановленные звуки, которые стоят не на начале.
