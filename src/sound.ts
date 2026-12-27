@@ -104,16 +104,16 @@ export function stopAllSounds() {
     }
 }
 
-// Роли приходят личным сообщением следом за общим, а место игрока меняется уже в общем. После пересадки на один шаг
-// новый слот игрока расходится с прежними ролями, и выходило, что роль сменилась. Поэтому прежняя роль берётся
-// из последнего личного сообщения: в нём роли ещё сходятся с рассадкой.
+// Роли приходят только личным сообщением, и в нём они сходятся с рассадкой. В общем сообщении место игрока уже новое,
+// а роли ещё прежние: после пересадки выходило, что роль сменилась, — свой звук слышал и Нечто, пересаженный на другое
+// место, и переехавший на прежнее место Нечто или заражённого. Поэтому роль сравнивается только по личным сообщениям:
+// новое — с прошедшим личным. lastPersonal — последнее пришедшее личное состояние.
 let lastPersonal: NechtoState | null = null
 
 // Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
-// personal — after пришло личным сообщением: с этого момента его роли сходятся с рассадкой.
+// personal — after пришло личным сообщением: звуки роли играются только по нему.
 export function playStateSounds(before: NechtoState, after: NechtoState, personal: boolean) {
     if (!before.inited) return
-    const was = lastPersonal ?? before
 
     // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
     if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
@@ -229,13 +229,16 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
         playSound('nechtoWin')
     }
 
-    if (after.nechto === after.userSlot && was.nechto !== was.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
-        playSound('nechto')
-    }
+    if (personal) {
+        const was = lastPersonal ?? before
+        if (after.nechto === after.userSlot && was.nechto !== was.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
+            playSound('nechto')
+        }
 
-    if (!was.zarajennie?.includes(was.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
-        playSound('zarajenie')
-    }
+        if (!was.zarajennie?.includes(was.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
+            playSound('zarajenie')
+        }
 
-    if (personal) lastPersonal = after
+        lastPersonal = after
+    }
 }

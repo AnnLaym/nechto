@@ -168,6 +168,19 @@ describe('Пересадка игроков', () => {
         expect(await reseat(screen, { zarajennie: [1] })).toEqual(['swapSeats.mp3'])
     })
 
+    it('Нечто переезжает на прежнее место заражённого — звук заражения не звучит', async () => {
+        // p1 — Нечто на месте 0, на месте 1 — заражённый (Нечто видит всех заражённых).
+        // После пересадки p1 на месте 1, заражённый — на месте 0
+        const screen = await screenBeforeReseat({ nechto: 0, zarajennie: [1] })
+        expect(await reseat(screen, { nechto: 1, zarajennie: [0] })).toEqual(['swapSeats.mp3'])
+    })
+
+    it('заражённый переезжает на прежнее место Нечто — звук «стал Нечто» не звучит', async () => {
+        // p1 — заражённый на месте 0, Нечто — на месте 1. После пересадки p1 на месте 1, Нечто — на месте 0
+        const screen = await screenBeforeReseat({ nechto: 1, zarajennie: [0] })
+        expect(await reseat(screen, { nechto: 0, zarajennie: [1] })).toEqual(['swapSeats.mp3'])
+    })
+
     it('карантин едет вместе с игроком — звук карантина не повторяется', async () => {
         // в карантине p2 (место 1); после пересадки p2 — на месте 0, карантин там же
         const screen = await screenBeforeReseat({}, { karantin: { 1: 2 } })

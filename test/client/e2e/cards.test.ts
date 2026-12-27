@@ -301,4 +301,45 @@ describe('Сквозные: карты через экран', () => {
         expect(sounds.filter((name) => name === 'swapSeats.mp3')).toHaveLength(4)
         expect(sounds.filter((name) => name === 'karantin.mp3')).toHaveLength(4)
     })
+
+    it('Нечто меняется местами с заражённым: ни «стал Нечто», ни заражение не звучат', async () => {
+        // p1 — Нечто: карта «Нечто» у него в стартовой руке. «Убирайся прочь» лежит сразу за стартовыми руками.
+        const quiet = ['analiz', 'topor', 'viski', 'strah']
+        const table = await openTable(4, deckOf(['nechto', ...quiet, ...quiet, ...quiet, ...quiet.slice(0, 3), 'ubiraysyaProch']))
+        await sitDown(table)
+        // p3 (место 2) заражён: в настоящей партии его заражает карта «Заражение», здесь — напрямую
+        table.game.state.zarajennie.push(2)
+        await table.screens.p1.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('ubiraysyaProch')
+        // роли разошлись по экранам вместе с взятием карты: Нечто видит заражённого на месте 2
+        expect(table.last.p1['player-state']).toMatchObject({ nechto: 0, zarajennie: [2] })
+
+        // p1 переезжает на место p3, p3 — на прежнее место Нечто. Команду шлём напрямую: проверяются звуки после пересадки.
+        const heard = soundNames().length
+        // По сети общее состояние и личное приходят разными сообщениями, и экран успевает прореагировать на промежуточное:
+        // место уже новое, роли ещё прежние. Подпорка доставляет оба сообщения за один шаг, поэтому здесь каждое
+        // сообщение уходит на экраны отдельным шагом — снимок на момент отправки, как по сети.
+        const deliver = table.platform.userRegistry.send
+        const queued: (() => void)[] = []
+        table.platform.userRegistry.send = (target: unknown, event: string, data: unknown) => {
+            const copy = JSON.parse(JSON.stringify(data))
+            queued.push(() => deliver(target, event, copy))
+        }
+        table.act('p1', 'panic-action', 2, null, null, null, null)
+        table.platform.userRegistry.send = deliver
+        for (const send of queued) {
+            send()
+            await vi.advanceTimersByTimeAsync(0)
+        }
+        expect(table.game.room.playerSlots.slice(0, 4)).toEqual(['p3', 'p2', 'p1', 'p4'])
+        expect(table.game.state.zarajennie).toEqual([0])
+        expect(table.game.state.nechto).toBe(2)
+
+        // В общем сообщении p1 уже на месте, где в прежних ролях стоял заражённый, а p3 — на месте Нечто. Звуки записывают
+        // экраны всех игроков: ни один не услышал ни заражения, ни «стал Нечто»; пересадку слышит каждый.
+        const sounds = soundNames().slice(heard)
+        expect(sounds).not.toContain('nechto.mp3')
+        expect(sounds).not.toContain('zarajenie.mp3')
+        expect(sounds.filter((name) => name === 'swapSeats.mp3')).toHaveLength(4)
+    })
 })
