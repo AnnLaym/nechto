@@ -48,18 +48,18 @@ describe('Сквозные: карты через экран', () => {
         await p1.clickButton('сыграть')
 
         expect(table.view('p1').dveriClient[0].next).toBe(true)
-        expect(p1.buttons()).toEqual(expect.arrayContaining(['кинуть налево', 'кинуть направо']))
+        expect(p1.buttons()).toEqual(expect.arrayContaining(['кинуть по часовой', 'кинуть против часовой']))
         expect(p1.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
         // цель ждёт, пока идёт выбор; у остальных кнопок выбора нет
         expect(p3.hint()).toContain('p1 выбирает, куда кинуть «Динамит»')
         expect(p3.buttons()).not.toContain('пас')
-        expect(p2.buttons()).not.toContain('кинуть налево')
+        expect(p2.buttons()).not.toContain('кинуть по часовой')
 
-        await p1.clickButton('кинуть налево')
+        await p1.clickButton('кинуть по часовой')
 
         expect(table.game.room.dveri).toEqual([])
         expect(table.view('p1').dveriClient[0].next).toBe(false)
-        expect(p1.buttons()).not.toContain('кинуть налево')
+        expect(p1.buttons()).not.toContain('кинуть по часовой')
         expect(p3.hint()).toContain('p3 соглашается на смерть')
         await p3.clickButton('пас')
 

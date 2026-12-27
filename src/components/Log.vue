@@ -37,7 +37,7 @@
     let lastScroll = 0
     const state = useNechtoState()
     // Текст записи: действие — своими словами, карта — своим глаголом. «Динамит» — исключение:
-    // у броска есть сторона, налево или направо, и в журнале она вместо имени цели.
+    // у броска есть сторона, по часовой стрелке или против, и в журнале она вместо имени цели.
     const entryText = (message: (typeof state.value.gameLog)[number]) => {
         if (message.side) return getActionLog(message.side === 'left' ? 'throw-left' : 'throw-right')
         if (message.card) return getCardLog(message.card.id)

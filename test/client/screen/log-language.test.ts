@@ -33,7 +33,7 @@ describe('Журнал игры', () => {
         expect(actors[2].attributes('style')).toContain('color: var(--slot-color-2);')
     })
 
-    it('«Динамит»: в журнале сторона броска — налево или направо, без имени цели', async () => {
+    it('«Динамит»: в журнале сторона броска — по часовой стрелке или против, без имени цели', async () => {
         const screen = await openScreen()
         await screen.state({
             gameLog: [
@@ -44,8 +44,8 @@ describe('Журнал игры', () => {
         const entries = screen.wrapper.findAll('.log .entry')
         // текст записи без карточки: карточка подписана названием карты
         const words = (index: number) => entries[index].text().replace('ДИНАМИТ', '')
-        expect(words(0)).toBe('p1кидает налево')
-        expect(words(1)).toBe('p2кидает направо')
+        expect(words(0)).toBe('p1кидает по часовой')
+        expect(words(1)).toBe('p2кидает против часовой')
         // карточка остаётся в записи: по клику открывается описание промокарты
         expect(entries[0].get('.entry-card').exists()).toBe(true)
     })
@@ -54,11 +54,11 @@ describe('Журнал игры', () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'left' }] })
         const entry = () => screen.wrapper.get('.log .entry').text()
-        expect(entry()).toContain('кидает налево')
+        expect(entry()).toContain('кидает по часовой')
         await screen.clickIcon('language')
-        expect(entry()).toContain('throws left')
+        expect(entry()).toContain('throws clockwise')
         await screen.clickIcon('language')
-        expect(entry()).toContain('кидає ліворуч')
+        expect(entry()).toContain('кидає за годинниковою стрілкою')
     })
 
     it('«Паника» в журнале подписана словом «паника»', async () => {
@@ -125,12 +125,12 @@ describe('Журнал игры', () => {
             await screen.state({ gameLog: [entry] })
             const line = screen.wrapper.get('.log .message')
             // «Динамит» печатается не глаголом карты, а стороной броска
-            expect(line.text(), id).toContain(id === 'dynamite' ? 'кидает налево' : getCardLog(id))
+            expect(line.text(), id).toContain(id === 'dynamite' ? 'кидает по часовой' : getCardLog(id))
             expect(line.get('.game-card').exists(), id).toBe(true)
             if (definition.type === 'panika') expect(line.get('.panic').text(), id).toContain('паника')
         }
         await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'right' }] })
-        expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает направо')
+        expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает против часовой')
     })
 
     it('служебные записи — выкладывание карты на обмен, ответ, молчание цели — на экран не печатаются', async () => {

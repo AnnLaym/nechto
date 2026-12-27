@@ -282,21 +282,21 @@ describe('«Динамит»: выбор стороны', () => {
     // Цель — второй и слева, и справа: инициатор решает, через кого из соседов полетит бросок.
     const choosing = { ...myTurn, target: 2, action: 'dynamite', dynamiteChoice: { left: 1, right: 3 } }
 
-    it('инициатору две кнопки — кинуть налево и кинуть направо; каждая шлёт своего соседа, пока выбор не открыт — кнопок нет', async () => {
+    it('инициатору две кнопки — кинуть по часовой и против часовой; каждая шлёт своего соседа, пока выбор не открыт — кнопок нет', async () => {
         const me = await openScreen()
         await me.state({ ...choosing, dynamiteChoice: null })
-        expect(me.buttons()).not.toContain('кинуть налево')
+        expect(me.buttons()).not.toContain('кинуть по часовой')
         await me.state(choosing)
-        await me.clickButton('кинуть налево')
-        await me.clickButton('кинуть направо')
+        await me.clickButton('кинуть по часовой')
+        await me.clickButton('кинуть против часовой')
         expect(me.sent('throw-dynamite')).toEqual([[1], [3]])
     })
 
     it('кнопки выбора видны только инициатору', async () => {
         const other = await openScreen('p2')
         await other.state(choosing)
-        expect(other.buttons()).not.toContain('кинуть налево')
-        expect(other.buttons()).not.toContain('кинуть направо')
+        expect(other.buttons()).not.toContain('кинуть по часовой')
+        expect(other.buttons()).not.toContain('кинуть против часовой')
     })
 
     it('цель ждёт, пока идёт выбор: кнопки «пас» у неё нет, после выбора она появляется', async () => {

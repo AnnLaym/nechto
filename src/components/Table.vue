@@ -154,12 +154,13 @@
                 @click="service.resolvePassAction()">
                 {{ getButtonLabel('pass') }}
             </div>
-            <!-- Цель «Динамита» — вторая и слева, и справа: инициатор выбирает, через кого полетит бросок. -->
+            <!-- Цель «Динамита» — вторая и слева, и справа: инициатор выбирает, через кого полетит бросок. Подписи длинные,
+                 поэтому кнопки идут по тексту, а не фиксированной ширины. -->
             <template v-if="dynamiteChoice">
-                <div class="control" @click="throwDynamite('left')">
+                <div class="control wide" @click="throwDynamite('left')">
                     {{ getButtonLabel('throwLeft') }}
                 </div>
-                <div class="control" @click="throwDynamite('right')">
+                <div class="control wide" @click="throwDynamite('right')">
                     {{ getButtonLabel('throwRight') }}
                 </div>
             </template>
@@ -520,6 +521,22 @@
         cursor: pointer;
     }
 
+    /* Кнопки выбора стороны броска «Динамита»: подписи («кинуть против часовой») длиннее остальных и в кнопку
+       фиксированной ширины не помещались — переносились на две строки и вылезали за неё. Такая кнопка — по тексту, в одну
+       строку и не уже остальных. Не поместившись в ширину ряда (телефон), она переносит текст и растёт под него.
+       Высота ряда больше кнопки: без фиксированной высоты кнопка растянулась бы на весь ряд, поэтому прижата к его верху,
+       как остальные. */
+    .control.wide {
+        width: auto;
+        min-width: 140px;
+        height: auto;
+        min-height: 35px;
+        max-width: 100%;
+        align-self: flex-start;
+        padding: 0 12px;
+        text-align: center;
+    }
+
     .controls {
         justify-content: center;
         display: flex;
@@ -658,6 +675,12 @@
         .control {
             width: 70px;
             height: 20px;
+        }
+
+        .control.wide {
+            min-width: 70px;
+            min-height: 20px;
+            padding: 0 2px;
         }
 
         .piles {

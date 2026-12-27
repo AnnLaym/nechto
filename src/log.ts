@@ -700,18 +700,19 @@ const actionTexts: Record<string, ActionMetaData> = {
             en: 'swaps places with',
         },
     },
+    // Сторона броска «Динамита»: сосед слева — по часовой стрелке, сосед справа — против.
     'throw-left': {
         log: {
-            ru: 'кидает налево',
-            ua: 'кидає ліворуч',
-            en: 'throws left',
+            ru: 'кидает по часовой',
+            ua: 'кидає за годинниковою стрілкою',
+            en: 'throws clockwise',
         },
     },
     'throw-right': {
         log: {
-            ru: 'кидает направо',
-            ua: 'кидає праворуч',
-            en: 'throws right',
+            ru: 'кидает против часовой',
+            ua: 'кидає проти годинникової стрілки',
+            en: 'throws counterclockwise',
         },
     },
     'smertKring': {
@@ -849,18 +850,19 @@ const buttonLabels = {
             en: 'show cards',
         },
     },
+    // Сторона броска «Динамита»: сосед слева — по часовой стрелке, сосед справа — против.
     'throwLeft': {
         title: {
-            ru: 'кинуть налево',
-            ua: 'кинути ліворуч',
-            en: 'throw left',
+            ru: 'кинуть по часовой',
+            ua: 'кинути за годинниковою стрілкою',
+            en: 'throw clockwise',
         },
     },
     'throwRight': {
         title: {
-            ru: 'кинуть направо',
-            ua: 'кинути праворуч',
-            en: 'throw right',
+            ru: 'кинуть против часовой',
+            ua: 'кинути проти годинникової стрілки',
+            en: 'throw counterclockwise',
         },
     },
     'bannerLine1': {
