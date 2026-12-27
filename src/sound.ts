@@ -86,6 +86,20 @@ const quietSounds = new Set<SoundName>([
     'dynamite',
 ])
 
+// Карты, чей звук звучит при розыгрыше или защите: звук назван по id карты. «Огнемёт», «Некрономикон» и «Динамит»
+// сюда не входят: их звук звучит, когда цель выбыла.
+const cardSounds: Record<string, SoundName> = {
+    topor: 'topor',
+    glyadiPoStoronam: 'glyadiPoStoronam',
+    viski: 'viski',
+    uporstvo: 'uporstvo',
+    mneIZdesNePloha: 'mneIZdesNePloha',
+    strah: 'strah',
+    podozrenie: 'podozrenie',
+    analiz: 'analiz',
+    lovecraft: 'lovecraft',
+}
+
 function playSound(name: SoundName) {
     if (soundOff.value) return
     if (quietSounds.has(name)) {
@@ -132,8 +146,8 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
     }
 
     const lastLog = after.gameLog[after.gameLog.length - 1]
-    const lastCard = lastLog?.card?.id
-    const logGrew = after.gameLog.length > before.gameLog.length
+    // Записи журнала, которых в нём не было: журнал только растёт, кроме сброса на старте партии.
+    const added = after.gameLog.length > before.gameLog.length ? after.gameLog.slice(before.gameLog.length) : []
 
     // Начало моего хода — только у того, кто сидел за столом и прежде, и сидит теперь. Вернувшемуся на своём ходе
     // звук не звучит: партия ждала его всё это время, и ход заново не начинался. У вставшего и у зрителя места нет,
@@ -167,9 +181,6 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
 
     if (before.gameLog.length !== after.gameLog.length) {
         playSound('click')
-        if (lastCard === 'topor') {
-            playSound('topor')
-        }
     }
 
     // Цель последней записи журнала выбывает: слот сравнивается как число, а не как строка,
@@ -186,43 +197,17 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
                 playSound('dynamite')
             }
         }
+    }
 
-        if (lastCard === 'glyadiPoStoronam' && before.invertDirection !== after.invertDirection) {
-            playSound('glyadiPoStoronam')
-        }
-
-        if (lastCard === 'viski' && after.showAllHand?.length !== before.showAllHand?.length && after.showAllHand !== null) {
-            playSound('viski')
-        }
-
-        if (lastCard === 'uporstvo' && before.gameLog[before.gameLog.length - 1]?.card?.id !== 'uporstvo') {
-            playSound('uporstvo')
-        }
-
-        if (lastCard === 'mneIZdesNePloha' && before.phase === 2 && after.phase === 3) {
-            playSound('mneIZdesNePloha')
-        }
-
-        // «Страх», «Подозрение», «Анализ» и «Лавкрафт» висят в состоянии, пока игрок смотрит руку или цель отвечает.
-        // Звук — один раз, в сообщении с записью о карте; запись и действие приходят вместе. Остальные сообщения
-        // с тем же действием — смена аватара, пауза, вставание, сигнал таймера — записи не приносят и звучат своими звуками.
-        if (logGrew) {
-            if (lastCard === 'strah' && after.action === 'strah') {
-                playSound('strah')
-            }
-
-            if (lastCard === 'podozrenie' && after.action === 'podozrenie') {
-                playSound('podozrenie')
-            }
-
-            if (lastCard === 'analiz' && after.action === 'analiz') {
-                playSound('analiz')
-            }
-
-            if (lastCard === 'lovecraft' && after.action === 'lovecraft') {
-                playSound('lovecraft')
-            }
-        }
+    // Звуки карт — по новым записям журнала: каждый розыгрыш и каждая защита пишут свою запись и уходят с ней одним
+    // сообщением. Действие «Страха», «Подозрения», «Анализа» и «Лавкрафта» висит в состоянии, но звук звучит один раз —
+    // с записью; сообщения без записи (пауза, вставание, сигнал таймера) звучат своими звуками.
+    // Одной последней записью обходиться нельзя: после «Упорства» в руке снова пять карт, и в тот же ход играется ещё
+    // карта, часто второе «Упорство», — условие «прошлая запись — другая» оставляло вторую без звука.
+    for (const entry of added) {
+        const id = entry.card?.id
+        const sound = id === undefined ? undefined : cardSounds[id]
+        if (sound) playSound(sound)
     }
 
     if (Object.values(before.readyPlayers).filter((it) => it === true).length !== Object.values(after.readyPlayers).filter((it) => it === true).length) {

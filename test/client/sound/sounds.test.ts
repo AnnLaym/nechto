@@ -412,6 +412,38 @@ describe('Звук карты — один раз, пока действие в�
     })
 })
 
+describe('Звук карты — на каждой сыгранной карте', () => {
+    // Карты, чей звук назван по id карты.
+    const CARDS = ['topor', 'glyadiPoStoronam', 'viski', 'uporstvo', 'mneIZdesNePloha', 'strah', 'podozrenie', 'analiz', 'lovecraft']
+    const record = (id: string) => ({ card: card(id), actors: ['p1', 'p2'] })
+    const log = [{ action: 'start-round' }, { action: 'grab-card' }]
+
+    it.each(CARDS)('«%s» сыграна следом за такой же — звук снова', async (id) => {
+        // За «Упорством» в руке остаются пять карт, и в тот же ход играется ещё карта, часто второе «Упорство».
+        expect(await soundsBetween({ gameLog: [...log, record(id)] }, { gameLog: [...log, record(id), record(id)] })).toEqual(['click.mp3', `${id}.mp3`])
+    })
+
+    it.each(CARDS)('«%s» сыграна в тот же ход следом за «Упорством» — звук', async (id) => {
+        const before = { phase: 2, currentPlayer: 0, action: null, gameLog: [...log, record('uporstvo')] }
+        expect(await soundsBetween(before, { gameLog: [...log, record('uporstvo'), record(id)] })).toEqual(['click.mp3', `${id}.mp3`])
+    })
+
+    it('запись о карте без своего звука и бросок «Динамита» — только щелчок журнала', async () => {
+        // «Карантин» и «Заколоченная дверь» звучат, когда карантин поставлен и дверь заколочена; «Огнемёт» — когда цель выбыла.
+        const entries = [
+            { card: card('karantin'), actors: ['p1', 'p2'] },
+            { card: card('zakolchennayDver'), actors: ['p1', 'p2'] },
+            { card: card('ognemet'), actors: ['p1', 'p2'] },
+            { card: card('necronomicon'), actors: ['p1', 'p2'] },
+            { card: card('dynamite'), actors: ['p1'], side: 'left' },
+            { card: card('uups', { type: 'panika' }), panika: true },
+        ]
+        for (const entry of entries) {
+            expect(await soundsBetween({ gameLog: log }, { gameLog: [...log, entry] }), JSON.stringify(entry.card.id)).toEqual(['click.mp3'])
+        }
+    })
+})
+
 describe('Загрузка страницы', () => {
     // Страница загрузилась посреди партии или в лобби после неё: сервер присылает общее состояние и следом личное —
     // с текущими ролями (в лобби роли раскрыты всем). Прежней роли у страницы ещё нет, и её приход — не смена роли.
