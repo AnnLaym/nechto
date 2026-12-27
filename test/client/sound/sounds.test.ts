@@ -214,3 +214,49 @@ describe('Пересадка игроков', () => {
         expect(screen.sounds().slice(heard)).toEqual(['karantin.mp3', 'karantin.mp3'])
     })
 })
+
+describe('Загрузка страницы', () => {
+    // Страница загрузилась посреди партии или в лобби после неё: сервер присылает общее состояние и следом личное —
+    // с текущими ролями (в лобби роли раскрыты всем). Прежней роли у страницы ещё нет, и её приход — не смена роли.
+    const playing = { ...game, phase: 2, currentPlayer: 3 }
+
+    async function loadPage(lobby: boolean, own: object) {
+        const screen = await openScreen('p1')
+        await screen.state(lobby ? { ...game, phase: 0 } : { ...playing })
+        await screen.own(own)
+        return screen
+    }
+
+    it('Нечто обновил страницу посреди партии — «стал Нечто» не звучит', async () => {
+        const screen = await loadPage(false, { nechto: 0 })
+        expect(screen.sounds()).toEqual([])
+    })
+
+    it('заражённый обновил страницу посреди партии — заражение не звучит', async () => {
+        const screen = await loadPage(false, { zarajennie: [0] })
+        expect(screen.sounds()).toEqual([])
+    })
+
+    it('в лобби после партии, где игрок был заражён, — заражение не звучит', async () => {
+        const screen = await loadPage(true, { nechto: 1, zarajennie: [0, 2] })
+        expect(screen.sounds()).toEqual([])
+    })
+
+    it('после загрузки смена роли слышна', async () => {
+        const infected = await loadPage(false, { zarajennie: null })
+        await infected.own({ zarajennie: [0] })
+        expect(infected.sounds()).toEqual(['zarajenie.mp3'])
+
+        const nechto = await loadPage(false, { nechto: 1 })
+        await nechto.own({ nechto: 0 })
+        expect(nechto.sounds()).toEqual(['nechto.mp3'])
+    })
+
+    it('первым пришло личное состояние — роль из него считается прежней', async () => {
+        const screen = await openScreen('p1')
+        await screen.own({ nechto: 1, zarajennie: null })
+        await screen.state({ ...playing })
+        await screen.own({ nechto: 0 })
+        expect(screen.sounds()).toEqual(['nechto.mp3'])
+    })
+})

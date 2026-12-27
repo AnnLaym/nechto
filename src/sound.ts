@@ -107,13 +107,18 @@ export function stopAllSounds() {
 // Роли приходят только личным сообщением, и в нём они сходятся с рассадкой. В общем сообщении место игрока уже новое,
 // а роли ещё прежние: после пересадки выходило, что роль сменилась, — свой звук слышал и Нечто, пересаженный на другое
 // место, и переехавший на прежнее место Нечто или заражённого. Поэтому роль сравнивается только по личным сообщениям:
-// новое — с прошедшим личным. lastPersonal — последнее пришедшее личное состояние.
+// новое — с прошедшим личным. lastPersonal — последнее пришедшее личное состояние; null, пока после загрузки страницы
+// не пришло ни одного.
 let lastPersonal: NechtoState | null = null
 
 // Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
 // personal — after пришло личным сообщением: звуки роли играются только по нему.
 export function playStateSounds(before: NechtoState, after: NechtoState, personal: boolean) {
-    if (!before.inited) return
+    if (!before.inited) {
+        // Состояние, с которого страница начала: нынешняя роль из него станет прежней для следующих сообщений.
+        if (personal) lastPersonal = after
+        return
+    }
 
     // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
     if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
@@ -230,13 +235,18 @@ export function playStateSounds(before: NechtoState, after: NechtoState, persona
     }
 
     if (personal) {
-        const was = lastPersonal ?? before
-        if (after.nechto === after.userSlot && was.nechto !== was.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
-            playSound('nechto')
-        }
+        // Первое личное состояние после загрузки страницы приносит нынешнюю роль — прежней не было, и смена не звучит.
+        // Иначе Нечто и заражённый слышали свой звук после каждой перезагрузки страницы, а в лобби после партии —
+        // и заражённый, открывший страницу.
+        if (lastPersonal) {
+            const was = lastPersonal
+            if (after.nechto === after.userSlot && was.nechto !== was.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
+                playSound('nechto')
+            }
 
-        if (!was.zarajennie?.includes(was.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
-            playSound('zarajenie')
+            if (!was.zarajennie?.includes(was.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
+                playSound('zarajenie')
+            }
         }
 
         lastPersonal = after
