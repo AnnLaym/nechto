@@ -25,8 +25,8 @@
 </template>
 
 <script lang="ts" setup>
-    import { computed, ref, watch } from 'vue'
-    import { avatarUrl, isAwaited, isSharedShow, Slot, useNechtoState } from '../service'
+    import { computed, onUnmounted, ref, watch } from 'vue'
+    import { avatarUrl, commonStates, isAwaited, isSharedShow, Slot, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const UPDATE_INTERVAL = 50
@@ -51,21 +51,35 @@
 
     const timePassed = ref(0)
 
+    // Смещение спрайта идёт от целого круга (868 × 124) до последней красной искры (124), а смещение 0 — снова
+    // целый круг. Поэтому рамка, у которой время вышло, остаётся на последней искре, пока не придёт следующий шаг.
     const timerWidth = computed(() => {
-        const time = state.value.time - timePassed.value
-        const tile = Math.round((FRAME_WIDTH * TOTAL_FRAMES * time) / state.value.fullTimer) * FRAME_WIDTH
-        return tile >= 0 ? tile : 0
+        const full = state.value.fullTimer
+        if (!full) return 0
+        const frames = Math.max(1, Math.round((FRAME_WIDTH * TOTAL_FRAMES * (state.value.time - timePassed.value)) / full))
+        return frames * FRAME_WIDTH
     })
     let interval: number
 
-    watch(state, () => {
+    // Отсчёт начинается с новым общим состоянием — и сразу на месте, появившемся посреди шага: страницу открыли
+    // или перезагрузили, мест за столом стало больше или меньше. Личное состояние время шага не несёт: на нём рамка
+    // назад не отходит.
+    watch(
+        commonStates,
+        () => {
+            window.clearInterval(interval)
+            timePassed.value = 0
+            if (state.value.time) {
+                interval = window.setInterval(() => {
+                    timePassed.value += UPDATE_INTERVAL
+                }, UPDATE_INTERVAL)
+            }
+        },
+        { immediate: true },
+    )
+
+    onUnmounted(() => {
         window.clearInterval(interval)
-        timePassed.value = 0
-        if (state.value.time) {
-            interval = window.setInterval(() => {
-                timePassed.value += UPDATE_INTERVAL
-            }, UPDATE_INTERVAL)
-        }
     })
 </script>
 

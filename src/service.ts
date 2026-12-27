@@ -123,6 +123,9 @@ export interface NechtoState {
 declare const window: ReactAppWindow<NechtoState>
 
 const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
+// Сколько общих состояний пришло с открытия страницы. По каждому рамки таймера начинают отсчёт заново:
+// личное состояние время шага не несёт, и рамка на нём назад не отходит.
+export const commonStates = ref(0)
 let stateMaintained = false
 let nechtoService: ReturnType<typeof createNechtoService> | undefined
 
@@ -282,6 +285,7 @@ function maintainState() {
                 userId: window.gameApp.userId,
                 userSlot: getUserSlot(state),
             }
+            commonStates.value += 1
         })
         window.socket.of(GAME_CHANNEL).on('player-state', (state: NechtoState) => {
             personal = true
