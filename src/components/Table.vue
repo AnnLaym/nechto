@@ -310,7 +310,7 @@
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
     import { getCardName, getButtonLabel } from '../log'
-    import { playerNameAt, useNechtoService, useNechtoState } from '../service'
+    import { isAwaited, isSharedShow, playerNameAt, useNechtoService, useNechtoState } from '../service'
     import Card from './Card.vue'
 
     const service = useNechtoService()
@@ -381,16 +381,10 @@
         if (dynamiteChoice.value) service.throwDynamite(dynamiteChoice.value[side])
     }
 
-    // «Виски» и «Уупс»: руку показывают всем, «ок» нажимает каждый живой, кто ещё не нажал.
+    // «Виски» и «Уупс»: руку показывают всем, «ок» нажимает каждый живой, кроме того, чью руку показали, — кто ещё не нажал.
     // Своё место за столом игрок узнаёт из первого сообщения от сервера: до него кнопки нет.
-    const isSharedShow = computed(
-        () => Boolean(state.value.showAllHand) && (state.value.action === 'viski' || state.value.currentPanika?.id === 'uups'),
-    )
-    const shouldConfirmView = computed(() => {
-        const me = state.value.userSlot ?? null
-        return me !== null && state.value.phase === 2 && isSharedShow.value && !state.value.umerSlots?.includes(me) && !state.value.readyPlayers[me]
-    })
-    // «Ок» закрывает просмотр. На общем показе его нажимает каждый: показ закроется, когда нажмут все живые.
+    const shouldConfirmView = computed(() => isSharedShow(state.value) && isAwaited(state.value, state.value.userSlot))
+    // «Ок» закрывает просмотр. На общем показе его нажимает каждый из остальных: показ закроется, когда нажмут все.
     function okClick() {
         if (shouldConfirmView.value) service.confirmView()
         else service.resolvePassAction()

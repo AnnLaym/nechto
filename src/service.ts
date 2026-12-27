@@ -142,6 +142,22 @@ export function playerNameAt(slot: Slot | null | undefined): string {
     return user === null ? '' : playerName(user)
 }
 
+// Показ руки всем: «Виски», «Уупс».
+export function isSharedShow(state: NechtoState) {
+    return Boolean(state.showAllHand) && (state.action === 'viski' || state.currentPanika?.id === 'uups')
+}
+
+// Ждёт ли партия действия этого игрока на текущем шаге: для него идёт время, на его месте рамка таймера,
+// и только ему звучит сигнал конца таймера. Большинство шагов ждут одного игрока — waitMoveSlot.
+// Где действуют несколько: «Цепная реакция» — каждый живой, кто ещё не выбрал карту; показ всем — каждый живой,
+// кроме того, чью руку показали (он её и так знает), кто ещё не нажал «ок». Зрителя (slot null) партия не ждёт.
+export function isAwaited(state: NechtoState, slot: Slot | null) {
+    if (slot === null || state.phase === 0 || state.umerSlots?.includes(slot)) return false
+    if (state.currentPanika?.id === 'tsepnayaReaksia') return !state.readyPlayers[slot]
+    if (isSharedShow(state)) return slot !== state.currentPlayer && !state.readyPlayers[slot]
+    return state.waitMoveSlot === slot
+}
+
 export function useNechtoService() {
     if (!nechtoService) nechtoService = createNechtoService()
     return nechtoService
@@ -215,7 +231,7 @@ export function createNechtoService() {
         offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
         resolvePassAction: () => socket.emit('resolve-pass-action'),
-        // «Ок» на показ всем: игрок подтвердил, что посмотрел руку.
+        // «Ок» на показ всем: игрок подтвердил, что посмотрел чужую руку.
         confirmView: () => socket.emit('confirm-view'),
         // Сторона броска «Динамита»: через какого соседа бросок летит в цель.
         throwDynamite: (middle: Slot) => socket.emit('throw-dynamite', middle),

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { soundNames } from '../kit/fake-socket'
-import { Screen } from '../kit/screen'
+import { players, Screen } from '../kit/screen'
 import { deckOf, disposeTables, openTable, Table } from './table'
 
 beforeEach(() => {
@@ -69,7 +69,10 @@ describe('Сквозные: карты через экран', () => {
         expect(table.view('p1').phase).toBe(3)
     })
 
-    it('«Виски» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен', async () => {
+    // Игроки, на чьих местах горит рамка таймера: партия ждёт их действия.
+    const awaitedOn = (screen: Screen) => players(4).filter((name) => screen.seatOf(name).find('.timer').exists())
+
+    it('«Виски» через экран: остальные живые нажали «ок» — показ закрылся сразу и начался обмен; у показавшего ни кнопки, ни рамки таймера', async () => {
         const table = await openTable(4, deckOf(['viski', 'topor', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)
         const p1 = table.screens.p1
@@ -82,17 +85,22 @@ describe('Сквозные: карты через экран', () => {
 
         expect(p2.shownIds()).toEqual(p1.handIds())
         expect(table.view('p2').fullTimer).toBe(15000)
+        // ждут остальных: рамка таймера на их местах, на месте показавшего её нет
+        expect(awaitedOn(p1)).toEqual(['p2', 'p3', 'p4'])
         // как и у других просмотров, кнопка «ок» появляется не сразу
         expect(p2.buttons()).not.toContain('ок')
         await table.tick(1100)
         expect(p2.buttons()).toContain('ок')
+        // показавший свою руку ждёт остальных: подтверждать ему нечего
+        expect(p1.buttons()).not.toContain('ок')
 
-        // нажали не все — показ держится, у нажавших кнопки больше нет
-        for (const user of [p1, p2, p3]) {
+        // нажали не все — показ держится; у нажавших кнопки больше нет и рамка таймера ушла
+        for (const user of [p2, p3]) {
             await user.clickButton('ок')
             expect(user.buttons()).not.toContain('ок')
             expect(p4.shownIds()).toHaveLength(4)
         }
+        expect(awaitedOn(p4)).toEqual(['p4'])
         await p4.clickButton('ок')
 
         expect(p4.shownIds()).toEqual([])
@@ -100,7 +108,7 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p2')
     })
 
-    it('«Уупс» через экран: все живые нажали «ок» — показ закрылся сразу и начался обмен; нажавшие помечены галочкой', async () => {
+    it('«Уупс» через экран: остальные живые нажали «ок» — показ закрылся сразу и начался обмен; у показавшего ни кнопки, ни рамки таймера', async () => {
         // p1 берёт «Уупс» семнадцатой картой колоды: шестнадцать уходят в стартовые руки.
         const quiet = ['analiz', 'topor', 'viski', 'strah']
         const table = await openTable(4, deckOf([...quiet, ...quiet, ...quiet, ...quiet, 'uups', 'karantin']))
@@ -109,8 +117,6 @@ describe('Сквозные: карты через экран', () => {
         const p2 = table.screens.p2
         const p3 = table.screens.p3
         const p4 = table.screens.p4
-        // Галочка «нажал ок» на месте игрока.
-        const seen = (screen: Screen, name: string) => screen.seatOf(name).findAll('.seen-mark').length
 
         await p1.clickButton('взять карту')
         expect(table.view('p1').currentPanika.id).toBe('uups')
@@ -119,24 +125,24 @@ describe('Сквозные: карты через экран', () => {
         await table.tick(0)
         expect(p2.shownIds()).toEqual(p1.handIds())
         expect(table.view('p2').fullTimer).toBe(15000)
+        expect(awaitedOn(p2)).toEqual(['p2', 'p3', 'p4'])
         await table.tick(1100)
         expect(p2.buttons()).toContain('ок')
-        expect(seen(p2, 'p1')).toBe(0)
+        // показавший свою руку ждёт остальных: подтверждать ему нечего
+        expect(p1.buttons()).not.toContain('ок')
 
-        // нажали не все — показ держится, у нажавших кнопки больше нет и их места помечены
-        for (const user of [p1, p2, p3]) {
+        // нажали не все — показ держится; у нажавших кнопки больше нет и рамка таймера ушла
+        for (const user of [p2, p3]) {
             await user.clickButton('ок')
             expect(user.buttons()).not.toContain('ок')
             expect(p4.shownIds()).toHaveLength(4)
-            expect(seen(p4, user.user)).toBe(1)
         }
-        expect(seen(p4, 'p4')).toBe(0)
+        expect(awaitedOn(p4)).toEqual(['p4'])
         await p4.clickButton('ок')
 
         expect(p4.shownIds()).toEqual([])
         expect(table.view('p1').phase).toBe(3)
         expect(p4.hint()).toContain('p1 выбирает карту для обмена с p2')
-        for (const name of ['p1', 'p2', 'p3', 'p4']) expect(seen(p4, name), name).toBe(0)
     })
 
     it('Нечто передаёт «Заражение» через экран: значок человека на соседе сменился значком заражённого', async () => {

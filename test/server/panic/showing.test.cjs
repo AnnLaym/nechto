@@ -34,10 +34,12 @@ test('«Уупс»: руку видят все', () => {
     assert.equal(h.common().fullTimer, 15000)
 })
 
-test('«Уупс»: показ закрывается, как только «ок» нажмут все живые, и сразу идёт обмен', () => {
+test('«Уупс»: показ закрывается, как только «ок» нажмут все живые, кроме показавшего, и сразу идёт обмен', () => {
     const h = atPanic('uups', { hands: { p1: ['topor', 'viski', 'analiz', 'mimo'] } })
     h.panic('p1')
-    for (const user of ['p1', 'p2', 'p3']) {
+    // показавшему нечего подтверждать: его «ок» ничего не меняет
+    h.unchanged('p1', 'confirm-view')
+    for (const user of ['p2', 'p3']) {
         h.seen(user)
         assert.equal(h.common().showAllHand.length, 4, user)
         assert.equal(h.common().phase, 2, user)
@@ -71,13 +73,14 @@ test('«Уупс»: подтверждение ждёт только от жив
     delete h.game.state.playerHand[dead]
     h.game.state.umerChelovekom.push(dead)
     h.unchanged('p4', 'confirm-view')
+    // чью руку показали — тоже: он её и так знает
+    h.unchanged('p1', 'confirm-view')
     assert.equal(h.common().showAllHand.length, 4)
     // кто уже нажал, второй раз ничего не меняет
     h.seen('p2')
     h.unchanged('p2', 'confirm-view')
     assert.equal(h.common().showAllHand.length, 4)
-    // выбывшего не ждут: трое живых нажали — показ закрыт
-    h.seen('p1')
+    // выбывшего и показавшего не ждут: двое живых нажали — показ закрыт
     h.seen('p3')
     assert.equal(h.common().phase, 3)
     // показ закрыт — подтверждение больше ничего не делает

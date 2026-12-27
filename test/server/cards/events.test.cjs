@@ -107,9 +107,11 @@ test('«Виски»: руку видят все игроки', () => {
     assert.equal(h.common().fullTimer, 15000)
 })
 
-test('«Виски»: показ закрывается, как только «ок» нажмут все живые, и сразу идёт обмен', () => {
+test('«Виски»: показ закрывается, как только «ок» нажмут все живые, кроме показавшего, и сразу идёт обмен', () => {
     const h = viskiShown()
-    for (const user of ['p1', 'p2', 'p3']) {
+    // показавшему нечего подтверждать: его «ок» ничего не меняет
+    h.unchanged('p1', 'confirm-view')
+    for (const user of ['p2', 'p3']) {
         h.seen(user)
         assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
         assert.equal(h.common().phase, 2)
@@ -120,7 +122,7 @@ test('«Виски»: показ закрывается, как только «�
     assert.equal(h.common().phase, 3)
 })
 
-test('«Виски»: подтверждение ждёт только от живого игрока, один раз и только пока показ открыт', () => {
+test('«Виски»: подтверждение ждёт только от живого игрока, кроме показавшего, один раз и только пока показ открыт', () => {
     const h = atPlay({ hands: { p1: ['viski', 'analiz', 'topor', 'viski'] } })
     // показа нет — команда ничего не делает
     h.unchanged('p1', 'confirm-view')
@@ -130,17 +132,31 @@ test('«Виски»: подтверждение ждёт только от жи
     h.unchanged('s1', 'confirm-view')
     kill(h, 'p4')
     h.unchanged('p4', 'confirm-view')
+    // чью руку показали — тоже: он её и так знает
+    h.unchanged('p1', 'confirm-view')
     // кто уже нажал, второй раз ничего не меняет
     h.seen('p2')
     h.unchanged('p2', 'confirm-view')
     assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
-    // выбывшего не ждут: трое живых нажали — показ закрыт
-    h.seen('p1')
+    // выбывшего и показавшего не ждут: двое живых нажали — показ закрыт
     h.seen('p3')
     assert.equal(h.common().showAllHand, null)
     assert.equal(h.common().phase, 3)
     // показ закрыт — подтверждение больше ничего не делает
     h.unchanged('p1', 'confirm-view')
+})
+
+test('«Виски»: остальные не нажали — показ держится до конца времени, «ок» показавшего его не закрывает', () => {
+    const h = viskiShown()
+    h.seen('p2')
+    h.unchanged('p1', 'confirm-view')
+    // до сигнала конца таймера показ ещё открыт
+    h.tick(11300)
+    assert.deepEqual((h.common().showAllHand ?? []).map(item => item.id), SHOWN_HAND)
+    h.tick(3700)
+    assert.equal(h.common().showAllHand, null)
+    assert.equal(h.common().action, null)
+    assert.equal(h.common().phase, 3)
 })
 
 test('«Виски»: подтверждения собираются заново, готовность с прошлого показа не считается', () => {

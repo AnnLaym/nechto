@@ -1161,6 +1161,10 @@ function init(wsServer, path) {
             const isAllPlayersReady = () => {
                 return Object.keys(room.readyPlayers).length === Object.keys(state.playerHand).length
             }
+            // На показ всем («Виски», «Уупс») ответили все, кого ждали: каждый живой, кроме того, чью руку показали.
+            const isAllViewersReady = () => {
+                return Object.keys(state.playerHand).every(slot => Number(slot) === room.currentPlayer || room.readyPlayers[slot])
+            }
             const shufflePlayerSlots = () => {
                 room.playerSlots = utils.shuffleArray(room.playerSlots)
             }
@@ -1205,7 +1209,7 @@ function init(wsServer, path) {
             }
             const uupsPanika = () => {
                 room.showAllHand = state.playerHand[room.currentPlayer]
-                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время.
                 room.readyPlayers = {}
                 startTimer()
                 broadcast()
@@ -1581,7 +1585,7 @@ function init(wsServer, path) {
                             } else if (card.id === utils.cardsDeck.viski.id) {
                                 room.showAllHand = state.playerHand[room.currentPlayer]
                                 room.action = utils.cardsDeck.viski.id
-                                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                                // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время.
                                 room.readyPlayers = {}
                                 logCard()
                                 discardPlayedCard()
@@ -1735,12 +1739,13 @@ function init(wsServer, path) {
                     }
                 },
                 'confirm-view': (slot) => {
-                    // «Ок» на показ всем («Виски», «Уупс») нажимает каждый живой игрок один раз; последний
-                    // закрывает показ, и обмен начинается, не дожидаясь таймера.
+                    // «Ок» на показ всем («Виски», «Уупс») нажимает каждый живой игрок один раз, кроме того, чью руку
+                    // показали: он её и так знает, его «ок» ничего не меняет. Последний из остальных закрывает показ,
+                    // и обмен начинается, не дожидаясь таймера.
                     const isSharedShow = room.action === utils.cardsDeck.viski.id || room.currentPanika?.id === utils.cardsDeck.uups.id
-                    if (room.phase === 2 && isSharedShow && room.showAllHand && state.playerHand[slot] && !room.readyPlayers[slot]) {
+                    if (room.phase === 2 && isSharedShow && room.showAllHand && slot !== room.currentPlayer && state.playerHand[slot] && !room.readyPlayers[slot]) {
                         room.readyPlayers[slot] = true
-                        if (isAllPlayersReady()) {
+                        if (isAllViewersReady()) {
                             room.showAllHand = null
                             startExchange()
                         } else {
