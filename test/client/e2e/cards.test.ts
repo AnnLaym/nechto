@@ -318,24 +318,19 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.handIds()).toEqual(['analiz', 'topor', 'strah', 'karantin'])
     })
 
-    it('пересадка через экран: игроки поменялись местами и цветами на всех экранах', async () => {
+    it('пересадка через экран: игроки поменялись местами на всех экранах', async () => {
         const table = await openTable(4, deckOf(['menyaemsyaMestami', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'glyadiPoStoronam']))
         await sitDown(table)
         const p1 = table.screens.p1
         const p2 = table.screens.p2
         expect(p1.whereIs('p1')).toBe('top#0')
         expect(p1.whereIs('p2')).toBe('top#1')
-        expect([p1.seatColor('p1'), p1.seatColor('p2')]).toEqual(['var(--slot-color-0)', 'var(--slot-color-1)'])
 
         await p1.clickButton('взять карту')
         await p1.clickHand('menyaemsyaMestami')
         await seatOf(p1, 'p2').trigger('click')
         await p1.clickButton('сыграть')
         expect(p2.hint()).toContain('p2 отказывается или соглашается на смену мест')
-        // до пересадки имя p1 в журнале — цвета места, где он сидел
-        for (const actor of p1.wrapper.findAll('.log .actor').filter((item) => item.text() === 'p1')) {
-            expect(actor.attributes('style')).toBe('color: var(--slot-color-0);')
-        }
         await p2.clickButton('пас')
 
         for (const user of Object.keys(table.screens)) {
@@ -344,19 +339,54 @@ describe('Сквозные: карты через экран', () => {
         }
         expect(table.game.room.playerSlots.slice(0, 2)).toEqual(['p2', 'p1'])
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
-        // Цвет — свойство места: игроки поменялись местами и цветами на всех экранах, имена в журнале — тоже.
+    })
+
+    it('пересадка через экран: цвет остаётся у игрока; когда он встаёт, его стул и подсказка зовут его цветом', async () => {
+        const table = await openTable(4, deckOf(['menyaemsyaMestami', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'glyadiPoStoronam']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const named = (screen: Screen, name: string) => screen.wrapper.findAll('.log .actor').filter((actor) => actor.text() === name)
+        const colors = (screen: Screen) => [screen.seatColor('p1'), screen.seatColor('p2')]
+        // p1 — розовый, p2 — красный: цвет игрока на партию — место, где он начал
+        for (const user of Object.keys(table.screens)) expect(colors(table.screens[user]), user).toEqual(['var(--slot-color-0)', 'var(--slot-color-1)'])
+
+        await p1.clickButton('взять карту')
+        await p1.clickHand('menyaemsyaMestami')
+        await seatOf(p1, 'p2').trigger('click')
+        await p1.clickButton('сыграть')
+        await p2.clickButton('пас')
+        // p1 переехал на красное место, p2 — на розовое: стулья и имена в журнале остались цвета игроков
+        expect(table.view('p1').slotColors.slice(0, 2)).toEqual([1, 0])
         for (const user of Object.keys(table.screens)) {
             const screen = table.screens[user]
-            expect([screen.seatColor('p1'), screen.seatColor('p2')], user).toEqual(['var(--slot-color-1)', 'var(--slot-color-0)'])
-            for (const [name, slot] of [
-                ['p1', 1],
-                ['p2', 0],
+            expect(colors(screen), user).toEqual(['var(--slot-color-0)', 'var(--slot-color-1)'])
+            for (const [name, color] of [
+                ['p1', 0],
+                ['p2', 1],
             ]) {
-                const named = screen.wrapper.findAll('.log .actor').filter((actor) => actor.text() === name)
-                expect(named.length, user).toBeGreaterThan(0)
-                for (const actor of named) expect(actor.attributes('style'), `${user}: ${name}`).toBe(`color: var(--slot-color-${slot});`)
+                const actors = named(screen, name)
+                expect(actors.length, user).toBeGreaterThan(0)
+                for (const actor of actors) expect(actor.attributes('style'), `${user}: ${name}`).toBe(`color: var(--slot-color-${color});`)
             }
         }
+
+        // хост снял замок мест, и p1 встал в зрители через экран: партия продолжает ходить по его месту
+        await p1.clickIcon('lock_outline')
+        await p1.wrapper.get('.spectators-list').trigger('click')
+        expect(table.view('p2').playerSlots[1]).toBe(null)
+        // его пустой стул на красном месте остался розовым — и кнопка «сесть» на нём, и имя в журнале
+        expect(p2.seatAt('top#1').text()).toContain('сесть')
+        expect(p2.seatColorAt('top#1')).toBe('var(--slot-color-0)')
+        for (const actor of named(p2, 'p1')) expect(actor.attributes('style')).toBe('color: var(--slot-color-0);')
+        // подсказка зовёт пустое место розовым — цветом игрока, а не красным — цветом самого места
+        expect(p2.hint()).toBe('Розовый выбирает карту для обмена с p3')
+
+        // партия прервана: в лобби каждый стул снова цвета своей позиции
+        table.act('p1', 'abort-game')
+        await table.tick(0)
+        expect(table.view('p2').phase).toBe(0)
+        expect([p2.seatColor('p2'), p2.seatColor('p3'), p2.seatColor('p4')]).toEqual([0, 2, 3].map((slot) => `var(--slot-color-${slot})`))
     })
 
     it('пересадка Нечто, стоящего в карантине: «стал Нечто» не звучит заново, карантин — только настоящим шагом', async () => {

@@ -17,8 +17,8 @@
                 state.currentPanika?.id === 'razDva' && state.currentPlayer === state.userSlot && state.phase === 2
                 ? state.normThirdPlayers.includes(slot) : false,
         }"
-        :data-slot-color="slot"
-        :style="{ '--slot-color': `var(--slot-color-${slot})` }"
+        :data-slot-color="colorSlot"
+        :style="{ '--slot-color': `var(--slot-color-${colorSlot})` }"
         @click="slotClick(slot)">
         <div v-if="state.currentPlayer === slot" class="turn-marker" />
         <div class="label-holder">
@@ -67,8 +67,9 @@
 </template>
 
 <script lang="ts" setup>
+    import { computed } from 'vue'
     import { getButtonLabel } from '../log'
-    import { playerName, playerNameAt, Slot, useNechtoService, useNechtoState, User } from '../service'
+    import { playerName, playerNameAt, Slot, slotColorAt, useNechtoService, useNechtoState, User } from '../service'
     import PlayerAvatar from './PlayerAvatar.vue'
 
     const service = useNechtoService()
@@ -122,13 +123,14 @@
         )
     }
 
-    defineProps<{
+    const props = defineProps<{
         slot: Slot
         position: 'left' | 'right' | 'top' | 'bottom'
     }>()
 
-    // Цвет — свойство места, а не игрока: кто на нём сидит, тот и «розовый», после пересадки игроки меняются
-    // цветами. Так же красит имя в журнале LogActor, поэтому стул, подсказка и журнал всегда сходятся.
+    // Цвет места — цвет сидящего на нём игрока: после пересадки стул остаётся его цвета. Пустое место в партии хранит
+    // цвет игрока, который с него встал (slotColorAt).
+    const colorSlot = computed(() => slotColorAt(props.slot))
 </script>
 
 <style scoped>

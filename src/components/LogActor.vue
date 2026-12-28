@@ -4,15 +4,14 @@
 
 <script lang="ts" setup>
     import { computed } from 'vue'
-    import { playerName, useNechtoState, User } from '../service'
+    import { playerName, playerColorSlot, User } from '../service'
 
     const props = defineProps<{
         user?: User
     }>()
-    const state = useNechtoState()
-    // Цвет имени — цвет места, где игрок сидит сейчас, тот же, что у его плашки за столом: после пересадки имя
-    // в журнале берёт цвет нового места. Кто встал из-за стола, остаётся без цвета.
-    const slot = computed(() => state.value.playerSlots.indexOf(props.user ?? ''))
+    // Цвет имени — цвет игрока, как у его плашки за столом (playerColorSlot): после пересадки и после того, как игрок
+    // встал из-за стола, имя остаётся своего цвета. Пока партия не началась, имя берёт цвет места, где сидит сейчас.
+    const slot = computed(() => playerColorSlot(props.user ?? ''))
 </script>
 
 <style scoped>

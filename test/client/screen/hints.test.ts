@@ -141,6 +141,28 @@ describe('Подсказка: пустое место в партии', () => {
         expect(screen.hint()).toBe('кекс должен сыграть или сбросить карту')
     })
 
+    it('игрок пересел и встал: пустое место зовётся его цветом, а не цветом самого места', async () => {
+        const screen = await openScreen()
+        // p3 начал партию на коричневом месте 2 и пересел на розовое место 0, где встал из-за стола: цвет места уехал
+        // вместе с ним, и пустое место остаётся коричневым
+        const movedSeat = {
+            ...emptySeat,
+            playerSlots: [null, 'p2', 'p1', 'p4', ...Array(8).fill(null)],
+            startSlotColor: { p1: 0, p2: 1, p3: 2, p4: 3 },
+            slotColors: [2, 1, 0, 3],
+        }
+        await screen.state({ ...movedSeat, phase: 1, currentPlayer: 0 })
+        expect(screen.hint()).toBe('Коричневый должен взять карту')
+        await screen.state({ phase: 3, currentPlayer: 1, target: 0 })
+        expect(screen.hint()).toBe('p2 выбирает карту для обмена с Коричневым')
+        await screen.state({ isObmenReady: true })
+        expect(screen.hint()).toBe('Коричневый выбирает карту для обмена с p2')
+        await screen.state({ phase: 2, currentPlayer: 1, target: 0, action: 'analiz', isObmenReady: false })
+        expect(screen.hint()).toBe('p2 смотрит карты Коричневого')
+        // место нарисовано тем же цветом; розовым оно было бы только цветом самого места
+        expect(screen.seatColorAt('top#0')).toBe('var(--slot-color-2)')
+    })
+
     it('цель на пустом месте: чьи карты смотрят — в родительном падеже, согласие на смерть — в именительном', async () => {
         const screen = await openScreen()
         await screen.state({ ...emptySeat, phase: 2, currentPlayer: 0, target: 2, action: 'analiz' })

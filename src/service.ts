@@ -108,6 +108,11 @@ export interface NechtoState {
     currentCardPanik: Card | null
     fullTimer: number
     waitMoveSlot: Slot | null
+    // Цвет игрока на партию — место, где он начал: после пересадки плашка и имя в журнале остаются своего цвета.
+    startSlotColor: Record<User, Slot>
+    // Цвет каждого места в партии — по номеру места: на старте свой, после пересадки — цвет игрока, который на него
+    // пересел. Пустое место хранит цвет игрока, который с него встал. В лобби пусто. В состоянии старого сервера нет.
+    slotColors?: Slot[]
     playerAvatars: Record<User, string>
     winner: string | null
     normSosed: Slot[]
@@ -142,12 +147,26 @@ export function playerName(user: User | undefined): string {
     return (user !== undefined && nechtoState.value.playerNames[user]) || ''
 }
 
-// Имя, которым экран зовёт место за столом: ник сидящего на нём игрока, а пустое место — цвет стула. Игрок может встать
-// из-за стола посреди партии, а партия продолжает ходить по его месту, и подсказка должна говорить, чей ход.
+// Цвет места — каким цветом покрашен стул и каким цветом экран зовёт пустое место (PlayerSeat, подсказки). В партии это
+// цвет игрока — места, где он начал партию: после пересадки цвет уезжает вместе с ним, а вставший оставляет свой цвет
+// на стуле, ведь партия продолжает ходить по его месту. В лобби у места свой цвет.
+export function slotColorAt(slot: Slot): Slot {
+    const seated = nechtoState.value.playerSlots[slot]
+    return (seated !== null ? nechtoState.value.startSlotColor[seated] : undefined) ?? nechtoState.value.slotColors?.[slot] ?? slot
+}
+
+// Цвет игрока — как у его плашки за столом. Вставший из-за стола остаётся своего цвета до конца партии.
+export function playerColorSlot(user: User): number {
+    const seat = nechtoState.value.playerSlots.indexOf(user)
+    return seat >= 0 ? slotColorAt(seat) : nechtoState.value.startSlotColor[user] ?? -1
+}
+
+// Имя, которым экран зовёт место за столом: ник сидящего на нём игрока, а пустое место — цвет стула (slotColorAt). Игрок
+// может встать из-за стола посреди партии, а партия продолжает ходить по его месту, и подсказка должна говорить, чей ход.
 export function playerNameAt(slot: Slot | null | undefined, form: NameForm = 'nom'): string {
     if (slot === null || slot === undefined) return ''
     const user = nechtoState.value.playerSlots[slot]
-    return user === null || user === undefined ? getSeatColorName(slot, form) : playerName(user)
+    return user === null || user === undefined ? getSeatColorName(slotColorAt(slot), form) : playerName(user)
 }
 
 // Показ руки всем: «Виски», «Уупс».

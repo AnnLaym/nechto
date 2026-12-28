@@ -81,6 +81,10 @@ function init(wsServer, path) {
                 currentPanika: null,
                 fullTimer: 0,
                 waitMoveSlot: null,
+                startSlotColor: {},
+                // Цвет каждого места в партии — номер цвета по номеру места: на старте свой, после пересадки — цвет игрока,
+                // который на него пересел. Стул остаётся этого цвета и после того, как игрок с него встал: партия ходит по месту.
+                slotColors: [],
                 playerAvatars: {},
                 normSosed: null,
                 normPlayer: null,
@@ -258,6 +262,11 @@ function init(wsServer, path) {
                             delete state.playerHand[slot]
                         }
                     })
+                    // Цвет игрока на партию — место, где он начал: после пересадки плашка и имя в журнале остаются своего цвета.
+                    room.playerSlots.forEach((player, slot) => {
+                        room.startSlotColor[player] = slot
+                    })
+                    room.slotColors = room.playerSlots.map((_, slot) => slot)
                     if (settings.testMode === true) {
                         // Партия отмечена в журнале; первым ходит игрок тестового режима, вошедший раньше других.
                         room.gameLog.push({ action: 'test-mode' })
@@ -309,6 +318,11 @@ function init(wsServer, path) {
                 room.vremyaPriznaniySlot = null
                 room.isObmenReady = false
                 state.uporstvoCards = []
+                // Цвета нужны только партии: после пересадки плашка остаётся своего цвета, а пустой стул — цвета вставшего.
+                // В лобби место красит его позиция. Без сброса стулья после партии стоят с цветами её старта, и пересадка
+                // в лобби цвет плашки не меняет.
+                room.startSlotColor = {}
+                room.slotColors = []
                 if (hasNechto && nechtoKilled) {
                     room.winner = 'ebanati'
                 } else if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {
@@ -1039,6 +1053,11 @@ function init(wsServer, path) {
                 room.playerSlots[slot2] = firstPlayer
                 state.playerHand[slot1] = secondHand
                 state.playerHand[slot2] = firstHand
+                // Цвет места едет вместе с игроком: на новом месте стул остаётся его цвета.
+                const firstColor = room.slotColors[slot1]
+                const secondColor = room.slotColors[slot2]
+                room.slotColors[slot1] = secondColor
+                room.slotColors[slot2] = firstColor
                 refreshWaitMoveSlot()
             }
             // Верхняя карта колоды; если колода пуста, в неё перетасовывается сброс.
