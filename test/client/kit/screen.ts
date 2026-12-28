@@ -50,7 +50,6 @@ export function roomState(overrides: object = {}) {
         isNextCardPanika: null,
         isPrevCardPanika: null,
         waitMoveSlot: null,
-        startSlotColor: {},
         playerAvatars: {},
         normSosed: [],
         normPlayer: [],

@@ -318,19 +318,24 @@ describe('Сквозные: карты через экран', () => {
         expect(p1.handIds()).toEqual(['analiz', 'topor', 'strah', 'karantin'])
     })
 
-    it('пересадка через экран: игроки поменялись местами на всех экранах', async () => {
+    it('пересадка через экран: игроки поменялись местами и цветами на всех экранах', async () => {
         const table = await openTable(4, deckOf(['menyaemsyaMestami', 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'glyadiPoStoronam']))
         await sitDown(table)
         const p1 = table.screens.p1
         const p2 = table.screens.p2
         expect(p1.whereIs('p1')).toBe('top#0')
         expect(p1.whereIs('p2')).toBe('top#1')
+        expect([p1.seatColor('p1'), p1.seatColor('p2')]).toEqual(['var(--slot-color-0)', 'var(--slot-color-1)'])
 
         await p1.clickButton('взять карту')
         await p1.clickHand('menyaemsyaMestami')
         await seatOf(p1, 'p2').trigger('click')
         await p1.clickButton('сыграть')
         expect(p2.hint()).toContain('p2 отказывается или соглашается на смену мест')
+        // до пересадки имя p1 в журнале — цвета места, где он сидел
+        for (const actor of p1.wrapper.findAll('.log .actor').filter((item) => item.text() === 'p1')) {
+            expect(actor.attributes('style')).toBe('color: var(--slot-color-0);')
+        }
         await p2.clickButton('пас')
 
         for (const user of Object.keys(table.screens)) {
@@ -339,6 +344,19 @@ describe('Сквозные: карты через экран', () => {
         }
         expect(table.game.room.playerSlots.slice(0, 2)).toEqual(['p2', 'p1'])
         expect(p1.hint()).toContain('p1 выбирает карту для обмена с p3')
+        // Цвет — свойство места: игроки поменялись местами и цветами на всех экранах, имена в журнале — тоже.
+        for (const user of Object.keys(table.screens)) {
+            const screen = table.screens[user]
+            expect([screen.seatColor('p1'), screen.seatColor('p2')], user).toEqual(['var(--slot-color-1)', 'var(--slot-color-0)'])
+            for (const [name, slot] of [
+                ['p1', 1],
+                ['p2', 0],
+            ]) {
+                const named = screen.wrapper.findAll('.log .actor').filter((actor) => actor.text() === name)
+                expect(named.length, user).toBeGreaterThan(0)
+                for (const actor of named) expect(actor.attributes('style'), `${user}: ${name}`).toBe(`color: var(--slot-color-${slot});`)
+            }
+        }
     })
 
     it('пересадка Нечто, стоящего в карантине: «стал Нечто» не звучит заново, карантин — только настоящим шагом', async () => {

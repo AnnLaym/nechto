@@ -199,7 +199,6 @@ test('«Меняемся местами!»: игроки поменялись м
     assert.equal(h.slot('p2'), 0)
     assert.deepEqual(h.hand('p1'), ['topor', 'viski', 'analiz', 'podozrenie'])
     assert.equal(h.isNechto('p1'), true)
-    assert.equal(h.common().startSlotColor.p1, 0)
     assert.equal(h.common().phase, 3)
     assert.equal(current(h), 'p1')
     assert.equal(target(h), 'p3')

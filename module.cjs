@@ -81,7 +81,6 @@ function init(wsServer, path) {
                 currentPanika: null,
                 fullTimer: 0,
                 waitMoveSlot: null,
-                startSlotColor: {},
                 playerAvatars: {},
                 normSosed: null,
                 normPlayer: null,
@@ -259,9 +258,6 @@ function init(wsServer, path) {
                             delete state.playerHand[slot]
                         }
                     })
-                    room.playerSlots.forEach((player, slot) => {
-                        room.startSlotColor[player] = slot
-                    })
                     if (settings.testMode === true) {
                         // Партия отмечена в журнале; первым ходит игрок тестового режима, вошедший раньше других.
                         room.gameLog.push({ action: 'test-mode' })
@@ -313,9 +309,6 @@ function init(wsServer, path) {
                 room.vremyaPriznaniySlot = null
                 room.isObmenReady = false
                 state.uporstvoCards = []
-                // Цвет игрока — место, где он начал партию, — нужен только партии: после пересадки плашка остаётся своего
-                // цвета. В лобби место красит его позиция. Без сброса стулья после партии стоят с цветами её старта.
-                room.startSlotColor = {}
                 if (hasNechto && nechtoKilled) {
                     room.winner = 'ebanati'
                 } else if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {

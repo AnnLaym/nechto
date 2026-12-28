@@ -108,7 +108,6 @@ export interface NechtoState {
     currentCardPanik: Card | null
     fullTimer: number
     waitMoveSlot: Slot | null
-    startSlotColor: Record<User, Slot>
     playerAvatars: Record<User, string>
     winner: string | null
     normSosed: Slot[]
