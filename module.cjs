@@ -478,10 +478,10 @@ function init(wsServer, path) {
                     return
                 }
                 const slot = room.playerSlots.indexOf(user)
-                // Пока идёт обмен с игроком, отметки о полученной карте у него нет: карту для обмена он выбирает заново,
-                // а подсветка прежней выглядела бы как уже сделанный выбор. Сама отметка в партии остаётся — по ней
-                // считается номер следующего обмена.
-                const choosesForExchange = room.phase === 3 && [room.currentPlayer, room.target].includes(slot)
+                // Пока игроку пришло время выбрать карту руки, отметки о полученной у него нет: подсветка прежней
+                // выглядела бы как уже сделанный выбор.
+                const received = state.receivedCard[slot]
+                const ownReceivedCard = choosesHandCard(slot) || received?.cleared ? null : received ?? null
                 // Тестовый режим: игрок с «test» в нике видит все роли.
                 if (settings.testMode === true && testUserId.includes(user)) {
                     userRegistry.send(user, 'player-state', {
@@ -491,7 +491,7 @@ function init(wsServer, path) {
                         chelovek: isChelovek(slot) ? slot : null,
                         cards: state.playerHand[slot],
                         chekCards: state.showCard[slot] ?? null,
-                        receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
+                        receivedCard: ownReceivedCard,
                     })
                     return
                 }
@@ -509,12 +509,13 @@ function init(wsServer, path) {
                     chelovek: isChelovek(slot) ? slot : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
-                    receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
+                    receivedCard: ownReceivedCard,
                 })
             }
             const sendPersonalStates = () => [...room.onlinePlayers].forEach(user => sendPersonalState(user))
             // Рассылает всем общее состояние, а каждому игроку — его личное.
             const broadcast = () => {
+                dismissReceivedCards()
                 sendCommonState()
                 sendPersonalStates()
             }
@@ -540,6 +541,35 @@ function init(wsServer, path) {
                     }
                 } else {
                     endRound()
+                }
+            }
+            // Этому игроку пришло время выбрать карту руки для стола: обмен, «Соблазн» или ход внутри «Паники».
+            const choosesHandCard = (slot) => {
+                // Обмен идёт, только когда цель назначена: в конце раунда состояние уходит на экран ещё с фазой обмена,
+                // но уже без цели и с новым ходящим.
+                if (room.phase === 3) return room.target !== null && [room.currentPlayer, room.target].includes(slot)
+                if (room.phase !== 2) return false
+                // На показе всем выбирают не карту, а смотрят.
+                if (room.showAllHand) return false
+                const panika = room.currentPanika?.id
+                if (panika) {
+                    if (panika === utils.cardsDeck.tsepnayaReaksia.id) return !room.readyPlayers[slot]
+                    if (panika === utils.cardsDeck.davaiDrujit.id) return slot === (room.isObmenReady ? room.target : room.currentPlayer)
+                    if (panika === utils.cardsDeck.vremyaPriznaniy.id) return slot === room.vremyaPriznaniySlot
+                    return [utils.cardsDeck.svidanieVSlepuyu.id, utils.cardsDeck.zabivchivost.id].includes(panika)
+                        && slot === room.currentPlayer
+                }
+                // «Соблазн»: ходящий предлагает свою карту, цель отвечает своей — тот же обмен.
+                return room.action === utils.cardsDeck.soblazn.id && slot === (room.isObmenReady ? room.target : room.currentPlayer)
+            }
+            // Отметка полученной карты гаснет навсегда, как только её владельцу пришло время выбрать карту руки:
+            // подсветка прежней выглядела бы как уже сделанный выбор, а после шага возвращаться ей нечем — руку могли
+            // и поменять («Забывчивость», «Свидание вслепую», «Цепная реакция»), и место в отметке стало бы чужим.
+            // Обычного хода и защиты картой здесь нет: перед ходом игрок берёт карту из колоды, рука меняется,
+            // и экран гасит подсветку сам; на защите картой её можно и не играть — отметка остаётся.
+            const dismissReceivedCards = () => {
+                for (const slot of Object.keys(state.receivedCard)) {
+                    if (choosesHandCard(Number(slot))) state.receivedCard[slot].cleared = true
                 }
             }
             // Полученная в обмене карта торчит на экране того, кто её получил, как будто на неё нажали, — выбранной

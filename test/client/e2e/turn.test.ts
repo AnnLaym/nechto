@@ -163,6 +163,36 @@ describe('Сквозные: ход через экран', () => {
         expect(p1.raisedCards()).toEqual([])
     })
 
+    it('торчащая карта гаснет сама, когда её владельцу пришло время выбрать карту в «Панике»: «Цепная реакция»', async () => {
+        // p2 берёт «Цепную реакцию» восемнадцатой картой колоды: шестнадцать уходят в стартовые руки, семнадцатую берёт p1.
+        const hands = ['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']
+        const table = await openTable(4, deckOf([...hands, ...hands, 'analiz', 'tsepnayaReaksia']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        // обмен p1 с p2: у обоих полученные карты торчат
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('strah')
+        await p2.clickButton('положить карту на обмен')
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p2.raisedCards()).toEqual([0])
+
+        // ход p2: он вытянул «Панику», и она началась сразу; руки не менялись, а подсветка уже погасла — выбирать теперь всем
+        await p2.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('tsepnayaReaksia')
+        expect(p1.raisedCards()).toEqual([])
+        expect(p2.raisedCards()).toEqual([])
+        // p1 выбирает карту для передачи — торчит только его выбор
+        await p1.clickCard(1)
+        expect(p1.raisedCards()).toEqual([1])
+        await p1.clickButton('сыграть панику')
+        expect(table.game.state.tsepnayaReaksiaObmenKard[0]).toBe(1)
+    }, 60000)
+
     it('клик по недопустимой цели ничего не меняет: команду отклоняет сервер', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz']))
         await sitDown(table)
