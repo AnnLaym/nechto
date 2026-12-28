@@ -177,6 +177,40 @@ describe('Сквозные: ход через экран', () => {
         expect(p1.handIds()).toContain('ognemet')
     })
 
+    it('игрок встал из-за стола посреди партии: пустое место в подсказке зовётся цветом стула, а когда он сядет — его ником', async () => {
+        const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        // хост снял замок мест, и p2 встал в зрители через экран: его рука осталась на месте, партия ходит по нему дальше
+        await p1.clickIcon('lock_outline')
+        await p2.wrapper.get('.spectators-list').trigger('click')
+        expect(p2.sent('spectators-join')).toEqual([[]])
+        expect(table.view('p1').playerSlots[1]).toBe(null)
+
+        // обмен идёт с пустым местом: подсказка зовёт его цветом второго места
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toBe('p1 выбирает карту для обмена с Красным')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        // за пустое место карту на обмен положил сервер по таймеру, и ход перешёл к этому месту
+        await table.tick(35000)
+        expect(table.view('p1').phase).toBe(1)
+        expect(table.view('p1').currentPlayer).toBe(1)
+        expect(p1.hint()).toBe('Красный должен взять карту')
+        expect(table.screens.p4.hint()).toBe('Красный должен взять карту')
+        // на экране p2 его прежнее место — кнопка «сесть» цветом этого места; p2 садится обратно через экран
+        const seat = p2.freeSeat()
+        expect(seat.attributes('data-slot-color')).toBe('1')
+        const joins = p2.sent('players-join').length
+        await seat.find('.join-seat').trigger('click')
+        expect(p2.sent('players-join').slice(joins)).toEqual([[1]])
+        expect(p1.hint()).toBe('p2 должен взять карту')
+    }, 60000)
+
     it('ход, который никто не сделал, за игроков доигрывает таймер', async () => {
         const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
         await sitDown(table)

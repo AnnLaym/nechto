@@ -1,4 +1,4 @@
-import { CardId, userLang } from './service'
+import { CardId, NameForm, userLang, UserLang } from './service'
 
 export function getCardName(cardId: CardId) {
     return cardTexts[cardId]?.title[userLang.value] ?? cardId
@@ -20,6 +20,13 @@ export function getActionLog(action: keyof typeof actionTexts, count?: number) {
 export function getHintText(podskazka: keyof typeof hintTexts) {
     return hintTexts[podskazka]?.log[userLang.value] ?? podskazka
 }
+// Название цвета места за столом — тем же цветом подсказка зовёт пустое место в партии.
+export function getSeatColorName(slot: number, form: NameForm = 'nom'): string {
+    const color = seatColors[slot]
+    if (color === undefined) return ''
+    // Английскому склонение не нужно: формы, которых в словаре нет, берутся из названия.
+    return color[form][userLang.value] ?? color.nom[userLang.value] ?? ''
+}
 
 type PartialRecord<K extends keyof any, T> = {
     [P in K]?: T
@@ -34,6 +41,13 @@ interface ActionMetaData {
 }
 interface ButtonMetaData {
     title: PartialRecord<any, any>
+}
+// Цвет места в трёх формах: именительный — кто ходит, родительный — «карты» кого, творительный — «обмена с» кем.
+// Ник не склоняется, поэтому формы нужны только пустому месту, которое подсказка зовёт цветом стула.
+interface SeatColorMetaData {
+    nom: Record<UserLang, string>
+    gen: PartialRecord<UserLang, string>
+    ins: PartialRecord<UserLang, string>
 }
 const cardTexts: PartialRecord<CardId, CardMetaData> = {
     ognemet: {
@@ -1260,3 +1274,18 @@ const hintTexts: Record<string, ActionMetaData> = {
         },
     },
 }
+// Названия цветов мест — палитра `--slot-color-0…11` из `src/styles/theme.css`, по номеру места.
+const seatColors: SeatColorMetaData[] = [
+    { nom: { ru: 'Розовый', ua: 'Рожевий', en: 'Pink' }, gen: { ru: 'Розового', ua: 'Рожевого' }, ins: { ru: 'Розовым', ua: 'Рожевим' } },
+    { nom: { ru: 'Красный', ua: 'Червоний', en: 'Red' }, gen: { ru: 'Красного', ua: 'Червоного' }, ins: { ru: 'Красным', ua: 'Червоним' } },
+    { nom: { ru: 'Коричневый', ua: 'Коричневий', en: 'Brown' }, gen: { ru: 'Коричневого', ua: 'Коричневого' }, ins: { ru: 'Коричневым', ua: 'Коричневим' } },
+    { nom: { ru: 'Оранжевый', ua: 'Помаранчевий', en: 'Orange' }, gen: { ru: 'Оранжевого', ua: 'Помаранчевого' }, ins: { ru: 'Оранжевым', ua: 'Помаранчевим' } },
+    { nom: { ru: 'Жёлтый', ua: 'Жовтий', en: 'Yellow' }, gen: { ru: 'Жёлтого', ua: 'Жовтого' }, ins: { ru: 'Жёлтым', ua: 'Жовтим' } },
+    { nom: { ru: 'Зелёный', ua: 'Зелений', en: 'Green' }, gen: { ru: 'Зелёного', ua: 'Зеленого' }, ins: { ru: 'Зелёным', ua: 'Зеленим' } },
+    { nom: { ru: 'Тёмно-зелёный', ua: 'Темно-зелений', en: 'Dark green' }, gen: { ru: 'Тёмно-зелёного', ua: 'Темно-зеленого' }, ins: { ru: 'Тёмно-зелёным', ua: 'Темно-зеленим' } },
+    { nom: { ru: 'Бирюзовый', ua: 'Бірюзовий', en: 'Teal' }, gen: { ru: 'Бирюзового', ua: 'Бірюзового' }, ins: { ru: 'Бирюзовым', ua: 'Бірюзовим' } },
+    { nom: { ru: 'Серый', ua: 'Сірий', en: 'Grey' }, gen: { ru: 'Серого', ua: 'Сірого' }, ins: { ru: 'Серым', ua: 'Сірим' } },
+    { nom: { ru: 'Голубой', ua: 'Блакитний', en: 'Light blue' }, gen: { ru: 'Голубого', ua: 'Блакитного' }, ins: { ru: 'Голубым', ua: 'Блакитним' } },
+    { nom: { ru: 'Синий', ua: 'Синій', en: 'Blue' }, gen: { ru: 'Синего', ua: 'Синього' }, ins: { ru: 'Синим', ua: 'Синім' } },
+    { nom: { ru: 'Фиолетовый', ua: 'Фіолетовий', en: 'Purple' }, gen: { ru: 'Фиолетового', ua: 'Фіолетового' }, ins: { ru: 'Фиолетовым', ua: 'Фіолетовим' } },
+]

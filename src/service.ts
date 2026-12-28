@@ -1,5 +1,6 @@
 import { Ref, ref, watch } from 'vue'
 import { ReactAppWindow } from './react-common'
+import { getSeatColorName } from './log'
 import { playStateSounds, stopAllSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
@@ -8,6 +9,9 @@ const DEFAULT_AVATAR = '/nechto/img/defaultAvatar.png'
 export type User = string
 export type Slot = number
 export type CardId = string
+// Форма, в которой экран зовёт место за столом: именительный — кто ходит, родительный — «карты» кого,
+// творительный — «обмена с» кем. Ник не склоняется, поэтому форма важна только пустому месту.
+export type NameForm = 'nom' | 'gen' | 'ins'
 
 export interface Card {
     type: 'card' | 'panika'
@@ -139,10 +143,12 @@ export function playerName(user: User | undefined): string {
     return (user !== undefined && nechtoState.value.playerNames[user]) || ''
 }
 
-// Имя игрока, который занимает место за столом.
-export function playerNameAt(slot: Slot | null | undefined): string {
-    const user = slot === null || slot === undefined ? null : nechtoState.value.playerSlots[slot]
-    return user === null ? '' : playerName(user)
+// Имя, которым экран зовёт место за столом: ник сидящего на нём игрока, а пустое место — цвет стула. Игрок может встать
+// из-за стола посреди партии, а партия продолжает ходить по его месту, и подсказка должна говорить, чей ход.
+export function playerNameAt(slot: Slot | null | undefined, form: NameForm = 'nom'): string {
+    if (slot === null || slot === undefined) return ''
+    const user = nechtoState.value.playerSlots[slot]
+    return user === null || user === undefined ? getSeatColorName(slot, form) : playerName(user)
 }
 
 // Показ руки всем: «Виски», «Уупс».

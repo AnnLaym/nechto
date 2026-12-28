@@ -255,10 +255,10 @@
                         {{ getButtonLabel('cards') }}
                     </span>
                     <span v-if="state.currentPanika?.id === 'tolkoMejduNami' || state.action === 'podozrenie' || state.action === 'analiz' || state.action === 'lovecraft'">
-                        {{ playerNameAt(state.target) }}
+                        {{ playerNameAt(state.target, 'gen') }}
                     </span>
                     <span v-else-if="state.currentPanika?.id !== 'tolkoMejduNami'">
-                        {{ playerNameAt(state.currentPlayer) }}
+                        {{ playerNameAt(state.currentPlayer, 'gen') }}
                     </span>
                 </div>
                 <div v-if="state.chekCards?.length" class="shown-row">
@@ -275,8 +275,8 @@
                     <span v-if="state.showAllHand?.length !== undefined">
                         {{
                             state.currentPanika?.id === 'vremyaPriznaniy'
-                                ? playerNameAt(state.vremyaPriznaniySlot)
-                                : playerNameAt(state.currentPlayer)
+                                ? playerNameAt(state.vremyaPriznaniySlot, 'gen')
+                                : playerNameAt(state.currentPlayer, 'gen')
                         }}
                     </span>
                 </div>
