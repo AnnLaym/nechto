@@ -178,6 +178,15 @@ describe('Тексты цветов мест', () => {
         }
     })
 
+    it('два зелёных места различаются: светлое — салатовый, тёмное — зелёный', () => {
+        userLang.value = 'ru'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Салатовый', 'Зелёный'])
+        userLang.value = 'ua'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Салатовий', 'Зелений'])
+        userLang.value = 'en'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Light green', 'Green'])
+    })
+
     it('за пределами палитры места нет: пустая строка', () => {
         for (const language of LANGUAGES) {
             userLang.value = language
