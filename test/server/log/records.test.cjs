@@ -22,6 +22,10 @@ const putOnExchange = { act: 'start-obmenivatsa', actors: 0 }
 const exchangeAnswered = { act: 'resolve-obmenivatsa', actors: 0 }
 // Умер в записи о смерти.
 const died = (user) => ({ smetKrinj: 'smetKrinj', actors: [user] })
+// Запись о новом ходе, когда место пустое: игрок встал из-за стола, а его место ходит — журнал зовёт его цветом стула.
+const vacantTurn = (color) => ({ action: 'start-round', actors: [null], actorColors: [color] })
+// p2 сидел на месте 1 — это Красный: пустое место журнал зовёт этим цветом.
+const RED = 1
 
 const HANDS = {
     p2: ['analiz', 'viski', 'glyadiPoStoronam', 'mimo'],
@@ -292,4 +296,53 @@ test('Журнал: после смены мест игроки названы �
         next.push(h.newLog().at(-1))
     }
     assert.deepEqual(onScreen(next), ['p6', 'p4', 'p2', 'p3', 'p1'].map(turn))
+})
+
+test('Журнал: игрок встал из-за стола — его место ходит и названо цветом стула', () => {
+    const h = atPlay({ hands: handOf('smativayUdochki'), deck: [...DECK, ...DECK] })
+    // хост снял замок мест, и p2 встал в зрители: партия продолжает ходить по его месту
+    h.act('p1', 'toggle-lock')
+    h.act('p2', 'spectators-join')
+    assert.equal(h.userAt(1), null)
+    // обмен p1 с пустым местом: оно ответило по таймеру, и ход перешёл к нему
+    h.drop('p1', 'podozrenie')
+    h.put('p1', 'analiz')
+    h.tick(120000)
+    assert.deepEqual(onScreen(h.newLog()), [
+        { action: 'obmen', actors: ['p1', null], actorColors: [null, RED] },
+        vacantTurn(RED),
+    ])
+    // ход пустого места по таймеру: взяло и сбросило карту
+    h.tick(120000)
+    assert.deepEqual(onScreen(h.newLog()), [{ action: 'grab-card', actors: [null], actorColors: [RED] }])
+    h.tick(120000)
+    assert.deepEqual(onScreen(h.newLog()), [{ action: 'drop-card', actors: [null], actorColors: [RED] }])
+    // выложило карту по таймеру, сосед ответил
+    h.tick(120000)
+    h.answer('p3', h.hand('p3')[0])
+    assert.deepEqual(onScreen(h.newLog()), [
+        { act: 'resolve-obmenivatsa', actors: 1 },
+        { action: 'obmen', actors: [null, 'p3'], actorColors: [RED, null] },
+        turn('p3'),
+    ])
+    // p3 играет на пустое место
+    h.draw('p3')
+    h.act('p3', 'play-card', h.indexOf('p3', 'smativayUdochki'), 1)
+    assert.deepEqual(onScreen(h.newLog()), [{ card: card('smativayUdochki'), actors: ['p3', null], actorColors: [null, RED] }])
+    // пустое место промолчало по таймеру: p3 переехал на место 1, пустое — на место 2
+    const printed = onScreen(h.log())
+    h.tick(120000)
+    assert.equal(h.userAt(1), 'p3')
+    assert.equal(h.userAt(2), null)
+    // цвета разъехались вместе с руками: место 1 — цвета p3, место 2 — Красный
+    assert.deepEqual(h.common().slotColors, [0, 2, RED, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    // записанные строки не перекрашиваются: место 1 теперь цвета p3, а в журнале оно по-прежнему Красный
+    assert.deepEqual(onScreen(h.log().slice(0, printed.length)), printed)
+    // после смены мест пустое место — сосед p3 по обмену: ответило по таймеру всё тем же цветом
+    h.put('p3', h.hand('p3')[0])
+    h.tick(120000)
+    assert.deepEqual(onScreen(h.newLog()), [
+        { action: 'obmen', actors: ['p3', null], actorColors: [null, RED] },
+        vacantTurn(RED),
+    ])
 })

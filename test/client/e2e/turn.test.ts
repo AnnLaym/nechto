@@ -177,7 +177,7 @@ describe('Сквозные: ход через экран', () => {
         expect(p1.handIds()).toContain('ognemet')
     })
 
-    it('игрок встал из-за стола посреди партии: пустое место в подсказке зовётся цветом стула, а когда он сядет — его ником', async () => {
+    it('игрок встал из-за стола посреди партии: пустое место в подсказке и в журнале зовётся цветом стула, а когда он сядет — его ником', async () => {
         const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
         await sitDown(table)
         const p1 = table.screens.p1
@@ -202,6 +202,22 @@ describe('Сквозные: ход через экран', () => {
         expect(table.view('p1').currentPlayer).toBe(1)
         expect(p1.hint()).toBe('Красный должен взять карту')
         expect(table.screens.p4.hint()).toBe('Красный должен взять карту')
+        // журнал зовёт пустое место тем же цветом — у каждого на экране, в том числе у вставшего
+        const lines = (user: string) => table.screens[user].wrapper.findAll('.log .message').map((item) => item.text())
+        for (const user of ['p1', 'p2', 'p3', 'p4']) {
+            expect(lines(user).slice(-2), user).toEqual(['p1обменивается сКрасным', 'Красныйходит'])
+        }
+        // цвет место принесло в записи от сервера: строка написана тем же цветом
+        expect(table.view('p1').gameLog.slice(-2)).toMatchObject([
+            { action: 'obmen', actors: ['p1', null], actorColors: [null, 1] },
+            { action: 'start-round', actors: [null], actorColors: [1] },
+        ])
+        // строка написана тем же цветом, что принесли записи: у p1 — его цвет, у пустого места — цвет стула
+        const actorColors = (user: string) =>
+            table.screens[user].wrapper.findAll('.log .message').slice(-2).map((item) => item.findAll('.actor').map((actor) => actor.attributes('style')))
+        for (const user of ['p1', 'p2', 'p3', 'p4']) {
+            expect(actorColors(user), user).toEqual([['color: var(--slot-color-0);', 'color: var(--slot-color-1);'], ['color: var(--slot-color-1);']])
+        }
         // на экране p2 его прежнее место — кнопка «сесть» цветом этого места; p2 садится обратно через экран
         const seat = p2.freeSeat()
         expect(seat.attributes('data-slot-color')).toBe('1')
@@ -209,6 +225,9 @@ describe('Сквозные: ход через экран', () => {
         await seat.find('.join-seat').trigger('click')
         expect(p2.sent('players-join').slice(joins)).toEqual([[1]])
         expect(p1.hint()).toBe('p2 должен взять карту')
+        // вернувшись, он снова назван ником, а его прежние строки остались цветом
+        await p2.clickButton('взять карту')
+        expect(lines('p1').slice(-2)).toEqual(['Красныйходит', 'p2берет карту'])
     }, 60000)
 
     it('ход, который никто не сделал, за игроков доигрывает таймер', async () => {

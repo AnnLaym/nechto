@@ -201,6 +201,24 @@ function init(wsServer, path) {
                     broadcast()
                 }
             }
+            // Актёры записи журнала — игроки на местах slots: id игрока, а на пустом месте null. Игрок может встать
+            // из-за стола, а его место продолжает ходить: чтобы строка журнала не осталась без имени, экран зовёт такое
+            // место цветом стула. Цвет места берётся в момент записи и уходит в actorColors (параллельно actors, на месте
+            // игрока — null): после смены мест цвет с места может уехать, а записанная строка остаться прежней.
+            // actorColors лежит только в записи, где есть пустое место.
+            const logActors = (slots) => {
+                const actors = []
+                const actorColors = []
+                let vacant = false
+                for (const slot of slots) {
+                    const user = slot === null ? null : room.playerSlots[slot]
+                    const color = user || slot === null ? null : room.slotColors[slot] ?? null
+                    actors.push(user)
+                    actorColors.push(color)
+                    vacant = vacant || color !== null
+                }
+                return vacant ? { actors: actors, actorColors: actorColors } : { actors: actors }
+            }
             const startGame = () => {
                 const playersCount = room.playerSlots.filter((user) => user !== null).length
                 if (playersCount > 3) {
@@ -341,7 +359,7 @@ function init(wsServer, path) {
                 room.target = null
                 room.currentPanika = null
                 room.waitMoveSlot = room.currentPlayer
-                room.gameLog.push({ action: 'start-round', actors: [room.playerSlots[room.currentPlayer]] })
+                room.gameLog.push({ action: 'start-round', ...logActors([room.currentPlayer]) })
                 state.tsepnayaReaksiaObmenKard = {}
                 room.readyPlayers = {}
                 flags.quarantineOnSelf = false
@@ -536,7 +554,7 @@ function init(wsServer, path) {
             const completeExchange = (index, bot) => {
                 room.gameLog.push({
                     action: 'obmen',
-                    actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                    ...logActors([room.currentPlayer, room.target]),
                     bot: bot,
                 })
                 if (typeof state.obmenCardIndex !== 'number' || isNaN(state.obmenCardIndex)) {
@@ -578,7 +596,7 @@ function init(wsServer, path) {
             const hasLethalInfections = (slot) => state.nechto !== slot && countInfections(slot) >= lethalInfections()
             const checkInfectionDeath = (slot) => {
                 if (hasLethalInfections(slot)) {
-                    room.gameLog.push({ smetKrinj: 'smetKrinj', actors: [room.playerSlots[slot]] })
+                    room.gameLog.push({ smetKrinj: 'smetKrinj', ...logActors([slot]) })
                     eliminatePlayer(slot)
                 }
             }
@@ -640,7 +658,7 @@ function init(wsServer, path) {
                 // В журнале — сторона броска, налево или направо от инициатора, как на кнопках выбора; имени цели нет.
                 room.gameLog.push({
                     card: utils.cardsDeck.dynamite,
-                    actors: [room.playerSlots[room.currentPlayer]],
+                    ...logActors([room.currentPlayer]),
                     side: middle === getNextPlayer(false, room.currentPlayer) ? 'left' : 'right',
                 })
                 removeDoor(middle, room.currentPlayer)
@@ -825,7 +843,7 @@ function init(wsServer, path) {
                                     } else {
                                         room.gameLog.push({
                                             action: 'ne-obmen',
-                                            actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                                            ...logActors([room.currentPlayer, room.target]),
                                         })
                                         restartExchange()
                                     }
@@ -882,7 +900,7 @@ function init(wsServer, path) {
                     const cardIndex = randomDropCardIndex(room.currentPlayer)
                     if (gameOver()) return
                     state.discard.push(...state.playerHand[room.currentPlayer].splice(cardIndex, 1))
-                    room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
+                    room.gameLog.push({ action: 'drop-card', ...logActors([room.currentPlayer]) })
                     broadcast()
                     startExchange()
                 }
@@ -1067,7 +1085,7 @@ function init(wsServer, path) {
             }
             const grabCard = (bot) => {
                 room.phase = 2
-                room.gameLog.push({ action: 'grab-card', actors: [room.playerSlots[room.currentPlayer]] })
+                room.gameLog.push({ action: 'grab-card', ...logActors([room.currentPlayer]) })
                 let card = takeDeckCard()
                 reshuffle()
                 // Колода и сброс пусты: карта не достаётся, ход продолжается.
@@ -1277,7 +1295,7 @@ function init(wsServer, path) {
                 room.waitMoveSlot = room.target
                 room.gameLog.push({
                     action: 'pokaz',
-                    actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                    ...logActors([room.currentPlayer, room.target]),
                 })
                 startTimer()
                 broadcast()
@@ -1286,7 +1304,7 @@ function init(wsServer, path) {
                 if (room.karantin[target]) {
                     room.gameLog.push({
                         action: 'ne-obmen',
-                        actors: [room.playerSlots[room.currentPlayer], room.playerSlots[target]],
+                        ...logActors([room.currentPlayer, target]),
                     })
                     restartExchange()
                 } else if (slot === room.currentPlayer && !room.isObmenReady) {
@@ -1415,7 +1433,7 @@ function init(wsServer, path) {
                     if (room.currentPlayer === slot && room.phase === 2 && room.action === null && [0, 1, 2, 3, 4].includes(index)) {
                         if (canDropCard(slot, index)) {
                             state.discard.push(...state.playerHand[slot].splice(index, 1))
-                            room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
+                            room.gameLog.push({ action: 'drop-card', ...logActors([room.currentPlayer]) })
                             startExchange()
                         } else {
                             broadcast()
@@ -1439,7 +1457,7 @@ function init(wsServer, path) {
                             target = target ?? room.target
                             room.gameLog.push({
                                 card: card,
-                                actors: [room.playerSlots[room.currentPlayer], (target !== undefined && target !== null) ? room.playerSlots[target] : null],
+                                ...logActors([room.currentPlayer, target ?? null]),
                             })
                         }
                         const nextPlayer = getNextPlayer(room.invertDirection)
@@ -1669,7 +1687,7 @@ function init(wsServer, path) {
                             state.discard.push(card)
                         }
                         const logDefense = () => {
-                            room.gameLog.push({ card: card, actors: [room.playerSlots[room.target]] })
+                            room.gameLog.push({ card: card, ...logActors([room.target]) })
                         }
                         if (room.action === utils.cardsDeck.ognemet.id) {
                             if (card.id === utils.cardsDeck.nikakogoShahlika.id) {

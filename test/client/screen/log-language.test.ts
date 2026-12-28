@@ -174,6 +174,74 @@ describe('Журнал игры', () => {
         }
     })
 
+    it('место игрока, вставшего из-за стола, названо цветом стула — кто ходил и на кого играли, в падеже записи', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'start-round', actors: [null], actorColors: [1] },
+                { action: 'grab-card', actors: [null], actorColors: [1] },
+                { action: 'obmen', actors: [null, 'p1'], actorColors: [1, null] },
+                { action: 'obmen', actors: ['p1', null], actorColors: [null, 2] },
+                { action: 'ne-obmen', actors: ['p1', null], actorColors: [null, 2] },
+                { action: 'pokaz', actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('ognemet'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('topor'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('viski'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('menyaemsyaMestami'), actors: ['p1', null], actorColors: [null, 2] },
+                { smetKrinj: 'smetKrinj', actors: [null], actorColors: [3] },
+            ],
+        })
+        const lines = () => screen.wrapper.findAll('.log .message').map((item) => item.text())
+        expect(lines()).toEqual([
+            'Красныйходит',
+            'Красныйберет карту',
+            'Красныйобменивается сp1',
+            'p1обменивается сКоричневым',
+            'p1не обменивается сКоричневым',
+            'p1показываетКоричневому',
+            // в записи с картой за целью стоит карточка с названием карты
+            'p1сжигаетКоричневогоОГНЕМЁТ',
+            'p1использует наКоричневомТОПОР',
+            'p1показывает рукуКоричневомуВИСКИ',
+            'p1меняется местами сКоричневымМЕНЯЕМСЯ МЕСТАМИ!',
+            'Оранжевый умирает от кринжа',
+        ])
+        // название цвета написано цветом этого стула, имя игрока — его собственным цветом
+        const red = 'color: var(--slot-color-1);'
+        const own = 'color: var(--slot-color-0);'
+        const brown = 'color: var(--slot-color-2);'
+        expect(screen.logActorColors()).toEqual([
+            red, red, red, own,
+            own, brown, own, brown, own, brown, own, brown, own, brown, own, brown, own, brown,
+            'color: var(--slot-color-3);',
+        ])
+    })
+
+    it('цвет пустого места переводится вместе с языком интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('topor'), actors: ['p1', null], actorColors: [null, 2] }] })
+        const line = () => screen.wrapper.get('.log .message').text()
+        expect(line()).toContain('p1использует наКоричневом')
+        await screen.clickIcon('language')
+        expect(line()).toContain('p1uses onBrown')
+        await screen.clickIcon('language')
+        expect(line()).toContain('p1використовує наКоричневому')
+    })
+
+    it('запись без цвета пустого места остаётся без имени: её мог прислать сервер прежней версии', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'start-round', actors: [null] },
+                { action: 'obmen', actors: ['p1', null] },
+                { card: card('viski'), actors: ['p1', null] },
+            ],
+        })
+        expect(screen.wrapper.findAll('.log .message').map((item) => item.text())).toEqual(['ходит', 'p1обменивается с', 'p1показывает рукуВИСКИ'])
+        // пустой метки нет: иначе она раздвинула бы строку журнала
+        expect(screen.logActorColors()).toHaveLength(2)
+    })
+
     it('кнопка сворачивает и разворачивает журнал', async () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ action: 'grab-card', actors: ['p2'] }] })

@@ -2,12 +2,12 @@
     <div ref="body" class="log" @scroll="handleScroll()">
         <div v-if="scrolledUp" class="resume-scroll" @click="resumeScroll()">лог на паузе</div>
         <div v-for="(message, index) in state.gameLog" :key="index" class="message">
-            <!-- Обычная запись: кто и что сделал, либо начало партии или хода -->
+            <!-- Обычная запись: кто и что сделал, либо начало партии или хода. Игрок, вставший из-за стола, назван цветом -->
             <span v-if="(message.action || message.card) && !message.panika" class="entry">
-                <LogActor :user="message.actors?.[0]" />
+                <LogActor :user="message.actors?.[0]" :color="message.actorColors?.[0]" />
                 <span>{{ entryText(message) }}</span>
                 <span v-if="message.action === 'start-game'">{{ getActionLog(message.nechto ? 's-nechto' : 'bez-nechto') }}</span>
-                <LogActor :user="message.actors?.[1]" />
+                <LogActor :user="message.actors?.[1]" :color="message.actorColors?.[1]" :form="getLogTargetForm(message)" />
                 <span v-if="message.card" class="entry-card">
                     <Card :in-log="true" :card="message.card" />
                 </span>
@@ -17,7 +17,7 @@
                 <Card :in-log="true" :card="message.card" />
             </span>
             <span v-if="message.smetKrinj" class="entry">
-                <LogActor :user="message.actors?.[0]" />
+                <LogActor :user="message.actors?.[0]" :color="message.actorColors?.[0]" />
                 {{ getActionLog('smertKring') }}
             </span>
         </div>
@@ -26,7 +26,7 @@
 
 <script lang="ts" setup>
     import { computed, nextTick, ref, watch } from 'vue'
-    import { getActionLog, getButtonLabel, getCardLog } from '../log'
+    import { getActionLog, getButtonLabel, getCardLog, getLogTargetForm } from '../log'
     import { useNechtoState } from '../service'
     import Card from './Card.vue'
     import LogActor from './LogActor.vue'
