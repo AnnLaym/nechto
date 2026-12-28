@@ -250,6 +250,22 @@ test('Отметка полученной карты: «Давай дружит�
     assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
 })
 
+test('Отметка полученной карты: «Время признаний» — гаснет у показывающего, у остальных держится', () => {
+    const h = markedAll(atPanic('vremyaPriznaniy'))
+    // ходящий только запускает круг — карту он не выбирает
+    assert.deepEqual(h.view('p1').receivedCard, marked('p1'))
+    h.panic('p1')
+    assert.equal(h.view('p1').receivedCard, null)
+    for (const user of ['p2', 'p3', 'p4']) assert.deepEqual(h.view(user).receivedCard, marked(user), user)
+    h.panic('p1', { index: 0, index1: 1, index2: 2, index3: 3 })
+    // карты показаны: показавший карту больше не выбирает, но отметка не возвращается
+    assert.equal(h.view('p1').receivedCard, null)
+    for (const user of ['p2', 'p3', 'p4']) h.seen(user)
+    assert.equal(h.view('p2').receivedCard, null)
+    assert.deepEqual(h.view('p3').receivedCard, marked('p3'))
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+})
+
 test('Отметка полученной карты: «Свидание вслепую» и «Забывчивость» — у ходящего гаснет, у остальных держится', () => {
     const blind = markedAll(atPanic('svidanieVSlepuyu', { deck: ['analiz'] }))
     assert.equal(blind.view('p1').receivedCard, null)

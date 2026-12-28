@@ -29,6 +29,25 @@ describe('Кого ждёт партия: рамка таймера на мес�
         expect(await framed({ ...uups, readyPlayers: { 3: true } })).toEqual(['p2', 'p3'])
     })
 
+    // «Время признаний»: p2 показывает две карты; до показа карты выбирает он — его и ждали.
+    const confession = {
+        ...shown,
+        currentPanika: card('vremyaPriznaniy', { type: 'panika' }),
+        vremyaPriznaniySlot: 1,
+        waitMoveSlot: 1,
+    }
+
+    it('«Время признаний»: карты показаны — рамка у остальных живых, у показавшего её нет; кто нажал «ок» — рамка ушла', async () => {
+        expect(await framed({ ...confession, readyPlayers: {} })).toEqual(['p1', 'p3', 'p4'])
+        expect(await framed({ ...confession, readyPlayers: { 2: true } })).toEqual(['p1', 'p4'])
+        expect(await framed({ ...confession, readyPlayers: { 0: true, 2: true, 3: true } })).toEqual([])
+        expect(await framed({ ...confession, umerSlots: [2], readyPlayers: {} })).toEqual(['p1', 'p4'])
+    })
+
+    it('«Время признаний»: пока показывающий выбирает карты, ждут его одного', async () => {
+        expect(await framed({ ...confession, showAllHand: null })).toEqual(['p2'])
+    })
+
     it('на показе всем не ждут выбывшего', async () => {
         expect(await framed({ ...viski, umerSlots: [2], readyPlayers: {} })).toEqual(['p2', 'p4'])
     })
@@ -36,6 +55,8 @@ describe('Кого ждёт партия: рамка таймера на мес�
     it('таймер хода выключен или стоит на паузе — время показа всё равно идёт, и рамка у остальных живых', async () => {
         expect(await framed({ ...viski, timed: false, readyPlayers: {} })).toEqual(['p2', 'p3', 'p4'])
         expect(await framed({ ...viski, paused: true, readyPlayers: { 2: true } })).toEqual(['p2', 'p4'])
+        expect(await framed({ ...confession, timed: false, readyPlayers: {} })).toEqual(['p1', 'p3', 'p4'])
+        expect(await framed({ ...confession, paused: true, readyPlayers: { 2: true } })).toEqual(['p1', 'p4'])
     })
 
     it('показ закрылся — рамки нет ни у кого', async () => {

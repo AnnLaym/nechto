@@ -171,6 +171,8 @@ function init(wsServer, path) {
                 if (settings.testMode === true) {
                     const isTestTurn = testUserId.includes(room.playerSlots[room.waitMoveSlot])
                         || testUserId.includes(room.playerSlots[room.vremyaPriznaniySlot])
+                        // На показе всем ждут смотрящих: пока показ не закрыт, они его смотрят.
+                        || (isSharedShow() && awaitingViewers().some(slot => testUserId.includes(room.playerSlots[slot])))
                     room.smallTimer = isTestTurn ? 10 : 0.4
                     room.bigTimer = isTestTurn ? 15 : 0.4
                     // Шаг бота идёт 0,4 секунды: сигнал конца таймера на каждом шаге — не сигнал, а треск.
@@ -907,22 +909,8 @@ function init(wsServer, path) {
                         } else if (room.currentPanika.id === utils.cardsDeck.vremyaPriznaniy.id) {
                             if (room.vremyaPriznaniySlot === null) {
                                 vremyaPriznaniyPanika()
-                                return
-                            }
-                            if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.confessionsFinished) {
-                                room.waitMoveSlot = room.currentPlayer
-                                room.vremyaPriznaniySlot = null
-                                room.currentPanika = null // это надо
-                                room.action = null
-                                startTimer()
-                                broadcast()
-                                startExchange()
                             } else {
-                                room.vremyaPriznaniySlot = getNextPlayer(room.invertDirection, room.vremyaPriznaniySlot)
-                                room.waitMoveSlot = room.vremyaPriznaniySlot
-                                room.showAllHand = null
-                                startTimer()
-                                broadcast()
+                                nextConfession()
                             }
                         }
                     }
@@ -1237,9 +1225,24 @@ function init(wsServer, path) {
             const isAllPlayersReady = () => {
                 return Object.keys(room.readyPlayers).length === Object.keys(state.playerHand).length
             }
-            // На показ всем («Виски», «Уупс») ответили все, кого ждали: каждый живой, кроме того, чью руку показали.
-            const isAllViewersReady = () => {
-                return Object.keys(state.playerHand).every(slot => Number(slot) === room.currentPlayer || room.readyPlayers[slot])
+            // Показ всем: «Виски» и «Уупс» открывают руку ходящего, «Время признаний» — выбранные карты того, кто их показывает.
+            const isSharedShow = () => Boolean(room.showAllHand)
+                && (room.action === utils.cardsDeck.viski.id
+                    || [utils.cardsDeck.uups.id, utils.cardsDeck.vremyaPriznaniy.id].includes(room.currentPanika?.id))
+            // Тот, чьи карты смотрят на показе всем.
+            const shownSlot = () => room.currentPanika?.id === utils.cardsDeck.vremyaPriznaniy.id
+                ? room.vremyaPriznaniySlot : room.currentPlayer
+            // Живые игроки, которых ждёт открытый показ всем: все, кроме того, чьи карты показали, — кто ещё не нажал «ок».
+            const awaitingViewers = () => Object.keys(state.playerHand)
+                .map(Number).filter(slot => slot !== shownSlot() && !room.readyPlayers[slot])
+            // Последний из ждущих закрыл показ: «Виски» и «Уупс» ведут к обмену, «Время признаний» — дальше по кругу.
+            const closeSharedShow = () => {
+                if (room.currentPanika?.id === utils.cardsDeck.vremyaPriznaniy.id) {
+                    nextConfession()
+                } else {
+                    room.showAllHand = null
+                    startExchange()
+                }
             }
             const shufflePlayerSlots = () => {
                 room.playerSlots = utils.shuffleArray(room.playerSlots)
@@ -1444,6 +1447,27 @@ function init(wsServer, path) {
                 room.waitMoveSlot = room.vremyaPriznaniySlot
                 startTimer()
                 broadcast()
+            }
+            // Шаг круга «Времени признаний» закрыт — карты показали, и все их посмотрели, либо показывающий промолчал:
+            // круг идёт дальше. После полного круга или показанного «Заражения» начинается обмен.
+            const nextConfession = () => {
+                room.showAllHand = null
+                // Подтверждения с показанного шага больше ни на что не влияют: следующий показ смотрят заново.
+                room.readyPlayers = {}
+                if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.confessionsFinished) {
+                    room.waitMoveSlot = room.currentPlayer
+                    room.vremyaPriznaniySlot = null
+                    room.currentPanika = null // это надо
+                    room.action = null
+                    startTimer()
+                    broadcast()
+                    startExchange()
+                } else {
+                    room.vremyaPriznaniySlot = getNextPlayer(room.invertDirection, room.vremyaPriznaniySlot)
+                    room.waitMoveSlot = room.vremyaPriznaniySlot
+                    startTimer()
+                    broadcast()
+                }
             }
 
             this.userJoin = userJoin
@@ -1802,7 +1826,9 @@ function init(wsServer, path) {
                     if (
                         ([utils.cardsDeck.podozrenie.id, utils.cardsDeck.analiz.id, utils.cardsDeck.lovecraft.id].includes(room.action) && slot === room.currentPlayer)
                         || (slot === room.target && !room.dynamiteChoice)
-                        || slot === room.vremyaPriznaniySlot
+                        // Пас в круге «Времени признаний» — от того, чей круг, и только пока карты не показаны: показ
+                        // закрывают остальные, посмотрев его.
+                        || (slot === room.vremyaPriznaniySlot && room.showAllHand === null)
                     ) {
                         resolvePassAction()
                     }
@@ -1815,15 +1841,13 @@ function init(wsServer, path) {
                     }
                 },
                 'confirm-view': (slot) => {
-                    // «Ок» на показ всем («Виски», «Уупс») нажимает каждый живой игрок один раз, кроме того, чью руку
-                    // показали: он её и так знает, его «ок» ничего не меняет. Последний из остальных закрывает показ,
-                    // и обмен начинается, не дожидаясь таймера.
-                    const isSharedShow = room.action === utils.cardsDeck.viski.id || room.currentPanika?.id === utils.cardsDeck.uups.id
-                    if (room.phase === 2 && isSharedShow && room.showAllHand && slot !== room.currentPlayer && state.playerHand[slot] && !room.readyPlayers[slot]) {
+                    // «Ок» на показ всем нажимает каждый живой игрок один раз, кроме того, чьи карты показали: он их
+                    // и так знает, его «ок» ничего не меняет. Последний из остальных закрывает показ, и партия идёт
+                    // дальше, не дожидаясь таймера: «Виски» и «Уупс» — к обмену, «Время признаний» — по кругу.
+                    if (room.phase === 2 && isSharedShow() && awaitingViewers().includes(slot)) {
                         room.readyPlayers[slot] = true
-                        if (isAllViewersReady()) {
-                            room.showAllHand = null
-                            startExchange()
+                        if (awaitingViewers().length === 0) {
+                            closeSharedShow()
                         } else {
                             broadcast()
                         }
@@ -1874,6 +1898,9 @@ function init(wsServer, path) {
                                 return
                             }
                             room.showAllHand = shownIndexes.map(index => playerHand[index])
+                            // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время:
+                            // готовность с прошлого шага не считается.
+                            room.readyPlayers = {}
                             if (infectionIndexes.length > 0 || room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer)) {
                                 flags.confessionsFinished = true
                             }

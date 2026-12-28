@@ -229,7 +229,7 @@ function createGame(settings) {
     h.choose = (user, position) => h.act(user, 'resolve-action', position)
     // «Ок»: закрыть просмотр, отказаться от защиты, пас.
     h.ok = (user) => h.act(user, 'resolve-pass-action')
-    // «Ок» на показ всем: игрок подтвердил, что посмотрел руку («Виски»).
+    // «Ок» на показ всем: игрок подтвердил, что посмотрел карты («Виски», «Уупс», «Время признаний»).
     h.seen = (user) => h.act(user, 'confirm-view')
     // Ход внутри «Паники»: panic('p1', { target: 'p2', index: 0, index1: 1 }).
     h.panic = (user, { target, index, index1, index2, index3 } = {}) =>

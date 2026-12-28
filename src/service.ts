@@ -173,19 +173,25 @@ export function playerNameAt(slot: Slot | null | undefined, form: NameForm = 'no
     return user === null || user === undefined ? getSeatColorName(slotColorAt(slot), form) : playerName(user)
 }
 
-// Показ руки всем: «Виски», «Уупс».
+// Показ карт всем: «Виски» и «Уупс» открывают руку ходящего, «Время признаний» — выбранные карты того, кто их показывает.
 export function isSharedShow(state: NechtoState) {
-    return Boolean(state.showAllHand) && (state.action === 'viski' || state.currentPanika?.id === 'uups')
+    const panika = state.currentPanika?.id
+    return Boolean(state.showAllHand) && (state.action === 'viski' || panika === 'uups' || panika === 'vremyaPriznaniy')
+}
+
+// Тот, чьи карты открыты на показе всем: на «Времени признаний» — показывающий, на остальных показах — ходящий.
+export function shownSlot(state: NechtoState): Slot | null {
+    return state.currentPanika?.id === 'vremyaPriznaniy' ? state.vremyaPriznaniySlot : state.currentPlayer
 }
 
 // Ждёт ли партия действия этого игрока на текущем шаге: для него идёт время, на его месте рамка таймера,
 // и только ему звучит сигнал конца таймера. Большинство шагов ждут одного игрока — waitMoveSlot.
 // Где действуют несколько: «Цепная реакция» — каждый живой, кто ещё не выбрал карту; показ всем — каждый живой,
-// кроме того, чью руку показали (он её и так знает), кто ещё не нажал «ок». Зрителя (slot null) партия не ждёт.
+// кроме того, чьи карты показали (он их и так знает), кто ещё не нажал «ок». Зрителя (slot null) партия не ждёт.
 export function isAwaited(state: NechtoState, slot: Slot | null) {
     if (slot === null || state.phase === 0 || state.umerSlots?.includes(slot)) return false
     if (state.currentPanika?.id === 'tsepnayaReaksia') return !state.readyPlayers[slot]
-    if (isSharedShow(state)) return slot !== state.currentPlayer && !state.readyPlayers[slot]
+    if (isSharedShow(state)) return slot !== shownSlot(state) && !state.readyPlayers[slot]
     return state.waitMoveSlot === slot
 }
 

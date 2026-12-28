@@ -626,14 +626,17 @@ describe('Случайные партии со звуками', () => {
         }
         if (panika === 'vremyaPriznaniy') {
             if (room.vremyaPriznaniySlot === null) return [current, 'panic-action']
-            const shower = user(room.vremyaPriznaniySlot) ?? anyone()
-            // Показ висит: показавший закрывает его или показывает снова.
-            if (room.showAllHand && random() < 0.5) return [shower, 'resolve-pass-action']
+            // Показ висит: его закрывают «ок» остальные живые, кто ещё не нажал, — показавший больше ничего не решает.
+            // Часть показов закрывает таймер.
+            if (room.showAllHand) {
+                const viewers = alive.filter((slot) => slot !== room.vremyaPriznaniySlot && !room.readyPlayers[slot])
+                return viewers.length && random() < 0.8 ? [user(pick(viewers)), 'confirm-view'] : null
+            }
             // Без «Заражений» показывают все четыре карты; с ними — любую непустую часть руки, где есть «Заражение».
             const infection = hand(room.vremyaPriznaniySlot).findIndex((item: any) => item.id === 'zarajenie')
             const shown = infection === -1 ? [0, 1, 2, 3] : [0, 1, 2, 3].filter(() => random() < 0.5)
             if (infection !== -1 && !shown.includes(infection)) shown.splice(2, 1, infection)
-            return [shower, 'panic-action', null, ...shown, ...Array(4 - shown.length).fill(null)]
+            return [user(room.vremyaPriznaniySlot) ?? anyone(), 'panic-action', null, ...shown, ...Array(4 - shown.length).fill(null)]
         }
         if (panika === 'davaiDrujit') {
             if (room.isObmenReady) {

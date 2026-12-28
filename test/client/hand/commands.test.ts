@@ -266,6 +266,61 @@ describe('Кнопки-ответы', () => {
         expect(other.buttons()).not.toContain('ок')
     })
 
+    // «Время признаний»: карты показывает не ходящий, а тот, чей круг, — и не всю руку. «Ок» так же у остальных.
+    it('на «Времени признаний» после показа кнопка «ок» у остальных живых, у показавшего её нет: шлёт confirm-view и пропадает у нажавшего', async () => {
+        vi.useFakeTimers()
+        const shown = {
+            ...myTurn,
+            currentPlayer: 3,
+            currentPanika: card('vremyaPriznaniy', { type: 'panika' }),
+            vremyaPriznaniySlot: 0,
+            waitMoveSlot: 0,
+            showAllHand: [card('topor'), card('analiz')],
+            readyPlayers: {},
+        }
+        const me = await openScreen()
+        const other = await openScreen('p2')
+        const third = await openScreen('p4')
+        await me.state(shown)
+        await other.state(shown)
+        await third.state(shown)
+        expect(other.shownIds()).toEqual(['topor', 'analiz'])
+        expect(third.shownIds()).toEqual(['topor', 'analiz'])
+        // p1 показал свои карты: ни «пас», ни «показать карты» — показ закрывают остальные
+        expect(me.buttons()).not.toContain('пас')
+        expect(me.buttons()).not.toContain('показать карты')
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        // подтверждать показавшему нечего, он ждёт остальных
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).toContain('ок')
+        expect(third.buttons()).toContain('ок')
+
+        await other.clickButton('ок')
+        expect(other.sent('confirm-view')).toEqual([[]])
+        expect(other.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у второго смотрящего — ещё есть
+        const seen = { readyPlayers: { 1: true } }
+        await me.state(seen)
+        await other.state(seen)
+        await third.state(seen)
+        expect(other.buttons()).not.toContain('ок')
+        expect(third.buttons()).toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).not.toContain('ок')
+
+        // последний смотрящий закрыл показ: круг перешёл к p2 — теперь карты выбирает он, у p1 кнопок нет
+        const next = { readyPlayers: {}, showAllHand: null, vremyaPriznaniySlot: 1, waitMoveSlot: 1 }
+        await me.state(next)
+        await other.state(next)
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
+        expect(other.buttons()).toEqual(expect.arrayContaining(['пас', 'показать карты']))
+    })
+
     it('на «Виски» кнопки «ок» нет у выбывшего и у зрителя', async () => {
         vi.useFakeTimers()
         const shown = { ...myTurn, action: 'viski', showAllHand: HAND, readyPlayers: {}, umerSlots: [1] }

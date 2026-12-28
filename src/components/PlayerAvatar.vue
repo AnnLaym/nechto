@@ -39,14 +39,13 @@
 
     // Рамка таймера горит там, где идёт время шага.
     // Пока партия идёт и не на паузе — на местах тех, кого партия ждёт: на «Цепной реакции» и показе всем
-    // («Виски», «Уупс») это несколько игроков, на остальных шагах — один.
-    // Когда таймер хода выключен или стоит пауза, время на просмотр всё равно нужно: «Страх» и «Время признаний»
-    // идут на месте того, кто смотрит, показ всем — у остальных живых, кто ещё не нажал «ок».
+    // («Виски», «Уупс», «Время признаний») это несколько игроков, на остальных шагах — один.
+    // Когда таймер хода выключен или стоит пауза, время на просмотр всё равно нужно: «Страх» идёт на месте того,
+    // кто смотрит, показ всем — у остальных живых, кто ещё не нажал «ок».
     const timerOn = computed(() => {
         const value = state.value
         if (value.timed && !value.paused) return isAwaited(value, props.slot)
-        const viewing = value.action === 'strah' || (value.currentPanika?.id === 'vremyaPriznaniy' && value.showAllHand !== null)
-        return (viewing && value.waitMoveSlot === props.slot) || (isSharedShow(value) && isAwaited(value, props.slot))
+        return (value.action === 'strah' && value.waitMoveSlot === props.slot) || (isSharedShow(value) && isAwaited(value, props.slot))
     })
 
     const timePassed = ref(0)

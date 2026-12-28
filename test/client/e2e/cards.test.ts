@@ -169,6 +169,69 @@ describe('Сквозные: карты через экран', () => {
         expect(p4.hint()).toContain('p1 выбирает карту для обмена с p2')
     })
 
+    it('«Время признаний» через экран: карты показаны — «ок» и рамка таймера у остальных живых, у показавшего их нет; круг идёт, пока все не покажут', async () => {
+        // p2 берёт «Время признаний» восемнадцатой картой колоды: шестнадцать уходят в стартовые руки, семнадцатую берёт p1.
+        const hands = ['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']
+        const table = await openTable(4, deckOf([...hands, ...hands, 'analiz', 'vremyaPriznaniy']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        const p3 = table.screens.p3
+        const p4 = table.screens.p4
+        // p1 меняется картой с p2, ход переходит к p2 — он вытянул «Время признаний» и первым начинает круг
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickCard(0)
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickCard(0)
+        await p2.clickButton('положить карту на обмен')
+        await p2.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('vremyaPriznaniy')
+        await p2.clickButton('сыграть панику')
+        // карты показывает ходящий: пока он их не показал, ждут его одного
+        expect(awaitedOn(p1)).toEqual(['p2'])
+        // полученная в обмене карта торчит только у того, кто карты сейчас не выбирает
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p2.raisedCards()).toEqual([])
+        for (const index of [0, 1, 2, 3]) await p2.clickCard(index)
+        await p2.clickButton('показать карты')
+
+        expect(p3.shownIds()).toEqual(p2.handIds())
+        // ждут остальных: рамка таймера на их местах, на месте показавшего её нет
+        expect(awaitedOn(p2)).toEqual(['p1', 'p3', 'p4'])
+        await table.tick(1100)
+        // показавший свои карты ждёт остальных: подтверждать ему нечего
+        expect(p2.buttons()).not.toContain('ок')
+        for (const user of [p1, p3, p4]) expect(user.buttons(), user.user).toContain('ок')
+
+        // нажали не все — показ держится; у нажавших кнопки больше нет и рамка таймера ушла
+        for (const user of [p3, p4]) {
+            await user.clickButton('ок')
+            expect(user.buttons()).not.toContain('ок')
+            expect(p1.shownIds()).toHaveLength(4)
+        }
+        expect(awaitedOn(p4)).toEqual(['p1'])
+        await p1.clickButton('ок')
+
+        // последний нажал — показ закрылся, и круг перешёл к p3: карты показывает он, у p2 кнопок больше нет
+        expect(p1.shownIds()).toEqual([])
+        expect(table.view('p1').vremyaPriznaniySlot).toBe(2)
+        expect(awaitedOn(p1)).toEqual(['p3'])
+        expect(p2.buttons()).not.toContain('ок')
+        expect(p2.buttons()).not.toContain('показать карты')
+        expect(p3.buttons()).toEqual(expect.arrayContaining(['пас', 'показать карты']))
+        // p1 ещё не показывал: его пришедшая из обмена карта так и торчит
+        expect(p1.raisedCards()).toEqual([0])
+        await p3.clickButton('пас')
+        await p4.clickButton('пас')
+        // круг дошёл до p1 — карты выбирает он, и подсветка погасла сама
+        expect(table.view('p1').vremyaPriznaniySlot).toBe(0)
+        expect(awaitedOn(p1)).toEqual(['p1'])
+        expect(p1.raisedCards()).toEqual([])
+        expect(p1.buttons()).toEqual(expect.arrayContaining(['пас', 'показать карты']))
+    }, 60000)
+
     it('Нечто передаёт «Заражение» через экран: значок человека на соседе сменился значком заражённого', async () => {
         const table = await openTable(4, deckOf(['nechto', ['zarajenie', 1], 'topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo']))
         await sitDown(table)
