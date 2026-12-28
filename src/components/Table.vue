@@ -53,7 +53,9 @@
             <div v-if="endedWithoutWinner" class="verdict">
                 {{ getButtonLabel('win-nobody') }}
             </div>
-            <div v-if="service.selectedCard.value! >= 0 && state.action !== 'soblazn'" class="controls play-or-discard">
+            <!-- Сыграть или сбросить карту руки ходящий может, только когда по его прошлой карте уже ничего не ждут —
+                 выбора после «Упорства», ответа цели. Сыгранная карта ушла, рука неполная: сервер такую команду не примет. -->
+            <div v-if="service.selectedCard.value! >= 0 && state.action === null" class="controls play-or-discard">
                 <div
                     v-if="
                         service.selectedCard.value !== null &&
@@ -154,12 +156,13 @@
                 @click="service.resolvePassAction()">
                 {{ getButtonLabel('pass') }}
             </div>
-            <!-- Цель «Динамита» — вторая и слева, и справа: инициатор выбирает, через кого полетит бросок. -->
+            <!-- Цель «Динамита» — вторая и слева, и справа: инициатор выбирает, через кого полетит бросок. Подписи длинные,
+                 поэтому кнопки идут по тексту, а не фиксированной ширины. -->
             <template v-if="dynamiteChoice">
-                <div class="control" @click="throwDynamite('left')">
+                <div class="control wide" @click="throwDynamite('left')">
                     {{ getButtonLabel('throwLeft') }}
                 </div>
-                <div class="control" @click="throwDynamite('right')">
+                <div class="control wide" @click="throwDynamite('right')">
                     {{ getButtonLabel('throwRight') }}
                 </div>
             </template>
@@ -252,10 +255,10 @@
                         {{ getButtonLabel('cards') }}
                     </span>
                     <span v-if="state.currentPanika?.id === 'tolkoMejduNami' || state.action === 'podozrenie' || state.action === 'analiz' || state.action === 'lovecraft'">
-                        {{ playerNameAt(state.target) }}
+                        {{ playerNameAt(state.target, 'gen') }}
                     </span>
                     <span v-else-if="state.currentPanika?.id !== 'tolkoMejduNami'">
-                        {{ playerNameAt(state.currentPlayer) }}
+                        {{ playerNameAt(state.currentPlayer, 'gen') }}
                     </span>
                 </div>
                 <div v-if="state.chekCards?.length" class="shown-row">
@@ -272,8 +275,8 @@
                     <span v-if="state.showAllHand?.length !== undefined">
                         {{
                             state.currentPanika?.id === 'vremyaPriznaniy'
-                                ? playerNameAt(state.vremyaPriznaniySlot)
-                                : playerNameAt(state.currentPlayer)
+                                ? playerNameAt(state.vremyaPriznaniySlot, 'gen')
+                                : playerNameAt(state.currentPlayer, 'gen')
                         }}
                     </span>
                 </div>
@@ -309,7 +312,7 @@
 <script lang="ts" setup>
     import { computed, ref, watch } from 'vue'
     import { getCardName, getButtonLabel } from '../log'
-    import { playerNameAt, useNechtoService, useNechtoState } from '../service'
+    import { isAwaited, isSharedShow, playerNameAt, useNechtoService, useNechtoState } from '../service'
     import Card from './Card.vue'
 
     const service = useNechtoService()
@@ -380,16 +383,11 @@
         if (dynamiteChoice.value) service.throwDynamite(dynamiteChoice.value[side])
     }
 
-    // «Виски» и «Уупс»: руку показывают всем, «ок» нажимает каждый живой, кто ещё не нажал.
+    // «Виски», «Уупс» и «Время признаний»: карты открыты всем, «ок» нажимает каждый живой, кроме того, чьи карты
+    // показали, — кто ещё не нажал.
     // Своё место за столом игрок узнаёт из первого сообщения от сервера: до него кнопки нет.
-    const isSharedShow = computed(
-        () => Boolean(state.value.showAllHand) && (state.value.action === 'viski' || state.value.currentPanika?.id === 'uups'),
-    )
-    const shouldConfirmView = computed(() => {
-        const me = state.value.userSlot ?? null
-        return me !== null && state.value.phase === 2 && isSharedShow.value && !state.value.umerSlots?.includes(me) && !state.value.readyPlayers[me]
-    })
-    // «Ок» закрывает просмотр. На общем показе его нажимает каждый: показ закроется, когда нажмут все живые.
+    const shouldConfirmView = computed(() => isSharedShow(state.value) && isAwaited(state.value, state.value.userSlot))
+    // «Ок» закрывает просмотр. На общем показе его нажимает каждый из остальных: показ закроется, когда нажмут все.
     function okClick() {
         if (shouldConfirmView.value) service.confirmView()
         else service.resolvePassAction()
@@ -520,6 +518,22 @@
         cursor: pointer;
     }
 
+    /* Кнопки выбора стороны броска «Динамита»: подписи («кинуть против часовой») длиннее остальных и в кнопку
+       фиксированной ширины не помещались — переносились на две строки и вылезали за неё. Такая кнопка — по тексту, в одну
+       строку и не уже остальных. Не поместившись в ширину ряда (телефон), она переносит текст и растёт под него.
+       Высота ряда больше кнопки: без фиксированной высоты кнопка растянулась бы на весь ряд, поэтому прижата к его верху,
+       как остальные. */
+    .control.wide {
+        width: auto;
+        min-width: 140px;
+        height: auto;
+        min-height: 35px;
+        max-width: 100%;
+        align-self: flex-start;
+        padding: 0 12px;
+        text-align: center;
+    }
+
     .controls {
         justify-content: center;
         display: flex;
@@ -565,13 +579,12 @@
         height: 20%;
     }
 
-    /* Колода и сброс: рамка тонкая, в пиксель, и тёмно-серая. Чёрная вокруг тёмной рубашки на тёмном столе глазом не отличима,
-       светлая — заметна; тёмно-серая видна, но не бросается. */
+    /* Колода и сброс: рамка тонкая, в пиксель, и чёрная — той же краски, что рамка закрытых карт. */
     .pile {
         width: 35px;
         height: 50px;
         border-width: 1px;
-        border-color: #404040;
+        border-color: black;
         font-size: 22px;
         display: flex;
         justify-content: center;
@@ -658,6 +671,12 @@
         .control {
             width: 70px;
             height: 20px;
+        }
+
+        .control.wide {
+            min-width: 70px;
+            min-height: 20px;
+            padding: 0 2px;
         }
 
         .piles {

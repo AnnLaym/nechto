@@ -1,4 +1,4 @@
-import { CardId, userLang } from './service'
+import { Card, CardId, NameForm, userLang, UserLang } from './service'
 
 export function getCardName(cardId: CardId) {
     return cardTexts[cardId]?.title[userLang.value] ?? cardId
@@ -20,6 +20,28 @@ export function getActionLog(action: keyof typeof actionTexts, count?: number) {
 export function getHintText(podskazka: keyof typeof hintTexts) {
     return hintTexts[podskazka]?.log[userLang.value] ?? podskazka
 }
+// Название цвета места за столом — тем же цветом подсказка зовёт пустое место в партии.
+export function getSeatColorName(slot: number, form: NameForm = 'nom'): string {
+    const color = seatColors[slot]
+    if (color === undefined) return ''
+    // Английскому склонение не нужно: формы, которых в словаре нет, берутся из названия.
+    return color[form][userLang.value] ?? color.nom[userLang.value] ?? ''
+}
+// Падеж, в котором журнал зовёт цветом второго актёра записи — цели. Ник не склоняется, поэтому важен только пустому
+// месту: «сжигает Розового», «показывает руку Розовому», «использует на Розовом», «обменивается с Розовым».
+const logTargetForms: PartialRecord<string, NameForm> = {
+    topor: 'prep',
+    viski: 'dat',
+    pokaz: 'dat',
+    menyaemsyaMestami: 'ins',
+    smativayUdochki: 'ins',
+    soblazn: 'ins',
+    obmen: 'ins',
+    'ne-obmen': 'ins',
+}
+export function getLogTargetForm(entry: { action?: string; card?: Card }): NameForm {
+    return logTargetForms[entry.card?.id ?? entry.action ?? ''] ?? 'gen'
+}
 
 type PartialRecord<K extends keyof any, T> = {
     [P in K]?: T
@@ -34,6 +56,16 @@ interface ActionMetaData {
 }
 interface ButtonMetaData {
     title: PartialRecord<any, any>
+}
+// Цвет места в пяти формах: именительный — кто ходит, родительный — «сжигает» кого, дательный — «показывает руку» кому,
+// творительный — «обменивается с» кем, предложный — «использует на» ком. Ник не склоняется, поэтому формы нужны только
+// пустому месту, которое подсказка и журнал зовут цветом стула.
+interface SeatColorMetaData {
+    nom: Record<UserLang, string>
+    gen: PartialRecord<UserLang, string>
+    dat: PartialRecord<UserLang, string>
+    ins: PartialRecord<UserLang, string>
+    prep: PartialRecord<UserLang, string>
 }
 const cardTexts: PartialRecord<CardId, CardMetaData> = {
     ognemet: {
@@ -700,18 +732,19 @@ const actionTexts: Record<string, ActionMetaData> = {
             en: 'swaps places with',
         },
     },
+    // Сторона броска «Динамита»: сосед слева — по часовой стрелке, сосед справа — против.
     'throw-left': {
         log: {
-            ru: 'кидает налево',
-            ua: 'кидає ліворуч',
-            en: 'throws left',
+            ru: 'кидает по часовой',
+            ua: 'кидає за годинниковою стрілкою',
+            en: 'throws clockwise',
         },
     },
     'throw-right': {
         log: {
-            ru: 'кидает направо',
-            ua: 'кидає праворуч',
-            en: 'throws right',
+            ru: 'кидает против часовой',
+            ua: 'кидає проти годинникової стрілки',
+            en: 'throws counterclockwise',
         },
     },
     'smertKring': {
@@ -849,18 +882,19 @@ const buttonLabels = {
             en: 'show cards',
         },
     },
+    // Сторона броска «Динамита»: сосед слева — по часовой стрелке, сосед справа — против.
     'throwLeft': {
         title: {
-            ru: 'кинуть налево',
-            ua: 'кинути ліворуч',
-            en: 'throw left',
+            ru: 'кинуть по часовой',
+            ua: 'кинути за годинниковою стрілкою',
+            en: 'throw clockwise',
         },
     },
     'throwRight': {
         title: {
-            ru: 'кинуть направо',
-            ua: 'кинути праворуч',
-            en: 'throw right',
+            ru: 'кинуть против часовой',
+            ua: 'кинути проти годинникової стрілки',
+            en: 'throw counterclockwise',
         },
     },
     'bannerLine1': {
@@ -1066,6 +1100,27 @@ const buttonLabels = {
             en: 'Give host',
         },
     },
+    'giveHostConfirm': {
+        title: {
+            ru: 'Передать хоста игроку {name}?',
+            ua: 'Передати хоста гравцю {name}?',
+            en: 'Give host to {name}?',
+        },
+    },
+    'giveHostOk': {
+        title: {
+            ru: 'Передать',
+            ua: 'Передати',
+            en: 'Give',
+        },
+    },
+    'cancel': {
+        title: {
+            ru: 'Отмена',
+            ua: 'Скасувати',
+            en: 'Cancel',
+        },
+    },
     'gameHost': {
         title: {
             ru: 'Хост',
@@ -1237,3 +1292,90 @@ const hintTexts: Record<string, ActionMetaData> = {
         },
     },
 }
+// Названия цветов мест — палитра `--slot-color-0…11` из `src/styles/theme.css`, по номеру места.
+const seatColors: SeatColorMetaData[] = [
+    {
+        nom: { ru: 'Розовый', ua: 'Рожевий', en: 'Pink' },
+        gen: { ru: 'Розового', ua: 'Рожевого' },
+        dat: { ru: 'Розовому', ua: 'Рожевому' },
+        ins: { ru: 'Розовым', ua: 'Рожевим' },
+        prep: { ru: 'Розовом', ua: 'Рожевому' },
+    },
+    {
+        nom: { ru: 'Красный', ua: 'Червоний', en: 'Red' },
+        gen: { ru: 'Красного', ua: 'Червоного' },
+        dat: { ru: 'Красному', ua: 'Червоному' },
+        ins: { ru: 'Красным', ua: 'Червоним' },
+        prep: { ru: 'Красном', ua: 'Червоному' },
+    },
+    {
+        nom: { ru: 'Коричневый', ua: 'Коричневий', en: 'Brown' },
+        gen: { ru: 'Коричневого', ua: 'Коричневого' },
+        dat: { ru: 'Коричневому', ua: 'Коричневому' },
+        ins: { ru: 'Коричневым', ua: 'Коричневим' },
+        prep: { ru: 'Коричневом', ua: 'Коричневому' },
+    },
+    {
+        nom: { ru: 'Оранжевый', ua: 'Помаранчевий', en: 'Orange' },
+        gen: { ru: 'Оранжевого', ua: 'Помаранчевого' },
+        dat: { ru: 'Оранжевому', ua: 'Помаранчевому' },
+        ins: { ru: 'Оранжевым', ua: 'Помаранчевим' },
+        prep: { ru: 'Оранжевом', ua: 'Помаранчевому' },
+    },
+    {
+        nom: { ru: 'Жёлтый', ua: 'Жовтий', en: 'Yellow' },
+        gen: { ru: 'Жёлтого', ua: 'Жовтого' },
+        dat: { ru: 'Жёлтому', ua: 'Жовтому' },
+        ins: { ru: 'Жёлтым', ua: 'Жовтим' },
+        prep: { ru: 'Жёлтом', ua: 'Жовтому' },
+    },
+    {
+        nom: { ru: 'Салатовый', ua: 'Салатовий', en: 'Light green' },
+        gen: { ru: 'Салатового', ua: 'Салатового' },
+        dat: { ru: 'Салатовому', ua: 'Салатовому' },
+        ins: { ru: 'Салатовым', ua: 'Салатовим' },
+        prep: { ru: 'Салатовом', ua: 'Салатовому' },
+    },
+    {
+        nom: { ru: 'Зелёный', ua: 'Зелений', en: 'Green' },
+        gen: { ru: 'Зелёного', ua: 'Зеленого' },
+        dat: { ru: 'Зелёному', ua: 'Зеленому' },
+        ins: { ru: 'Зелёным', ua: 'Зеленим' },
+        prep: { ru: 'Зелёном', ua: 'Зеленому' },
+    },
+    {
+        nom: { ru: 'Бирюзовый', ua: 'Бірюзовий', en: 'Teal' },
+        gen: { ru: 'Бирюзового', ua: 'Бірюзового' },
+        dat: { ru: 'Бирюзовому', ua: 'Бірюзовому' },
+        ins: { ru: 'Бирюзовым', ua: 'Бірюзовим' },
+        prep: { ru: 'Бирюзовом', ua: 'Бірюзовому' },
+    },
+    {
+        nom: { ru: 'Серый', ua: 'Сірий', en: 'Grey' },
+        gen: { ru: 'Серого', ua: 'Сірого' },
+        dat: { ru: 'Серому', ua: 'Сірому' },
+        ins: { ru: 'Серым', ua: 'Сірим' },
+        prep: { ru: 'Сером', ua: 'Сірому' },
+    },
+    {
+        nom: { ru: 'Голубой', ua: 'Блакитний', en: 'Light blue' },
+        gen: { ru: 'Голубого', ua: 'Блакитного' },
+        dat: { ru: 'Голубому', ua: 'Блакитному' },
+        ins: { ru: 'Голубым', ua: 'Блакитним' },
+        prep: { ru: 'Голубом', ua: 'Блакитному' },
+    },
+    {
+        nom: { ru: 'Синий', ua: 'Синій', en: 'Blue' },
+        gen: { ru: 'Синего', ua: 'Синього' },
+        dat: { ru: 'Синему', ua: 'Синьому' },
+        ins: { ru: 'Синим', ua: 'Синім' },
+        prep: { ru: 'Синем', ua: 'Синьому' },
+    },
+    {
+        nom: { ru: 'Фиолетовый', ua: 'Фіолетовий', en: 'Purple' },
+        gen: { ru: 'Фиолетового', ua: 'Фіолетового' },
+        dat: { ru: 'Фиолетовому', ua: 'Фіолетовому' },
+        ins: { ru: 'Фиолетовым', ua: 'Фіолетовим' },
+        prep: { ru: 'Фиолетовом', ua: 'Фіолетовому' },
+    },
+]

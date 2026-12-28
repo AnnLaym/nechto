@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { vi } from 'vitest'
+import { played, soundsOf } from '../kit/fake-socket'
 import { closeScreens, openScreen, players, Screen } from '../kit/screen'
 
 const require = createRequire(import.meta.url)
@@ -26,11 +27,19 @@ export function deckOf(ids: (string | [string, number])[], filler = 40): any[] {
     const rest = Array.from({ length: filler }, () => card('podozrenie'))
     return [...main, ...rest]
 }
+// Настоящая колода со всеми промокартами — для случайных партий. Собирается с той случайностью, что действует сейчас.
+export function fullDeck(count: number): any[] {
+    return utils.createDeck(count, true, { lovecraft: true, necronomicon: true, dynamite: true })
+}
 
 // «Стол» сквозного теста: настоящий сервер и настоящий интерфейс, соединённые сокетом.
 export class Table {
     last: Record<string, Record<string, unknown>> = {}
     screens: Record<string, Screen> = {}
+    // Отправленные сервером сообщения, которых экраны ещё не получили: по одному на игрока.
+    private queue: { user: string; event: string; data: unknown }[] = []
+    // Слушатель пошагового стола: после каждого доставленного сообщения — звуки, которые экран сыграл на нём.
+    onPlayed: ((user: string, event: string, data: any, sounds: string[]) => void) | null = null
 
     private constructor(readonly platform: any, readonly game: any) {}
 
@@ -41,6 +50,43 @@ export class Table {
     // Прямая команда серверу, минуя экран.
     act(user: string, event: string, ...args: unknown[]) {
         this.game.userEvent(user, event, args)
+    }
+    // Сообщение сервера игрокам. В пошаговом столе оно ждёт flush, в обычном уходит на экраны сразу.
+    receive(stepwise: boolean, users: string[], event: string, data: unknown) {
+        if (stepwise) {
+            for (const user of users) this.queue.push({ user, event, data })
+        } else {
+            for (const user of users) this.deliver(user, event, data)
+        }
+    }
+    private deliver(user: string, event: string, data: unknown) {
+        this.last[user] = { ...this.last[user], [event]: data }
+        const screen = this.screens[user]
+        if (!screen) return
+        // экран узнаёт себя через window.gameApp: на время сообщения это его игрок
+        const previous = window.gameApp.userId
+        window.gameApp.userId = user
+        screen.socket.receive(event, data)
+        window.gameApp.userId = previous
+    }
+    // В пошаговом столе — раздать экранам всё отправленное с прошлого вызова: по сообщению за шаг, как по сети.
+    // По сети каждое сообщение — отдельная задача, и экран успевает прореагировать на промежуточное состояние:
+    // например, на общее, где игрок уже встал, раньше, чем придёт личное с пустыми ролями.
+    // Слушателю (onPlayed) уходит каждое доставленное сообщение со звуками, которые экран сыграл на нём.
+    async flush() {
+        for (let message = this.queue.shift(); message; message = this.queue.shift()) {
+            const mark = played.length
+            this.deliver(message.user, message.event, message.data)
+            await vi.advanceTimersByTimeAsync(0)
+            this.onPlayed?.(message.user, message.event, message.data, soundsOf(message.user, mark))
+        }
+    }
+    // Отметка в общем журнале звуков: heard(mark) — звуки экранов с неё.
+    mark() {
+        return played.length
+    }
+    heard(from = 0): Record<string, string[]> {
+        return Object.fromEntries(Object.keys(this.screens).map((user) => [user, soundsOf(user, from)]))
     }
     // Рука игрока по данным сервера.
     hand(user: string) {
@@ -55,9 +101,20 @@ export class Table {
     async tick(ms: number) {
         await vi.advanceTimersByTimeAsync(ms)
     }
+    // Промотать время разом — до конца шага: таймеры хода сработают все подряд, а экраны перерисуются один раз после.
+    // Отправленные сервером сообщения — сигнал конца таймера и ход сервера — как всегда ждут flush.
+    jump(ms: number) {
+        vi.advanceTimersByTime(ms)
+    }
+    // Сколько раз сигнал конца таймера сыграл на экране игрока: звук у экранов общий, а слушать его должны те,
+    // кого партия ждёт. Звуки помнят свой экран, поэтому известно, кто его сыграл.
+    signalsHeard(user: string) {
+        return soundsOf(user).filter((name) => name === 'timerEnd.wav').length
+    }
 }
 
-export async function openTable(count = 4, deck?: any[]): Promise<Table> {
+// stepwise — сообщения сервера доходят до экранов по одному за шаг (см. flush у стола), а не все сразу.
+export async function openTable(count = 4, deck?: any[], options: { stepwise?: boolean } = {}): Promise<Table> {
     // Случайность зафиксирована, как в серверных тестах.
     Math.random = () => 0.5
     utils.shuffleArray = (array: unknown[]) => array
@@ -71,16 +128,8 @@ export async function openTable(count = 4, deck?: any[]): Promise<Table> {
     // Сообщения сервера уходят на экраны игроков как по сети.
     platform.userRegistry.send = (target: unknown, event: string, data: unknown) => {
         const users = typeof target === 'object' && target !== null ? [...(target as Iterable<string>)] : [target as string]
-        for (const user of users) {
-            table.last[user] = { ...table.last[user], [event]: JSON.parse(JSON.stringify(data)) }
-            const screen = table.screens[user]
-            if (!screen) continue
-            // экран узнаёт себя через window.gameApp: на время сообщения это его игрок
-            const previous = window.gameApp.userId
-            window.gameApp.userId = user
-            screen.socket.receive(event, data)
-            window.gameApp.userId = previous
-        }
+        // Снимок на момент отправки: сервер меняет состояние, не дожидаясь доставки.
+        table.receive(Boolean(options.stepwise), users, event, JSON.parse(JSON.stringify(data)))
     }
     for (const user of names) {
         const screen = await openScreen(user)
@@ -89,6 +138,7 @@ export async function openTable(count = 4, deck?: any[]): Promise<Table> {
         game.userJoin({ userId: user, userName: user })
     }
     tables.push(table)
+    await table.flush()
     return table
 }
 

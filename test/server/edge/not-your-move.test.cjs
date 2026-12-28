@@ -51,7 +51,10 @@ describe('«Время признаний»', () => {
         const h = atPanic('vremyaPriznaniy')
         h.panic('p1')
         h.panic('p1', FOUR)
-        h.ok('p1')
+        // показ закрывают остальные, посмотрев его: ни «ок», ни пас показавшего круг не двигают
+        h.unchanged('p1', 'confirm-view')
+        h.unchanged('p1', 'resolve-pass-action')
+        for (const user of ['p2', 'p3', 'p4']) h.seen(user)
         assert.equal(h.common().vremyaPriznaniySlot, h.slot('p2'))
         const before = h.digest()
         h.panic('p1', FOUR)

@@ -8,5 +8,5 @@ vi.stubGlobal('gameState', undefined)
 vi.stubGlobal('commonRoom', {
     getPlayerAvatarURL: () => '',
 })
-vi.stubGlobal('popup', { prompt: vi.fn(), alert: vi.fn() })
+vi.stubGlobal('popup', { prompt: vi.fn(), alert: vi.fn(), confirm: vi.fn() })
 vi.stubGlobal('Audio', FakeAudio)

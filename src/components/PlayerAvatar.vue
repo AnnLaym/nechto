@@ -6,19 +6,7 @@
                     {{ state.karantin[slot] }}
                 </div>
             </div>
-            <div
-                v-if="
-                    state.timed && !state.paused
-                        ? (state.currentPanika !== null && state.currentPanika.id === 'tsepnayaReaksia' && !state.readyPlayers[slot] && !state.umerSlots?.includes(slot)) ||
-                          (state.currentPanika == null && state.waitMoveSlot === slot) ||
-                          (state.currentPanika !== null && state.currentPanika.id !== 'tsepnayaReaksia' && state.waitMoveSlot === slot)
-                        : (state.action === 'strah' && state.waitMoveSlot === slot) ||
-                          (state.action === 'viski' && state.waitMoveSlot === slot) ||
-                          (state.currentPanika?.id === 'uups' && state.showAllHand !== null && state.waitMoveSlot === slot) ||
-                          (state.currentPanika?.id === 'vremyaPriznaniy' && state.showAllHand !== null && state.waitMoveSlot === slot)
-                "
-                class="timer"
-                :style="{ 'background-position': `${timerWidth}px ${FRAME_WIDTH}px` }">
+            <div v-if="timerOn" class="timer" :style="{ 'background-position': `${timerWidth}px ${FRAME_WIDTH}px` }">
                 <div class="timer-wrapper">
                     <i class="material-icons">person</i>
                 </div>
@@ -32,45 +20,65 @@
             <img v-if="state.chelovek === slot || (state.phase === 0 && state.survivors?.includes(slot))" :src="'/nechto/img/survivor.png'" class="status-mark" />
             <img v-if="state.umerZarajennim?.includes(slot)" :src="'/nechto/img/deadInfected.png'" class="status-mark" />
             <img v-if="state.umerChelovekom?.includes(slot) && state.phase === 0" :src="'/nechto/img/dead.png'" class="status-mark" />
-            <!-- Нажал «ок» на показ руки всем («Виски», «Уупс»): галочка держится, пока показ открыт. -->
-            <svg v-if="state.showAllHand?.length !== undefined && state.readyPlayers[slot]" class="seen-mark" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="11" />
-                <path d="M10 15.2 6.8 12 5.4 13.4 10 18 18 10 16.6 8.6Z" />
-            </svg>
         </div>
     </div>
 </template>
 
 <script lang="ts" setup>
-    import { computed, ref, watch } from 'vue'
-    import { avatarUrl, Slot, useNechtoState } from '../service'
+    import { computed, onUnmounted, ref, watch } from 'vue'
+    import { avatarUrl, commonStates, isAwaited, isSharedShow, Slot, useNechtoState } from '../service'
 
     const state = useNechtoState()
     const UPDATE_INTERVAL = 50
     const FRAME_WIDTH = 124
     const TOTAL_FRAMES = 7
 
-    defineProps<{
+    const props = defineProps<{
         slot: Slot
     }>()
 
+    // Рамка таймера горит там, где идёт время шага.
+    // Пока партия идёт и не на паузе — на местах тех, кого партия ждёт: на «Цепной реакции» и показе всем
+    // («Виски», «Уупс», «Время признаний») это несколько игроков, на остальных шагах — один.
+    // Когда таймер хода выключен или стоит пауза, время на просмотр всё равно нужно: «Страх» идёт на месте того,
+    // кто смотрит, показ всем — у остальных живых, кто ещё не нажал «ок».
+    const timerOn = computed(() => {
+        const value = state.value
+        if (value.timed && !value.paused) return isAwaited(value, props.slot)
+        return (value.action === 'strah' && value.waitMoveSlot === props.slot) || (isSharedShow(value) && isAwaited(value, props.slot))
+    })
+
     const timePassed = ref(0)
 
+    // Смещение спрайта идёт от целого круга (868 × 124) до последней красной искры (124), а смещение 0 — снова
+    // целый круг. Поэтому рамка, у которой время вышло, остаётся на последней искре, пока не придёт следующий шаг.
     const timerWidth = computed(() => {
-        const time = state.value.time - timePassed.value
-        const tile = Math.round((FRAME_WIDTH * TOTAL_FRAMES * time) / state.value.fullTimer) * FRAME_WIDTH
-        return tile >= 0 ? tile : 0
+        const full = state.value.fullTimer
+        if (!full) return 0
+        const frames = Math.max(1, Math.round((FRAME_WIDTH * TOTAL_FRAMES * (state.value.time - timePassed.value)) / full))
+        return frames * FRAME_WIDTH
     })
     let interval: number
 
-    watch(state, () => {
+    // Отсчёт начинается с новым общим состоянием — и сразу на месте, появившемся посреди шага: страницу открыли
+    // или перезагрузили, мест за столом стало больше или меньше. Личное состояние время шага не несёт: на нём рамка
+    // назад не отходит.
+    watch(
+        commonStates,
+        () => {
+            window.clearInterval(interval)
+            timePassed.value = 0
+            if (state.value.time) {
+                interval = window.setInterval(() => {
+                    timePassed.value += UPDATE_INTERVAL
+                }, UPDATE_INTERVAL)
+            }
+        },
+        { immediate: true },
+    )
+
+    onUnmounted(() => {
         window.clearInterval(interval)
-        timePassed.value = 0
-        if (state.value.time) {
-            interval = window.setInterval(() => {
-                timePassed.value += UPDATE_INTERVAL
-            }, UPDATE_INTERVAL)
-        }
     })
 </script>
 
@@ -98,29 +106,6 @@
     .avatar-frame:hover .status-mark {
         opacity: 0;
         pointer-events: none;
-    }
-
-    /* Галочка «нажал ок»: круг цвета включённой кнопки с тёмной галочкой. Размер — доля рамки, поэтому на узком
-       экране она уменьшается вместе с аватаром. Лежит поверх значков ролей и рамки таймера. */
-    .seen-mark {
-        position: absolute;
-        right: 5%;
-        bottom: 5%;
-        width: 30%;
-        height: 30%;
-        z-index: 2;
-        pointer-events: none;
-        filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
-    }
-
-    .seen-mark circle {
-        fill: var(--primary-color);
-        stroke: var(--primary-color-text);
-        stroke-width: 1;
-    }
-
-    .seen-mark path {
-        fill: var(--primary-color-text);
     }
 
     .quarantine {

@@ -73,6 +73,45 @@ describe('Кнопки хода', () => {
         expect(screen.buttons()).not.toContain('сыграть')
         expect(screen.buttons()).toContain('скинуть')
     })
+
+    // Сыгранная карта уже ушла из руки, и рука неполная, пока по ней что-то не решится. Сыграть или сбросить другую
+    // карту сервер в это время не примет — кнопок быть не должно, какое бы действие ни ждало.
+    it.each([
+        ['«Упорство» — ходящий выбирает карту из трёх', { action: 'uporstvo', target: null }],
+        ['«Виски» — остальные смотрят его руку', { action: 'viski', target: null }],
+        ['«Огнемёт» — цель отвечает', { action: 'ognemet', target: 1 }],
+        ['«Анализ» — цель подтверждает показ', { action: 'analiz', target: 1 }],
+        ['«Подозрение» — цель подтверждает показ', { action: 'podozrenie', target: 1 }],
+        ['«Меняемся местами» — цель отвечает', { action: 'menyaemsyaMestami', target: 1 }],
+        ['«Смывай удочки» — цель отвечает', { action: 'smativayUdochki', target: 1 }],
+        ['«Соблазн» — ходящий предлагает карту', { action: 'soblazn', target: 1 }],
+        ['«Некрономикон» — цель отвечает', { action: 'necronomicon', target: 1 }],
+        ['«Лавкрафт» — цель смотрит его руку', { action: 'lovecraft', target: 1 }],
+        ['«Динамит» — ходящий выбирает путь', { action: 'dynamite', target: 2, dynamiteChoice: { left: 1, right: 3 } }],
+    ])('%s: в руке ходящего нет кнопок «сыграть» и «скинуть»', async (_, pending) => {
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, ...pending })
+        await screen.own({ cards: HAND })
+        await screen.clickCard(0)
+        expect(screen.buttons()).not.toContain('сыграть')
+        expect(screen.buttons()).not.toContain('скинуть')
+    })
+
+    it('«Упорство»: карта из трёх выбрана, рука снова полная — кнопки руки возвращаются', async () => {
+        const screen = await openScreen()
+        await screen.state({ ...myTurn, action: 'uporstvo' })
+        await screen.own({ cards: HAND, chekCards: [card('strah'), card('mimo'), card('uups')] })
+        await screen.clickCard(0)
+        expect(screen.buttons()).not.toContain('сыграть')
+        expect(screen.buttons()).not.toContain('скинуть')
+        // выбор сделан: карта пришла в руку, показ закрыт, ход продолжается
+        await screen.state({ ...myTurn, action: null })
+        await screen.own({ cards: [...HAND, card('mimo')], chekCards: null })
+        await screen.clickCard(4)
+        expect(screen.buttons()).toEqual(expect.arrayContaining(['сыграть', 'скинуть']))
+        await screen.clickButton('сыграть')
+        expect(screen.sent('play-card')).toEqual([[4, null]])
+    })
 })
 
 describe('Кнопки обмена', () => {
@@ -158,7 +197,8 @@ describe('Кнопки-ответы', () => {
         expect(screen.buttons()).not.toContain('ок')
     })
 
-    it('на «Виски» кнопка «ок» у каждого живого: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
+    // Показ руки всем: p1 сыграл «Виски» или вытянул «Уупс» — его руку видят все, «ок» нажимают остальные живые.
+    it('на «Виски» кнопка «ок» у остальных живых, у показавшего её нет: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
         vi.useFakeTimers()
         const shown = { ...myTurn, action: 'viski', showAllHand: HAND }
         const me = await openScreen()
@@ -166,32 +206,33 @@ describe('Кнопки-ответы', () => {
         const other = await openScreen('p2')
         await other.state(shown)
         expect(other.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
+        expect(me.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
         expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
         vi.advanceTimersByTime(1100)
         await vi.advanceTimersByTimeAsync(0)
-        expect(me.buttons()).toContain('ок')
-        expect(other.buttons()).toContain('ок')
-
-        await me.clickButton('ок')
-        expect(me.sent('confirm-view')).toEqual([[]])
-        expect(me.sent('resolve-pass-action')).toEqual([])
-        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у остальных на месте
-        await me.state({ readyPlayers: { 0: true } })
-        await other.state({ readyPlayers: { 0: true } })
-        expect(me.buttons()).not.toContain('ок')
-        vi.advanceTimersByTime(1100)
-        await vi.advanceTimersByTimeAsync(0)
+        // p1 показывает свою руку: подтверждать ему нечего, он ждёт остальных
         expect(me.buttons()).not.toContain('ок')
         expect(other.buttons()).toContain('ок')
 
         await other.clickButton('ок')
         expect(other.sent('confirm-view')).toEqual([[]])
+        expect(other.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет
+        await other.state({ readyPlayers: { 1: true } })
+        await me.state({ readyPlayers: { 1: true } })
+        expect(other.buttons()).not.toContain('ок')
+        expect(me.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).not.toContain('ок')
+
         // показ закрыт — кнопки нет ни у кого
         await other.state({ action: null, showAllHand: null, phase: 3 })
         expect(other.buttons()).not.toContain('ок')
     })
 
-    it('на «Уупс» кнопка «ок» у каждого живого: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
+    it('на «Уупс» кнопка «ок» у остальных живых, у показавшего её нет: появляется через секунду, шлёт confirm-view и пропадает у нажавшего', async () => {
         vi.useFakeTimers()
         const shown = { ...myTurn, currentPanika: card('uups', { type: 'panika' }), showAllHand: HAND, readyPlayers: {} }
         const me = await openScreen()
@@ -199,27 +240,85 @@ describe('Кнопки-ответы', () => {
         await me.state(shown)
         await other.state(shown)
         expect(other.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
+        expect(me.shownIds()).toEqual(['ognemet', 'topor', 'viski', 'analiz'])
         expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
         vi.advanceTimersByTime(1100)
         await vi.advanceTimersByTimeAsync(0)
-        expect(me.buttons()).toContain('ок')
+        // p1 показывает свою руку: подтверждать ему нечего, он ждёт остальных
+        expect(me.buttons()).not.toContain('ок')
         expect(other.buttons()).toContain('ок')
 
-        await me.clickButton('ок')
-        expect(me.sent('confirm-view')).toEqual([[]])
-        expect(me.sent('resolve-pass-action')).toEqual([])
-        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у остальных на месте
-        await me.state({ readyPlayers: { 0: true } })
-        await other.state({ readyPlayers: { 0: true } })
+        await other.clickButton('ок')
+        expect(other.sent('confirm-view')).toEqual([[]])
+        expect(other.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет
+        await other.state({ readyPlayers: { 1: true } })
+        await me.state({ readyPlayers: { 1: true } })
+        expect(other.buttons()).not.toContain('ок')
         expect(me.buttons()).not.toContain('ок')
         vi.advanceTimersByTime(1100)
         await vi.advanceTimersByTimeAsync(0)
         expect(me.buttons()).not.toContain('ок')
-        expect(other.buttons()).toContain('ок')
 
         // показ закрыт — кнопки нет ни у кого
         await other.state({ currentPanika: null, showAllHand: null, phase: 3 })
         expect(other.buttons()).not.toContain('ок')
+    })
+
+    // «Время признаний»: карты показывает не ходящий, а тот, чей круг, — и не всю руку. «Ок» так же у остальных.
+    it('на «Времени признаний» после показа кнопка «ок» у остальных живых, у показавшего её нет: шлёт confirm-view и пропадает у нажавшего', async () => {
+        vi.useFakeTimers()
+        const shown = {
+            ...myTurn,
+            currentPlayer: 3,
+            currentPanika: card('vremyaPriznaniy', { type: 'panika' }),
+            vremyaPriznaniySlot: 0,
+            waitMoveSlot: 0,
+            showAllHand: [card('topor'), card('analiz')],
+            readyPlayers: {},
+        }
+        const me = await openScreen()
+        const other = await openScreen('p2')
+        const third = await openScreen('p4')
+        await me.state(shown)
+        await other.state(shown)
+        await third.state(shown)
+        expect(other.shownIds()).toEqual(['topor', 'analiz'])
+        expect(third.shownIds()).toEqual(['topor', 'analiz'])
+        // p1 показал свои карты: ни «пас», ни «показать карты» — показ закрывают остальные
+        expect(me.buttons()).not.toContain('пас')
+        expect(me.buttons()).not.toContain('показать карты')
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        // подтверждать показавшему нечего, он ждёт остальных
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).toContain('ок')
+        expect(third.buttons()).toContain('ок')
+
+        await other.clickButton('ок')
+        expect(other.sent('confirm-view')).toEqual([[]])
+        expect(other.sent('resolve-pass-action')).toEqual([])
+        // сервер запомнил нажатие: у нажавшего кнопки больше нет, у второго смотрящего — ещё есть
+        const seen = { readyPlayers: { 1: true } }
+        await me.state(seen)
+        await other.state(seen)
+        await third.state(seen)
+        expect(other.buttons()).not.toContain('ок')
+        expect(third.buttons()).toContain('ок')
+        vi.advanceTimersByTime(1100)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(me.buttons()).not.toContain('ок')
+
+        // последний смотрящий закрыл показ: круг перешёл к p2 — теперь карты выбирает он, у p1 кнопок нет
+        const next = { readyPlayers: {}, showAllHand: null, vremyaPriznaniySlot: 1, waitMoveSlot: 1 }
+        await me.state(next)
+        await other.state(next)
+        expect(me.buttons()).not.toContain('ок')
+        expect(other.buttons()).not.toContain('ок')
+        expect(other.buttons()).toEqual(expect.arrayContaining(['пас', 'показать карты']))
     })
 
     it('на «Виски» кнопки «ок» нет у выбывшего и у зрителя', async () => {
@@ -235,17 +334,24 @@ describe('Кнопки-ответы', () => {
         expect(watcher.buttons()).not.toContain('ок')
     })
 
-    it('страница открыта во время показа «Виски»: после первого сообщения от сервера кнопка «ок» появляется', async () => {
+    it('страница открыта во время показа «Виски»: после первого сообщения от сервера кнопка «ок» появляется у того, кто смотрит руку', async () => {
         vi.useFakeTimers()
         const shown = { ...myTurn, action: 'viski', showAllHand: HAND }
         // состояние комнаты приходит вместе со страницей, а своё место за столом игрок узнаёт из первого сообщения
         ;(window as any).gameState = roomState(shown)
         try {
-            const screen = await openScreen()
-            await screen.state(shown)
+            const viewer = await openScreen('p2')
+            await viewer.state(shown)
             vi.advanceTimersByTime(1100)
             await vi.advanceTimersByTimeAsync(0)
-            expect(screen.buttons()).toContain('ок')
+            expect(viewer.buttons()).toContain('ок')
+
+            // а показавшему она и на открытой заново странице не нужна
+            const shownBy = await openScreen()
+            await shownBy.state(shown)
+            vi.advanceTimersByTime(1100)
+            await vi.advanceTimersByTimeAsync(0)
+            expect(shownBy.buttons()).not.toContain('ок')
         } finally {
             delete (window as any).gameState
         }
@@ -282,21 +388,21 @@ describe('«Динамит»: выбор стороны', () => {
     // Цель — второй и слева, и справа: инициатор решает, через кого из соседов полетит бросок.
     const choosing = { ...myTurn, target: 2, action: 'dynamite', dynamiteChoice: { left: 1, right: 3 } }
 
-    it('инициатору две кнопки — кинуть налево и кинуть направо; каждая шлёт своего соседа, пока выбор не открыт — кнопок нет', async () => {
+    it('инициатору две кнопки — кинуть по часовой и против часовой; каждая шлёт своего соседа, пока выбор не открыт — кнопок нет', async () => {
         const me = await openScreen()
         await me.state({ ...choosing, dynamiteChoice: null })
-        expect(me.buttons()).not.toContain('кинуть налево')
+        expect(me.buttons()).not.toContain('кинуть по часовой')
         await me.state(choosing)
-        await me.clickButton('кинуть налево')
-        await me.clickButton('кинуть направо')
+        await me.clickButton('кинуть по часовой')
+        await me.clickButton('кинуть против часовой')
         expect(me.sent('throw-dynamite')).toEqual([[1], [3]])
     })
 
     it('кнопки выбора видны только инициатору', async () => {
         const other = await openScreen('p2')
         await other.state(choosing)
-        expect(other.buttons()).not.toContain('кинуть налево')
-        expect(other.buttons()).not.toContain('кинуть направо')
+        expect(other.buttons()).not.toContain('кинуть по часовой')
+        expect(other.buttons()).not.toContain('кинуть против часовой')
     })
 
     it('цель ждёт, пока идёт выбор: кнопки «пас» у неё нет, после выбора она появляется', async () => {

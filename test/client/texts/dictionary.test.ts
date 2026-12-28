@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getCardDescription, getCardLog, getCardName, getButtonLabel, getHintText } from '../../../src/log'
+import { getCardDescription, getCardLog, getCardName, getButtonLabel, getHintText, getSeatColorName } from '../../../src/log'
 import { userLang } from '../../../src/service'
 
 const require = createRequire(import.meta.url)
@@ -91,6 +93,9 @@ describe('Тексты кнопок', () => {
         // место игрока
         'removePlayer',
         'giveHost',
+        'giveHostConfirm',
+        'giveHostOk',
+        'cancel',
         'gameHost',
         'changeName',
         'newName',
@@ -130,5 +135,63 @@ describe('Тексты подсказок', () => {
 
     it('подсказка о показе руки переведена на все языки', () => {
         expectInAllLanguages('Показывает руку', () => getHintText('Показывает руку' as never), 'подсказка Показывает руку')
+    })
+})
+
+// Пустое место в партии подсказка зовёт цветом стула, как ник игрока. Ник не склоняется, а цвет стоит в трёх падежных
+// позициях: кто ходит, «карты» кого, «обмен с» кем.
+describe('Тексты цветов мест', () => {
+    // Цвета палитры мест — переменные `--slot-color-N` темы; номер цвета — номер места.
+    const palette = (readFileSync(join(__dirname, '..', '..', '..', 'src', 'styles', 'theme.css'), 'utf8').match(/--slot-color-\d+(?=\s*:)/g) ?? []).map(
+        (name) => Number(name.replace(/\D/g, '')),
+    )
+    const names = (slot: number) => ({ nom: getSeatColorName(slot), gen: getSeatColorName(slot, 'gen'), ins: getSeatColorName(slot, 'ins') })
+
+    it('цвета палитры пронумерованы с нуля без пропусков, и у каждого есть название в трёх формах на трёх языках', () => {
+        expect(palette.length).toBeGreaterThan(0)
+        expect(palette).toEqual([...Array(palette.length).keys()])
+        for (const slot of palette) {
+            for (const language of LANGUAGES) {
+                userLang.value = language
+                for (const [form, name] of Object.entries(names(slot))) expect(name, `место ${slot}: ${form} (${language})`).toBeTruthy()
+            }
+        }
+    })
+
+    it('русскому и украинскому нужны три разные формы, английскому склонение не нужно', () => {
+        for (const slot of palette) {
+            for (const language of ['ru', 'ua'] as const) {
+                userLang.value = language
+                expect(new Set(Object.values(names(slot))).size, `место ${slot} (${language})`).toBe(3)
+            }
+            userLang.value = 'en'
+            const { nom } = names(slot)
+            expect(names(slot), `место ${slot} (en)`).toEqual({ nom, gen: nom, ins: nom })
+        }
+    })
+
+    it('на одном языке места зовутся по-разному', () => {
+        for (const language of LANGUAGES) {
+            userLang.value = language
+            const titles = palette.map((slot) => getSeatColorName(slot))
+            expect(new Set(titles).size, language).toBe(titles.length)
+        }
+    })
+
+    it('два зелёных места различаются: светлое — салатовый, тёмное — зелёный', () => {
+        userLang.value = 'ru'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Салатовый', 'Зелёный'])
+        userLang.value = 'ua'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Салатовий', 'Зелений'])
+        userLang.value = 'en'
+        expect([getSeatColorName(5), getSeatColorName(6)]).toEqual(['Light green', 'Green'])
+    })
+
+    it('за пределами палитры места нет: пустая строка', () => {
+        for (const language of LANGUAGES) {
+            userLang.value = language
+            expect(getSeatColorName(palette.length)).toBe('')
+            expect(getSeatColorName(-1)).toBe('')
+        }
     })
 })

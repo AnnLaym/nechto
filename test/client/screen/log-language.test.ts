@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { getCardLog } from '../../../src/log'
 import { card, closeScreens, openScreen } from '../kit/screen'
 
@@ -33,7 +34,7 @@ describe('Журнал игры', () => {
         expect(actors[2].attributes('style')).toContain('color: var(--slot-color-2);')
     })
 
-    it('«Динамит»: в журнале сторона броска — налево или направо, без имени цели', async () => {
+    it('«Динамит»: в журнале сторона броска — по часовой стрелке или против, без имени цели', async () => {
         const screen = await openScreen()
         await screen.state({
             gameLog: [
@@ -44,8 +45,8 @@ describe('Журнал игры', () => {
         const entries = screen.wrapper.findAll('.log .entry')
         // текст записи без карточки: карточка подписана названием карты
         const words = (index: number) => entries[index].text().replace('ДИНАМИТ', '')
-        expect(words(0)).toBe('p1кидает налево')
-        expect(words(1)).toBe('p2кидает направо')
+        expect(words(0)).toBe('p1кидает по часовой')
+        expect(words(1)).toBe('p2кидает против часовой')
         // карточка остаётся в записи: по клику открывается описание промокарты
         expect(entries[0].get('.entry-card').exists()).toBe(true)
     })
@@ -54,11 +55,11 @@ describe('Журнал игры', () => {
         const screen = await openScreen()
         await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'left' }] })
         const entry = () => screen.wrapper.get('.log .entry').text()
-        expect(entry()).toContain('кидает налево')
+        expect(entry()).toContain('кидает по часовой')
         await screen.clickIcon('language')
-        expect(entry()).toContain('throws left')
+        expect(entry()).toContain('throws clockwise')
         await screen.clickIcon('language')
-        expect(entry()).toContain('кидає ліворуч')
+        expect(entry()).toContain('кидає за годинниковою стрілкою')
     })
 
     it('«Паника» в журнале подписана словом «паника»', async () => {
@@ -125,12 +126,33 @@ describe('Журнал игры', () => {
             await screen.state({ gameLog: [entry] })
             const line = screen.wrapper.get('.log .message')
             // «Динамит» печатается не глаголом карты, а стороной броска
-            expect(line.text(), id).toContain(id === 'dynamite' ? 'кидает налево' : getCardLog(id))
+            expect(line.text(), id).toContain(id === 'dynamite' ? 'кидает по часовой' : getCardLog(id))
             expect(line.get('.game-card').exists(), id).toBe(true)
             if (definition.type === 'panika') expect(line.get('.panic').text(), id).toContain('паника')
         }
         await screen.state({ gameLog: [{ card: card('dynamite'), actors: ['p1'], side: 'right' }] })
-        expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает направо')
+        expect(screen.wrapper.get('.log .message').text()).toContain('p1кидает против часовой')
+    })
+
+    it('карту записи можно рассмотреть: долгое нажатие приближает её, а строка журнала с названием карты остаётся на месте', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('ognemet'), actors: ['p1', 'p3'] }] })
+        const entry = screen.wrapper.get('.log .entry')
+        const name = () => entry.findAll('.log-name').map((item) => item.text())
+        expect(name()).toEqual(['ОГНЕМЁТ'])
+        await entry.get('.game-card').trigger('mousedown')
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        // карта приближена — на экране одна, с картинкой и описанием
+        const zoomed = screen.wrapper.findAll('.log .game-card.zoomed')
+        expect(zoomed).toHaveLength(1)
+        expect(zoomed[0].get('.description').exists()).toBe(true)
+        // название карты остаётся в строке журнала на своём месте, а не улетает вместе с картой
+        expect(name()).toEqual(['ОГНЕМЁТ'])
+        expect(entry.get('.log-name').element.closest('.zoomed')).toBe(null)
+        window.dispatchEvent(new Event('mouseup'))
+        await nextTick()
+        expect(screen.wrapper.find('.log .game-card.zoomed').exists()).toBe(false)
+        expect(name()).toEqual(['ОГНЕМЁТ'])
     })
 
     it('служебные записи — выкладывание карты на обмен, ответ, молчание цели — на экран не печатаются', async () => {
@@ -150,6 +172,74 @@ describe('Журнал игры', () => {
         for (const empty of [messages[0], messages[1], messages[3], messages[4]]) {
             expect(empty.element.childElementCount).toBe(0)
         }
+    })
+
+    it('место игрока, вставшего из-за стола, названо цветом стула — кто ходил и на кого играли, в падеже записи', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'start-round', actors: [null], actorColors: [1] },
+                { action: 'grab-card', actors: [null], actorColors: [1] },
+                { action: 'obmen', actors: [null, 'p1'], actorColors: [1, null] },
+                { action: 'obmen', actors: ['p1', null], actorColors: [null, 2] },
+                { action: 'ne-obmen', actors: ['p1', null], actorColors: [null, 2] },
+                { action: 'pokaz', actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('ognemet'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('topor'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('viski'), actors: ['p1', null], actorColors: [null, 2] },
+                { card: card('menyaemsyaMestami'), actors: ['p1', null], actorColors: [null, 2] },
+                { smetKrinj: 'smetKrinj', actors: [null], actorColors: [3] },
+            ],
+        })
+        const lines = () => screen.wrapper.findAll('.log .message').map((item) => item.text())
+        expect(lines()).toEqual([
+            'Красныйходит',
+            'Красныйберет карту',
+            'Красныйобменивается сp1',
+            'p1обменивается сКоричневым',
+            'p1не обменивается сКоричневым',
+            'p1показываетКоричневому',
+            // в записи с картой за целью стоит карточка с названием карты
+            'p1сжигаетКоричневогоОГНЕМЁТ',
+            'p1использует наКоричневомТОПОР',
+            'p1показывает рукуКоричневомуВИСКИ',
+            'p1меняется местами сКоричневымМЕНЯЕМСЯ МЕСТАМИ!',
+            'Оранжевый умирает от кринжа',
+        ])
+        // название цвета написано цветом этого стула, имя игрока — его собственным цветом
+        const red = 'color: var(--slot-color-1);'
+        const own = 'color: var(--slot-color-0);'
+        const brown = 'color: var(--slot-color-2);'
+        expect(screen.logActorColors()).toEqual([
+            red, red, red, own,
+            own, brown, own, brown, own, brown, own, brown, own, brown, own, brown, own, brown,
+            'color: var(--slot-color-3);',
+        ])
+    })
+
+    it('цвет пустого места переводится вместе с языком интерфейса', async () => {
+        const screen = await openScreen()
+        await screen.state({ gameLog: [{ card: card('topor'), actors: ['p1', null], actorColors: [null, 2] }] })
+        const line = () => screen.wrapper.get('.log .message').text()
+        expect(line()).toContain('p1использует наКоричневом')
+        await screen.clickIcon('language')
+        expect(line()).toContain('p1uses onBrown')
+        await screen.clickIcon('language')
+        expect(line()).toContain('p1використовує наКоричневому')
+    })
+
+    it('запись без цвета пустого места остаётся без имени: её мог прислать сервер прежней версии', async () => {
+        const screen = await openScreen()
+        await screen.state({
+            gameLog: [
+                { action: 'start-round', actors: [null] },
+                { action: 'obmen', actors: ['p1', null] },
+                { card: card('viski'), actors: ['p1', null] },
+            ],
+        })
+        expect(screen.wrapper.findAll('.log .message').map((item) => item.text())).toEqual(['ходит', 'p1обменивается с', 'p1показывает рукуВИСКИ'])
+        // пустой метки нет: иначе она раздвинула бы строку журнала
+        expect(screen.logActorColors()).toHaveLength(2)
     })
 
     it('кнопка сворачивает и разворачивает журнал', async () => {

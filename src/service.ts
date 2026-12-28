@@ -1,5 +1,6 @@
 import { Ref, ref, watch } from 'vue'
 import { ReactAppWindow } from './react-common'
+import { getSeatColorName } from './log'
 import { playStateSounds, stopAllSounds } from './sound'
 
 const GAME_CHANNEL = '/bg/nechto'
@@ -8,6 +9,10 @@ const DEFAULT_AVATAR = '/nechto/img/defaultAvatar.png'
 export type User = string
 export type Slot = number
 export type CardId = string
+// Форма, в которой экран зовёт место за столом: именительный — кто ходит, родительный — «сжигает» кого, дательный —
+// «показывает руку» кому, творительный — «обмена с» кем, предложный — «использует на» ком. Ник не склоняется,
+// поэтому форма важна только пустому месту.
+export type NameForm = 'nom' | 'gen' | 'dat' | 'ins' | 'prep'
 
 export interface Card {
     type: 'card' | 'panika'
@@ -73,7 +78,10 @@ export interface NechtoState {
         action?: string
         card?: Card
         actors?: User[]
-        // Сторона броска «Динамита»: налево или направо от того, кто кинул. Имени цели в записи нет.
+        // Цвет пустого места — тем же цветом журнал зовёт его вместо имени: игрок встал из-за стола, а его место ходит.
+        // Лежит рядом с actors (на месте игрока — null) и только у записи, где есть пустое место. В состоянии старого сервера нет.
+        actorColors?: (Slot | null)[]
+        // Сторона броска «Динамита»: по часовой стрелке (сосед слева) или против (сосед справа). Имени цели в записи нет.
         side?: 'left' | 'right'
         panika?: boolean
         smetKrinj?: string
@@ -104,7 +112,11 @@ export interface NechtoState {
     currentCardPanik: Card | null
     fullTimer: number
     waitMoveSlot: Slot | null
+    // Цвет игрока на партию — место, где он начал: после пересадки плашка и имя в журнале остаются своего цвета.
     startSlotColor: Record<User, Slot>
+    // Цвет каждого места в партии — по номеру места: на старте свой, после пересадки — цвет игрока, который на него
+    // пересел. Пустое место хранит цвет игрока, который с него встал. В лобби пусто. В состоянии старого сервера нет.
+    slotColors?: Slot[]
     playerAvatars: Record<User, string>
     winner: string | null
     normSosed: Slot[]
@@ -123,6 +135,9 @@ export interface NechtoState {
 declare const window: ReactAppWindow<NechtoState>
 
 const nechtoState = ref<NechtoState>(window.gameState || ({ inited: false } as NechtoState))
+// Сколько общих состояний пришло с открытия страницы. По каждому рамки таймера начинают отсчёт заново:
+// личное состояние время шага не несёт, и рамка на нём назад не отходит.
+export const commonStates = ref(0)
 let stateMaintained = false
 let nechtoService: ReturnType<typeof createNechtoService> | undefined
 
@@ -136,10 +151,48 @@ export function playerName(user: User | undefined): string {
     return (user !== undefined && nechtoState.value.playerNames[user]) || ''
 }
 
-// Имя игрока, который занимает место за столом.
-export function playerNameAt(slot: Slot | null | undefined): string {
-    const user = slot === null || slot === undefined ? null : nechtoState.value.playerSlots[slot]
-    return user === null ? '' : playerName(user)
+// Цвет места — каким цветом покрашен стул и каким цветом экран зовёт пустое место (PlayerSeat, подсказки). В партии это
+// цвет игрока — места, где он начал партию: после пересадки цвет уезжает вместе с ним, а вставший оставляет свой цвет
+// на стуле, ведь партия продолжает ходить по его месту. В лобби у места свой цвет.
+export function slotColorAt(slot: Slot): Slot {
+    const seated = nechtoState.value.playerSlots[slot]
+    return (seated !== null ? nechtoState.value.startSlotColor[seated] : undefined) ?? nechtoState.value.slotColors?.[slot] ?? slot
+}
+
+// Цвет игрока — как у его плашки за столом. Вставший из-за стола остаётся своего цвета до конца партии.
+export function playerColorSlot(user: User): number {
+    const seat = nechtoState.value.playerSlots.indexOf(user)
+    return seat >= 0 ? slotColorAt(seat) : nechtoState.value.startSlotColor[user] ?? -1
+}
+
+// Имя, которым экран зовёт место за столом: ник сидящего на нём игрока, а пустое место — цвет стула (slotColorAt). Игрок
+// может встать из-за стола посреди партии, а партия продолжает ходить по его месту, и подсказка должна говорить, чей ход.
+export function playerNameAt(slot: Slot | null | undefined, form: NameForm = 'nom'): string {
+    if (slot === null || slot === undefined) return ''
+    const user = nechtoState.value.playerSlots[slot]
+    return user === null || user === undefined ? getSeatColorName(slotColorAt(slot), form) : playerName(user)
+}
+
+// Показ карт всем: «Виски» и «Уупс» открывают руку ходящего, «Время признаний» — выбранные карты того, кто их показывает.
+export function isSharedShow(state: NechtoState) {
+    const panika = state.currentPanika?.id
+    return Boolean(state.showAllHand) && (state.action === 'viski' || panika === 'uups' || panika === 'vremyaPriznaniy')
+}
+
+// Тот, чьи карты открыты на показе всем: на «Времени признаний» — показывающий, на остальных показах — ходящий.
+export function shownSlot(state: NechtoState): Slot | null {
+    return state.currentPanika?.id === 'vremyaPriznaniy' ? state.vremyaPriznaniySlot : state.currentPlayer
+}
+
+// Ждёт ли партия действия этого игрока на текущем шаге: для него идёт время, на его месте рамка таймера,
+// и только ему звучит сигнал конца таймера. Большинство шагов ждут одного игрока — waitMoveSlot.
+// Где действуют несколько: «Цепная реакция» — каждый живой, кто ещё не выбрал карту; показ всем — каждый живой,
+// кроме того, чьи карты показали (он их и так знает), кто ещё не нажал «ок». Зрителя (slot null) партия не ждёт.
+export function isAwaited(state: NechtoState, slot: Slot | null) {
+    if (slot === null || state.phase === 0 || state.umerSlots?.includes(slot)) return false
+    if (state.currentPanika?.id === 'tsepnayaReaksia') return !state.readyPlayers[slot]
+    if (isSharedShow(state)) return slot !== shownSlot(state) && !state.readyPlayers[slot]
+    return state.waitMoveSlot === slot
 }
 
 export function useNechtoService() {
@@ -215,7 +268,7 @@ export function createNechtoService() {
         offerCard: (index: number | null) => socket.emit('vilojit-kartu-na-obmen', index),
         resolveAction: (index: number | null) => socket.emit('resolve-action', index),
         resolvePassAction: () => socket.emit('resolve-pass-action'),
-        // «Ок» на показ всем: игрок подтвердил, что посмотрел руку.
+        // «Ок» на показ всем: игрок подтвердил, что посмотрел чужую руку.
         confirmView: () => socket.emit('confirm-view'),
         // Сторона броска «Динамита»: через какого соседа бросок летит в цель.
         throwDynamite: (middle: Slot) => socket.emit('throw-dynamite', middle),
@@ -256,15 +309,20 @@ export function toggleSound() {
 function maintainState() {
     if (!stateMaintained) {
         stateMaintained = true
+        // Каким было последнее сообщение: личным — в нём роли сходятся с рассадкой — или общим.
+        let personal = false
         window.socket.of(GAME_CHANNEL).on('state', (state: NechtoState) => {
+            personal = false
             nechtoState.value = {
                 ...nechtoState.value,
                 ...state,
                 userId: window.gameApp.userId,
                 userSlot: getUserSlot(state),
             }
+            commonStates.value += 1
         })
         window.socket.of(GAME_CHANNEL).on('player-state', (state: NechtoState) => {
+            personal = true
             nechtoState.value = {
                 ...nechtoState.value,
                 ...state,
@@ -313,7 +371,7 @@ function maintainState() {
                     service.selectedTarget.value = null
                 }
             }
-            playStateSounds(before, state)
+            playStateSounds(before, state, personal)
         })
     }
 }

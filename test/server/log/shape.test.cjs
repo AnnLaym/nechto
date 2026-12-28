@@ -24,6 +24,14 @@ test('Форма записи журнала: настоящие записи п
         { card: card('viski'), actors: ['p1', null] },
         { card: card('nikakogoShahlika'), actors: ['p2'] },
         { card: card('dynamite'), actors: ['p1'], side: 'left' },
+        // место игрока, вставшего из-за стола, названо цветом стула — кто ходил и на кого играли
+        { action: 'start-round', actors: [null], actorColors: [1] },
+        { action: 'obmen', actors: ['p1', null], actorColors: [null, 2] },
+        { action: 'obmen', actors: [null, 'p2'], actorColors: [0, null] },
+        { card: card('viski'), actors: ['p1', null], actorColors: [null, 2] },
+        { card: card('nikakogoShahlika'), actors: [null], actorColors: [3] },
+        { card: card('dynamite'), actors: [null], side: 'left', actorColors: [0] },
+        { smetKrinj: 'smetKrinj', actors: [null], actorColors: [4] },
         { card: card('uups'), panika: true },
         { card: card('uups'), panika: true, bot: true },
         { smetKrinj: 'smetKrinj', actors: ['p2'] },
@@ -56,6 +64,15 @@ test('Форма записи журнала: настоящие записи п
         [{ card: card('uups'), panika: true, bot: true, actors: ['p1'] }, /«Панике» не в порядке/],
         [{ act: 'start-obmenivatsa', actors: ['p1'] }, /служебная запись неизвестного вида/],
         [{ act: 'something-else', actors: 0 }, /служебная запись неизвестного вида/],
+        // пустое место названо цветом
+        [{ action: 'start-round', actors: [null] }, /пустое место в записи без цвета/],
+        [{ card: card('ognemet'), actors: [null, 'p2'] }, /пустое место в записи без цвета/],
+        [{ card: card('strah'), actors: [null] }, /пустое место в записи без цвета/],
+        // цвет — только у пустого места, ровно один на каждое и в пределах двенадцати
+        [{ action: 'start-round', actors: ['p1'], actorColors: [1] }, /цвет пустого места в записи не в порядке/],
+        [{ action: 'obmen', actors: ['p1', null], actorColors: [null, 12] }, /цвет пустого места в записи не в порядке/],
+        [{ action: 'obmen', actors: ['p1', null], actorColors: [null, null] }, /цвет пустого места в записи не в порядке/],
+        [{ action: 'obmen', actors: ['p1', null], actorColors: [null] }, /цвет пустого места в записи не в порядке/],
     ]
     for (const [entry, pattern] of broken) assert.match(logEntryProblem(entry, users), pattern, JSON.stringify(entry))
 })

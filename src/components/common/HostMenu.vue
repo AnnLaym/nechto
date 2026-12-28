@@ -6,7 +6,7 @@
                     <img :src="button.icon" class="button-icon" :title="button.title" @click="button.onClick" />
                 </template>
                 <template v-else>
-                    <MaterialIcon :icon="button.icon" button :title="button.title" @click="button.onClick" />
+                    <MaterialIcon :icon="button.icon" button :active="button.active" :title="button.title" @click="button.onClick" />
                 </template>
             </div>
             <MaterialIcon icon="settings" />
@@ -50,11 +50,13 @@
         justify-content: flex-end;
     }
 
-    /* Кнопка со своим значком-картинкой. */
+    /* Кнопка со своим значком-картинкой. Переключатели кликают подряд туда-сюда, и картинка при этом
+       выделялась мышью — выделение выключено. */
     .button-icon {
         width: 24px;
         height: 24px;
         cursor: pointer;
+        user-select: none;
         filter: invert(1);
     }
 

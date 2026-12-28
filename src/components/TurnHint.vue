@@ -52,11 +52,11 @@
                     </span>
                 </span>
                 <span v-if="state.isObmenReady" class="player nick">
-                    {{ playerNameAt(state.currentPlayer) }}
+                    {{ playerNameAt(state.currentPlayer, 'ins') }}
                 </span>
                 <span v-if="!state.isObmenReady" class="exchange">
                     <span class="nick">
-                        {{ playerNameAt(state.target) }}
+                        {{ playerNameAt(state.target, 'ins') }}
                     </span>
                 </span>
             </span>
@@ -66,9 +66,9 @@
                 </span>
                 <span>{{ getHintText('Выбирает карту для обмена') }}</span>
                 <span class="exchange-pair">
-                    <span>{{ getHintText('c') }}</span>
+                    <span>{{ getHintText('с') }}</span>
                     <span class="nick">
-                        {{ playerNameAt(state.target) }}
+                        {{ playerNameAt(state.target, 'ins') }}
                     </span>
                 </span>
             </span>
@@ -80,8 +80,8 @@
                 class="phrase">
                 <span class="nick">{{ playerNameAt(state.target) }}</span>
                 {{ getHintText('Выбирает карту для обмена') }}
-                {{ getHintText('c') }}
-                <span class="nick">{{ playerNameAt(state.currentPlayer) }}</span>
+                {{ getHintText('с') }}
+                <span class="nick">{{ playerNameAt(state.currentPlayer, 'ins') }}</span>
             </span>
             <span v-if="state.phase === 1" class="phrase">
                 <span class="player nick">
@@ -132,7 +132,7 @@
                 &nbsp;
                 {{ getHintText('просмотр карты') }}
                 <div class="player nick">
-                    {{ playerNameAt(state.target) }}
+                    {{ playerNameAt(state.target, 'gen') }}
                 </div>
             </div>
             <div v-if="state.phase === 2 && state.action === 'ognemet'" class="phrase">

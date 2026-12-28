@@ -26,7 +26,7 @@ import uporstvoFile from './components/zvuki/uporstvo.mp3'
 import viskiFile from './components/zvuki/viski.mp3'
 import zakolchennayDverFile from './components/zvuki/zakolchennayDver.mp3'
 import zarajenieFile from './components/zvuki/zarajenie.mp3'
-import { NechtoState, soundOff } from './service'
+import { isAwaited, NechtoState, soundOff } from './service'
 
 // Звуки карт названы по id карты, звуки событий — по событию.
 // Звуки «Мимо!», «Никакого шашлыка!» и «Соблазна» записаны, но пока ни на что не назначены.
@@ -86,6 +86,20 @@ const quietSounds = new Set<SoundName>([
     'dynamite',
 ])
 
+// Карты, чей звук звучит при розыгрыше или защите: звук назван по id карты. «Огнемёт», «Некрономикон» и «Динамит»
+// сюда не входят: их звук звучит, когда цель выбыла.
+const cardSounds: Record<string, SoundName> = {
+    topor: 'topor',
+    glyadiPoStoronam: 'glyadiPoStoronam',
+    viski: 'viski',
+    uporstvo: 'uporstvo',
+    mneIZdesNePloha: 'mneIZdesNePloha',
+    strah: 'strah',
+    podozrenie: 'podozrenie',
+    analiz: 'analiz',
+    lovecraft: 'lovecraft',
+}
+
 function playSound(name: SoundName) {
     if (soundOff.value) return
     if (quietSounds.has(name)) {
@@ -104,19 +118,41 @@ export function stopAllSounds() {
     }
 }
 
-// Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
-export function playStateSounds(before: NechtoState, after: NechtoState) {
-    if (!before.inited) return
+// Роли приходят только личным сообщением, и в нём они сходятся с рассадкой. В общем сообщении место игрока уже новое,
+// а роли ещё прежние: после пересадки выходило, что роль сменилась, — свой звук слышал и Нечто, пересаженный на другое
+// место, и переехавший на прежнее место Нечто или заражённого. Поэтому роль сравнивается только по личным сообщениям:
+// новое — с прошедшим личным. lastPersonal — последнее пришедшее личное состояние; null, пока после загрузки страницы
+// не пришло ни одного.
+let lastPersonal: NechtoState | null = null
 
-    // Сервер считает сигналы конца таймера — время хода дошло до последней четверти: на росте счётчика звучит сигнал.
-    if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0)) {
+// Кто сидит за столом, независимо от рассадки.
+const seatedList = (state: NechtoState) => state.playerSlots.filter((player) => player !== null).sort().join()
+// Занятые места, независимо от того, кто где сидит.
+const takenSeats = (state: NechtoState) => state.playerSlots.map((player) => player !== null).join()
+
+// Звуки на то, что изменилось в партии: before — прежнее состояние, after — новое.
+// personal — after пришло личным сообщением: звуки роли играются только по нему.
+export function playStateSounds(before: NechtoState, after: NechtoState, personal: boolean) {
+    if (!before.inited) {
+        // Состояние, с которого страница начала: нынешняя роль из него станет прежней для следующих сообщений.
+        if (personal) lastPersonal = after
+        return
+    }
+
+    // Сервер считает сигналы конца таймера — время шага дошло до последней четверти: на росте счётчика звучит сигнал.
+    // Счётчик уходит всем игрокам, а слышит его только тот, кого партия ждёт на этом шаге.
+    if ((after.timerEnds ?? 0) > (before.timerEnds ?? 0) && isAwaited(after, after.userSlot)) {
         playSound('timerEnd')
     }
 
     const lastLog = after.gameLog[after.gameLog.length - 1]
-    const lastCard = lastLog?.card?.id
+    // Записи журнала, которых в нём не было: журнал только растёт, кроме сброса на старте партии.
+    const added = after.gameLog.length > before.gameLog.length ? after.gameLog.slice(before.gameLog.length) : []
 
-    if (before.currentPlayer !== before.userSlot && after.currentPlayer === after.userSlot && !after.spectators.includes(after.userId)) {
+    // Начало моего хода — только у того, кто сидел за столом и прежде, и сидит теперь. Вернувшемуся на своём ходе
+    // звук не звучит: партия ждала его всё это время, и ход заново не начинался. У вставшего и у зрителя места нет,
+    // и пустой ход в конце партии не должен совпасть с пустым местом.
+    if (before.userSlot !== null && after.userSlot !== null && before.currentPlayer !== before.userSlot && after.currentPlayer === after.userSlot) {
         playSound('startRound')
     }
 
@@ -132,15 +168,19 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
         playSound('drawCard')
     }
 
-    if (before.phase === 2 && before.playerSlots.join('') !== after.playerSlots.join('')) {
+    // Пересадка: за столом те же игроки на тех же местах, но в другом порядке — так меняет только карта. Кто-то встал,
+    // сел или пересел сам — состав или занятые места изменились, это не пересадка.
+    if (
+        before.phase === 2 &&
+        before.playerSlots.join('') !== after.playerSlots.join('') &&
+        seatedList(before) === seatedList(after) &&
+        takenSeats(before) === takenSeats(after)
+    ) {
         playSound('swapSeats')
     }
 
     if (before.gameLog.length !== after.gameLog.length) {
         playSound('click')
-        if (lastCard === 'topor') {
-            playSound('topor')
-        }
     }
 
     // Цель последней записи журнала выбывает: слот сравнивается как число, а не как строка,
@@ -157,51 +197,41 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
                 playSound('dynamite')
             }
         }
+    }
 
-        if (lastCard === 'glyadiPoStoronam' && before.invertDirection !== after.invertDirection) {
-            playSound('glyadiPoStoronam')
-        }
-
-        if (lastCard === 'viski' && after.showAllHand?.length !== before.showAllHand?.length && after.showAllHand !== null) {
-            playSound('viski')
-        }
-
-        if (lastCard === 'uporstvo' && before.gameLog[before.gameLog.length - 1]?.card?.id !== 'uporstvo') {
-            playSound('uporstvo')
-        }
-
-        if (lastCard === 'mneIZdesNePloha' && before.phase === 2 && after.phase === 3) {
-            playSound('mneIZdesNePloha')
-        }
-
-        if (lastCard === 'strah' && after.action === 'strah') {
-            playSound('strah')
-        }
-
-        if (lastCard === 'podozrenie' && after.action === 'podozrenie') {
-            playSound('podozrenie')
-        }
-
-        if (lastCard === 'analiz' && after.action === 'analiz') {
-            playSound('analiz')
-        }
-
-        if (lastCard === 'lovecraft' && after.action === 'lovecraft') {
-            playSound('lovecraft')
-        }
+    // Звуки карт — по новым записям журнала: каждый розыгрыш и каждая защита пишут свою запись и уходят с ней одним
+    // сообщением. Действие «Страха», «Подозрения», «Анализа» и «Лавкрафта» висит в состоянии, но звук звучит один раз —
+    // с записью; сообщения без записи (пауза, вставание, сигнал таймера) звучат своими звуками.
+    // Одной последней записью обходиться нельзя: после «Упорства» в руке снова пять карт, и в тот же ход играется ещё
+    // карта, часто второе «Упорство», — условие «прошлая запись — другая» оставляло вторую без звука.
+    for (const entry of added) {
+        const id = entry.card?.id
+        const sound = id === undefined ? undefined : cardSounds[id]
+        if (sound) playSound(sound)
     }
 
     if (Object.values(before.readyPlayers).filter((it) => it === true).length !== Object.values(after.readyPlayers).filter((it) => it === true).length) {
         playSound('click')
     }
 
-    if (!soundOff.value) {
-        // Смотрим на новые записи: прежнего списка может вообще не быть, и тогда проверять нечего.
-        // Карантин звучит, когда его поставили, и на каждый шаг отсчёта — до последнего.
-        const quarantines = new Set([...Object.keys(before.karantin ?? {}), ...Object.keys(after.karantin ?? {})])
-        for (const slot of quarantines) {
-            const now = after.karantin?.[Number(slot)] ?? 0
-            const was = before.karantin?.[Number(slot)] ?? 0
+    // Карантин звучит, когда его поставили, и на каждый шаг отсчёта — до последнего.
+    // Карантин стоит у игрока и при пересадке картой едет вместе с ним: сравнивается по игрокам, а не по местам.
+    // Только в партии: в лобби карантин с прошлой партии лежит на столе до начала новой, и пересадка на такое место,
+    // сброс стола и раздача новых мест перед стартом — не события.
+    // Пересадка картой меняет игроков местами, и занятые места те же. Встал или сел кто-то сам — занятые места уже
+    // другие, и пересевший на новое место карантин не ставил: он мог застать его там.
+    if (before.phase !== 0) {
+        const seatsKept = takenSeats(before) === takenSeats(after)
+        const seated = new Set([...before.playerSlots, ...after.playerSlots])
+        for (const player of seated) {
+            if (player === null) continue
+            const wasSlot = before.playerSlots.indexOf(player)
+            const nowSlot = after.playerSlots.indexOf(player)
+            // игрока не было или не стало — сравнивать не с чем
+            if (wasSlot === -1 || nowSlot === -1) continue
+            if (!seatsKept && wasSlot !== nowSlot) continue
+            const now = after.karantin?.[nowSlot] ?? 0
+            const was = before.karantin?.[wasSlot] ?? 0
             if ((now === 2 && was !== 2) || now === was - 1) {
                 playSound('karantin')
             }
@@ -217,11 +247,29 @@ export function playStateSounds(before: NechtoState, after: NechtoState) {
         playSound('nechtoWin')
     }
 
-    if (after.nechto === after.userSlot && before.nechto !== after.userSlot && (before.phase === 1 || before.phase === 2 || before.phase === 3)) {
-        playSound('nechto')
-    }
+    if (personal) {
+        // Первое личное состояние после загрузки страницы приносит нынешнюю роль — прежней не было, и смена не звучит.
+        // Иначе Нечто и заражённый слышали свой звук после каждой перезагрузки страницы, а в лобби после партии —
+        // и заражённый, открывший страницу.
+        if (lastPersonal) {
+            const was = lastPersonal
+            // Смену роли слышит только тот, кто сидел за столом и прежде, и на том же месте. Вставший получает личное
+            // состояние без ролей, и выходило, что человек «стал Нечто», а вернувшийся заражённый — что его «заразили»;
+            // пересевший сам на чужое место получал роль этого места. В лобби роли не меняются: там раскрыты итоги партии.
+            // Место на прошлом личном сообщении неизвестно, если общее состояние тогда ещё не приходило: нынешнее считается прежним.
+            const seat = after.userSlot
+            const wasSeat = was.inited ? was.userSlot : seat
+            if (seat !== null && wasSeat === seat && before.phase !== 0) {
+                if (after.nechto === seat && was.nechto !== wasSeat) {
+                    playSound('nechto')
+                }
 
-    if (!before.zarajennie?.includes(before.userSlot!) && after.zarajennie?.includes(after.userSlot!)) {
-        playSound('zarajenie')
+                if (!was.zarajennie?.includes(seat) && after.zarajennie?.includes(seat)) {
+                    playSound('zarajenie')
+                }
+            }
+        }
+
+        lastPersonal = after
     }
 }

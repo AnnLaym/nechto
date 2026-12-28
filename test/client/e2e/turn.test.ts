@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { soundNames } from '../kit/fake-socket'
 import { closeScreens, openScreen } from '../kit/screen'
 import { deckOf, disposeTables, openTable, Table } from './table'
 
@@ -164,6 +163,36 @@ describe('Сквозные: ход через экран', () => {
         expect(p1.raisedCards()).toEqual([])
     })
 
+    it('торчащая карта гаснет сама, когда её владельцу пришло время выбрать карту в «Панике»: «Цепная реакция»', async () => {
+        // p2 берёт «Цепную реакцию» восемнадцатой картой колоды: шестнадцать уходят в стартовые руки, семнадцатую берёт p1.
+        const hands = ['topor', 'viski', 'analiz', 'karantin', 'strah', 'mimo', 'netUjSpasibo', 'glyadiPoStoronam']
+        const table = await openTable(4, deckOf([...hands, ...hands, 'analiz', 'tsepnayaReaksia']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        // обмен p1 с p2: у обоих полученные карты торчат
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        await p2.clickHand('strah')
+        await p2.clickButton('положить карту на обмен')
+        expect(p1.raisedCards()).toEqual([0])
+        expect(p2.raisedCards()).toEqual([0])
+
+        // ход p2: он вытянул «Панику», и она началась сразу; руки не менялись, а подсветка уже погасла — выбирать теперь всем
+        await p2.clickButton('взять карту')
+        expect(table.view('p1').currentPanika.id).toBe('tsepnayaReaksia')
+        expect(p1.raisedCards()).toEqual([])
+        expect(p2.raisedCards()).toEqual([])
+        // p1 выбирает карту для передачи — торчит только его выбор
+        await p1.clickCard(1)
+        expect(p1.raisedCards()).toEqual([1])
+        await p1.clickButton('сыграть панику')
+        expect(table.game.state.tsepnayaReaksiaObmenKard[0]).toBe(1)
+    }, 60000)
+
     it('клик по недопустимой цели ничего не меняет: команду отклоняет сервер', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'topor', 'viski', 'analiz']))
         await sitDown(table)
@@ -177,6 +206,59 @@ describe('Сквозные: ход через экран', () => {
         expect(table.view('p1').phase).toBe(2)
         expect(p1.handIds()).toContain('ognemet')
     })
+
+    it('игрок встал из-за стола посреди партии: пустое место в подсказке и в журнале зовётся цветом стула, а когда он сядет — его ником', async () => {
+        const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
+        await sitDown(table)
+        const p1 = table.screens.p1
+        const p2 = table.screens.p2
+        // хост снял замок мест, и p2 встал в зрители через экран: его рука осталась на месте, партия ходит по нему дальше
+        await p1.clickIcon('lock_outline')
+        await p2.wrapper.get('.spectators-list').trigger('click')
+        expect(p2.sent('spectators-join')).toEqual([[]])
+        expect(table.view('p1').playerSlots[1]).toBe(null)
+
+        // обмен идёт с пустым местом: подсказка зовёт его цветом второго места
+        await p1.clickButton('взять карту')
+        await p1.clickCard(4)
+        await p1.clickButton('скинуть')
+        expect(table.view('p1').phase).toBe(3)
+        expect(p1.hint()).toBe('p1 выбирает карту для обмена с Красным')
+        await p1.clickHand('topor')
+        await p1.clickButton('положить карту на обмен')
+        // за пустое место карту на обмен положил сервер по таймеру, и ход перешёл к этому месту
+        await table.tick(35000)
+        expect(table.view('p1').phase).toBe(1)
+        expect(table.view('p1').currentPlayer).toBe(1)
+        expect(p1.hint()).toBe('Красный должен взять карту')
+        expect(table.screens.p4.hint()).toBe('Красный должен взять карту')
+        // журнал зовёт пустое место тем же цветом — у каждого на экране, в том числе у вставшего
+        const lines = (user: string) => table.screens[user].wrapper.findAll('.log .message').map((item) => item.text())
+        for (const user of ['p1', 'p2', 'p3', 'p4']) {
+            expect(lines(user).slice(-2), user).toEqual(['p1обменивается сКрасным', 'Красныйходит'])
+        }
+        // цвет место принесло в записи от сервера: строка написана тем же цветом
+        expect(table.view('p1').gameLog.slice(-2)).toMatchObject([
+            { action: 'obmen', actors: ['p1', null], actorColors: [null, 1] },
+            { action: 'start-round', actors: [null], actorColors: [1] },
+        ])
+        // строка написана тем же цветом, что принесли записи: у p1 — его цвет, у пустого места — цвет стула
+        const actorColors = (user: string) =>
+            table.screens[user].wrapper.findAll('.log .message').slice(-2).map((item) => item.findAll('.actor').map((actor) => actor.attributes('style')))
+        for (const user of ['p1', 'p2', 'p3', 'p4']) {
+            expect(actorColors(user), user).toEqual([['color: var(--slot-color-0);', 'color: var(--slot-color-1);'], ['color: var(--slot-color-1);']])
+        }
+        // на экране p2 его прежнее место — кнопка «сесть» цветом этого места; p2 садится обратно через экран
+        const seat = p2.freeSeat()
+        expect(seat.attributes('data-slot-color')).toBe('1')
+        const joins = p2.sent('players-join').length
+        await seat.find('.join-seat').trigger('click')
+        expect(p2.sent('players-join').slice(joins)).toEqual([[1]])
+        expect(p1.hint()).toBe('p2 должен взять карту')
+        // вернувшись, он снова назван ником, а его прежние строки остались цветом
+        await p2.clickButton('взять карту')
+        expect(lines('p1').slice(-2)).toEqual(['Красныйходит', 'p2берет карту'])
+    }, 60000)
 
     it('ход, который никто не сделал, за игроков доигрывает таймер', async () => {
         const table = await openTable(4, deckOf(['topor', 'viski', 'analiz', 'karantin']))
@@ -197,30 +279,36 @@ describe('Сквозные: ход через экран', () => {
         expect(table.screens.p2.buttons()).toContain('взять карту')
     }, 60000)
 
-    it('сигнал конца таймера звучит за четверть до конца времени — на всех экранах; выбранные карта и цель при нём не слетают', async () => {
+    it('сигнал конца таймера звучит за четверть до конца времени — только тому, кого ждут; выбранные карта и цель при нём не слетают', async () => {
         const table = await openTable(4, deckOf(['ognemet', 'viski', 'analiz', 'karantin']))
         await sitDown(table)
         const p1 = table.screens.p1
-        const signals = () => soundNames().filter((name) => name === 'timerEnd.wav').length
-        // взятие карты — 15 секунд: сигнал на 11,25 секунде, по одному на каждом из четырёх экранов
+        const signals = (user: string) => table.signalsHeard(user)
+        // взятие карты — 15 секунд: сигнал на 11,25 секунде. Ждут p1 — звучит только на его экране
         await table.tick(11200)
-        expect(signals()).toBe(0)
+        expect(signals('p1')).toBe(0)
         await table.tick(100)
-        expect(signals()).toBe(4)
+        expect(signals('p1')).toBe(1)
+        expect(signals('p2')).toBe(0)
+        expect(signals('p3')).toBe(0)
+        expect(signals('p4')).toBe(0)
         expect(table.view('p1').phase).toBe(1)
         expect(table.view('p1').time).toBeLessThanOrEqual(3750)
         // в самом конце сигнала нет: он уже прозвучал
         await table.tick(3800)
         expect(table.view('p1').phase).toBe(2)
-        expect(signals()).toBe(4)
+        expect(signals('p1')).toBe(1)
 
-        // розыгрыш — 35 секунд: игрок выбрал карту и цель, сигнал их не снимает
+        // розыгрыш — 35 секунд: игрок выбрал карту и цель, сигнал их не снимает; другим игрокам он по-прежнему не адресован
         await p1.clickHand('ognemet')
         await p1.seatOf('p2').trigger('click')
         expect(p1.raisedCards()).toEqual([0])
         expect(p1.seatClasses('p2')).toContain('selected')
         await table.tick(26300)
-        expect(signals()).toBe(8)
+        expect(signals('p1')).toBe(2)
+        expect(signals('p2')).toBe(0)
+        expect(signals('p3')).toBe(0)
+        expect(signals('p4')).toBe(0)
         expect(p1.raisedCards()).toEqual([0])
         expect(p1.seatClasses('p2')).toContain('selected')
         await p1.clickButton('сыграть')

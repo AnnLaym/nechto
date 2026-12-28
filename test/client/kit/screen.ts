@@ -1,7 +1,7 @@
-import { mount, VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, mount, VueWrapper } from '@vue/test-utils'
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
-import { created, FakeSocket, played, soundNames } from './fake-socket'
+import { created, FakeSocket, openingScreen, played, soundNames } from './fake-socket'
 
 export const players = (count: number) => Array.from({ length: count }, (_, index) => `p${index + 1}`)
 export const card = (id: string, extra: object = {}) => ({ type: 'card', id, ...extra })
@@ -51,6 +51,7 @@ export function roomState(overrides: object = {}) {
         isPrevCardPanika: null,
         waitMoveSlot: null,
         startSlotColor: {},
+        slotColors: [],
         playerAvatars: {},
         normSosed: [],
         normPlayer: [],
@@ -140,15 +141,24 @@ export class Screen {
     }
     // Цвет места, где сидит игрок: значение переменной, которое место ставит само из палитры по своему цвету.
     seatColor(name: string) {
-        return this.seatOf(name).element.style.getPropertyValue('--slot-color').trim()
+        return this.seatColorAt(this.whereIs(name))
     }
     // Цвета имён в журнале в порядке записей: стиль, который имя ставит само из палитры мест.
     logActorColors() {
         return this.wrapper.findAll('.log .actor').map((actor) => actor.attributes('style') ?? '')
     }
-    // Где сидит игрок: ряд стола и место в нём, например «top#0» или «right#0».
-    whereIs(name: string) {
-        const seat = this.seatOf(name)
+    // Место за столом в положении whereIs («top#0», «right#0») — на нём может никого не быть.
+    seatAt(where: string) {
+        const seat = this.wrapper.findAll('.seat').find((item) => this.positionOf(item) === where)
+        if (!seat) throw new Error(`места «${where}» нет за столом`)
+        return seat
+    }
+    // Цвет места в положении whereIs: значение переменной, которое место ставит само из палитры по своему цвету.
+    seatColorAt(where: string) {
+        return this.seatAt(where).element.style.getPropertyValue('--slot-color').trim()
+    }
+    // Положение места за столом: ряд стола и место в нём, например «top#0» или «right#0».
+    private positionOf(seat: DOMWrapper<Element>) {
         const row = seat.element.closest('.row-top, .row-bottom, .side-column')
         if (!row) return 'вне стола'
         if (!row.classList.contains('side-column')) return `${row.classList.contains('row-top') ? 'top' : 'bottom'}#${[...row.children].indexOf(seat.element)}`
@@ -156,6 +166,10 @@ export class Screen {
         const table = siblings.findIndex((sibling) => sibling.classList.contains('table-space'))
         const side = siblings.indexOf(row) < table ? 'left' : 'right'
         return `${side}#${siblings.filter((sibling, index) => sibling.classList.contains('side-column') && index < table === (side === 'left')).indexOf(row)}`
+    }
+    // Где сидит игрок: положение его места за столом.
+    whereIs(name: string) {
+        return this.positionOf(this.seatOf(name))
     }
     // Карты в руке: обозначение по картинке; «Заражение» показывается как z<номер>.
     handIds() {
@@ -201,10 +215,13 @@ export async function openScreen(user = 'p1'): Promise<Screen> {
     ;(window as any).gameApp = { userId: user }
     played.length = 0
     created.length = 0
+    // Звуки, созданные при загрузке этого экрана, считаются его: так тест узнаёт, какой экран что сыграл.
+    openingScreen(user)
     const socket = new FakeSocket()
     ;(window as any).socket = socket
     document.body.innerHTML = '<div id="app"></div>'
     const { default: App } = await import('../../../src/App.vue')
+    openingScreen(null)
     const wrapper = mount(App, { attachTo: '#app' })
     const screen = new Screen(wrapper, socket, user)
     screens.push(screen)

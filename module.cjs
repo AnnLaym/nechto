@@ -5,9 +5,16 @@ const utils = require('./utils.cjs')
 // false — с четырёх, как в исходной игре. Дальше режим комнаты переключает хост.
 // testMode — тестовый режим: true — в каждой новой комнате уже сидят боты «кеки», а игрок,
 // у которого в нике есть «test», ходит не спеша и видит все роли; остальные ходят сами за 0,4 секунды.
+// Действуют только при включённом testMode:
+// testDeck — true — партии идут на короткой тестовой колоде, false — на обычной, полной;
+// testBotSlots — места, на которые садятся «кеки»;
+// testBotQuarantine — на сколько своих ходов «кеки» попадают в карантин (0 — без карантина).
 const settings = {
     deathFromThreeInfections: false,
     testMode: false,
+    testDeck: true,
+    testBotSlots: [0, 2, 4, 6],
+    testBotQuarantine: 10,
 }
 
 function init(wsServer, path) {
@@ -75,6 +82,9 @@ function init(wsServer, path) {
                 fullTimer: 0,
                 waitMoveSlot: null,
                 startSlotColor: {},
+                // Цвет каждого места в партии — номер цвета по номеру места: на старте свой, после пересадки — цвет игрока,
+                // который на него пересел. Стул остаётся этого цвета и после того, как игрок с него встал: партия ходит по месту.
+                slotColors: [],
                 playerAvatars: {},
                 normSosed: null,
                 normPlayer: null,
@@ -85,10 +95,10 @@ function init(wsServer, path) {
             this.room = room
             // Тестовый режим: боты «кеки» садятся за стол вместе с созданием комнаты.
             if (settings.testMode === true) {
-                [0, 2, 4, 6].forEach(slot => {
+                settings.testBotSlots.forEach(slot => {
                     room.playerSlots[slot] = `kek${slot}`
                     room.playerNames[`kek${slot}`] = `kek${slot}`
-                    room.karantin[slot] = 10
+                    if (settings.testBotQuarantine > 0) room.karantin[slot] = settings.testBotQuarantine
                 })
             }
             this.lastInteraction = new Date()
@@ -161,6 +171,8 @@ function init(wsServer, path) {
                 if (settings.testMode === true) {
                     const isTestTurn = testUserId.includes(room.playerSlots[room.waitMoveSlot])
                         || testUserId.includes(room.playerSlots[room.vremyaPriznaniySlot])
+                        // На показе всем ждут смотрящих: пока показ не закрыт, они его смотрят.
+                        || (isSharedShow() && awaitingViewers().some(slot => testUserId.includes(room.playerSlots[slot])))
                     room.smallTimer = isTestTurn ? 10 : 0.4
                     room.bigTimer = isTestTurn ? 15 : 0.4
                     // Шаг бота идёт 0,4 секунды: сигнал конца таймера на каждом шаге — не сигнал, а треск.
@@ -185,8 +197,29 @@ function init(wsServer, path) {
                     // Таймер хода выключен или стоит на паузе, а время на просмотр всё равно нужно.
                     room.time = room.smallTimer * 1000
                     runTimer(false, botStep)
+                    // Полная длина шага уходит на экран единицей рамки таймера: без этого рамка считалась бы
+                    // от длины прошлого шага.
+                    room.fullTimer = room.time
                     broadcast()
                 }
+            }
+            // Актёры записи журнала — игроки на местах slots: id игрока, а на пустом месте null. Игрок может встать
+            // из-за стола, а его место продолжает ходить: чтобы строка журнала не осталась без имени, экран зовёт такое
+            // место цветом стула. Цвет места берётся в момент записи и уходит в actorColors (параллельно actors, на месте
+            // игрока — null): после смены мест цвет с места может уехать, а записанная строка остаться прежней.
+            // actorColors лежит только в записи, где есть пустое место.
+            const logActors = (slots) => {
+                const actors = []
+                const actorColors = []
+                let vacant = false
+                for (const slot of slots) {
+                    const user = slot === null ? null : room.playerSlots[slot]
+                    const color = user || slot === null ? null : room.slotColors[slot] ?? null
+                    actors.push(user)
+                    actorColors.push(color)
+                    vacant = vacant || color !== null
+                }
+                return vacant ? { actors: actors, actorColors: actorColors } : { actors: actors }
             }
             const startGame = () => {
                 const playersCount = room.playerSlots.filter((user) => user !== null).length
@@ -235,7 +268,13 @@ function init(wsServer, path) {
                     state.receivedCard = {}
                     // Картинки «Заражения» берутся из папки карт на старте партии: файл, добавленный между партиями, попадает в колоду сам.
                     room.infectionPictures = utils.infectionPictures()
-                    state.deck = utils.createDeck(playersCount, room.startWithNechto, room.promo, settings.testMode === true, room.infectionPictures)
+                    state.deck = utils.createDeck(
+                        playersCount,
+                        room.startWithNechto,
+                        room.promo,
+                        settings.testMode === true && settings.testDeck === true,
+                        room.infectionPictures
+                    )
                     room.playerSlots.forEach((player, slot) => {
                         if (player !== null) {
                             state.playerHand[slot] = state.deck.splice(0, 4)
@@ -243,9 +282,11 @@ function init(wsServer, path) {
                             delete state.playerHand[slot]
                         }
                     })
+                    // Цвет игрока на партию — место, где он начал: после пересадки плашка и имя в журнале остаются своего цвета.
                     room.playerSlots.forEach((player, slot) => {
                         room.startSlotColor[player] = slot
                     })
+                    room.slotColors = room.playerSlots.map((_, slot) => slot)
                     if (settings.testMode === true) {
                         // Партия отмечена в журнале; первым ходит игрок тестового режима, вошедший раньше других.
                         room.gameLog.push({ action: 'test-mode' })
@@ -297,6 +338,11 @@ function init(wsServer, path) {
                 room.vremyaPriznaniySlot = null
                 room.isObmenReady = false
                 state.uporstvoCards = []
+                // Цвета нужны только партии: после пересадки плашка остаётся своего цвета, а пустой стул — цвета вставшего.
+                // В лобби место красит его позиция. Без сброса стулья после партии стоят с цветами её старта, и пересадка
+                // в лобби цвет плашки не меняет.
+                room.startSlotColor = {}
+                room.slotColors = []
                 if (hasNechto && nechtoKilled) {
                     room.winner = 'ebanati'
                 } else if (state.zarajennie.length + (hasNechto ? 1 : 0) === Object.keys(state.playerHand).length) {
@@ -315,7 +361,7 @@ function init(wsServer, path) {
                 room.target = null
                 room.currentPanika = null
                 room.waitMoveSlot = room.currentPlayer
-                room.gameLog.push({ action: 'start-round', actors: [room.playerSlots[room.currentPlayer]] })
+                room.gameLog.push({ action: 'start-round', ...logActors([room.currentPlayer]) })
                 state.tsepnayaReaksiaObmenKard = {}
                 room.readyPlayers = {}
                 flags.quarantineOnSelf = false
@@ -419,15 +465,25 @@ function init(wsServer, path) {
                     return
                 }
                 if (!room.playerSlots.includes(user)) {
-                    // Зрителю личного состояния нет.
-                    userRegistry.send(user, 'player-state', {})
+                    // Зрителю личного состояния нет: личные поля приходят пустыми, а не пропущенными. Экран накладывает
+                    // новое сообщение на прежнее, и игрок, вставший из-за стола посреди партии, иначе остался бы
+                    // с прежней рукой, ролями и картами, показанными лично ему.
+                    userRegistry.send(user, 'player-state', {
+                        nechto: null,
+                        zarajennie: null,
+                        umerZarajennim: null,
+                        chelovek: null,
+                        cards: null,
+                        chekCards: null,
+                        receivedCard: null,
+                    })
                     return
                 }
                 const slot = room.playerSlots.indexOf(user)
-                // Пока идёт обмен с игроком, отметки о полученной карте у него нет: карту для обмена он выбирает заново,
-                // а подсветка прежней выглядела бы как уже сделанный выбор. Сама отметка в партии остаётся — по ней
-                // считается номер следующего обмена.
-                const choosesForExchange = room.phase === 3 && [room.currentPlayer, room.target].includes(slot)
+                // Пока игроку пришло время выбрать карту руки, отметки о полученной у него нет: подсветка прежней
+                // выглядела бы как уже сделанный выбор.
+                const received = state.receivedCard[slot]
+                const ownReceivedCard = choosesHandCard(slot) || received?.cleared ? null : received ?? null
                 // Тестовый режим: игрок с «test» в нике видит все роли.
                 if (settings.testMode === true && testUserId.includes(user)) {
                     userRegistry.send(user, 'player-state', {
@@ -437,7 +493,7 @@ function init(wsServer, path) {
                         chelovek: isChelovek(slot) ? slot : null,
                         cards: state.playerHand[slot],
                         chekCards: state.showCard[slot] ?? null,
-                        receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
+                        receivedCard: ownReceivedCard,
                     })
                     return
                 }
@@ -455,12 +511,13 @@ function init(wsServer, path) {
                     chelovek: isChelovek(slot) ? slot : null,
                     cards: state.playerHand[slot],
                     chekCards: state.showCard[slot] ?? null,
-                    receivedCard: choosesForExchange ? null : state.receivedCard[slot] ?? null,
+                    receivedCard: ownReceivedCard,
                 })
             }
             const sendPersonalStates = () => [...room.onlinePlayers].forEach(user => sendPersonalState(user))
             // Рассылает всем общее состояние, а каждому игроку — его личное.
             const broadcast = () => {
+                dismissReceivedCards()
                 sendCommonState()
                 sendPersonalStates()
             }
@@ -488,6 +545,35 @@ function init(wsServer, path) {
                     endRound()
                 }
             }
+            // Этому игроку пришло время выбрать карту руки для стола: обмен, «Соблазн» или ход внутри «Паники».
+            const choosesHandCard = (slot) => {
+                // Обмен идёт, только когда цель назначена: в конце раунда состояние уходит на экран ещё с фазой обмена,
+                // но уже без цели и с новым ходящим.
+                if (room.phase === 3) return room.target !== null && [room.currentPlayer, room.target].includes(slot)
+                if (room.phase !== 2) return false
+                // На показе всем выбирают не карту, а смотрят.
+                if (room.showAllHand) return false
+                const panika = room.currentPanika?.id
+                if (panika) {
+                    if (panika === utils.cardsDeck.tsepnayaReaksia.id) return !room.readyPlayers[slot]
+                    if (panika === utils.cardsDeck.davaiDrujit.id) return slot === (room.isObmenReady ? room.target : room.currentPlayer)
+                    if (panika === utils.cardsDeck.vremyaPriznaniy.id) return slot === room.vremyaPriznaniySlot
+                    return [utils.cardsDeck.svidanieVSlepuyu.id, utils.cardsDeck.zabivchivost.id].includes(panika)
+                        && slot === room.currentPlayer
+                }
+                // «Соблазн»: ходящий предлагает свою карту, цель отвечает своей — тот же обмен.
+                return room.action === utils.cardsDeck.soblazn.id && slot === (room.isObmenReady ? room.target : room.currentPlayer)
+            }
+            // Отметка полученной карты гаснет навсегда, как только её владельцу пришло время выбрать карту руки:
+            // подсветка прежней выглядела бы как уже сделанный выбор, а после шага возвращаться ей нечем — руку могли
+            // и поменять («Забывчивость», «Свидание вслепую», «Цепная реакция»), и место в отметке стало бы чужим.
+            // Обычного хода и защиты картой здесь нет: перед ходом игрок берёт карту из колоды, рука меняется,
+            // и экран гасит подсветку сам; на защите картой её можно и не играть — отметка остаётся.
+            const dismissReceivedCards = () => {
+                for (const slot of Object.keys(state.receivedCard)) {
+                    if (choosesHandCard(Number(slot))) state.receivedCard[slot].cleared = true
+                }
+            }
             // Полученная в обмене карта торчит на экране того, кто её получил, как будто на неё нажали, — выбранной
             // картой для стола она от этого не становится. Игроку уходит только место этой карты в руке.
             // places — пары «место за столом, карта в руке». Место верно сразу после обмена; с новым обменом отметка
@@ -500,7 +586,7 @@ function init(wsServer, path) {
             const completeExchange = (index, bot) => {
                 room.gameLog.push({
                     action: 'obmen',
-                    actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                    ...logActors([room.currentPlayer, room.target]),
                     bot: bot,
                 })
                 if (typeof state.obmenCardIndex !== 'number' || isNaN(state.obmenCardIndex)) {
@@ -542,7 +628,7 @@ function init(wsServer, path) {
             const hasLethalInfections = (slot) => state.nechto !== slot && countInfections(slot) >= lethalInfections()
             const checkInfectionDeath = (slot) => {
                 if (hasLethalInfections(slot)) {
-                    room.gameLog.push({ smetKrinj: 'smetKrinj', actors: [room.playerSlots[slot]] })
+                    room.gameLog.push({ smetKrinj: 'smetKrinj', ...logActors([slot]) })
                     eliminatePlayer(slot)
                 }
             }
@@ -604,7 +690,7 @@ function init(wsServer, path) {
                 // В журнале — сторона броска, налево или направо от инициатора, как на кнопках выбора; имени цели нет.
                 room.gameLog.push({
                     card: utils.cardsDeck.dynamite,
-                    actors: [room.playerSlots[room.currentPlayer]],
+                    ...logActors([room.currentPlayer]),
                     side: middle === getNextPlayer(false, room.currentPlayer) ? 'left' : 'right',
                 })
                 removeDoor(middle, room.currentPlayer)
@@ -789,7 +875,7 @@ function init(wsServer, path) {
                                     } else {
                                         room.gameLog.push({
                                             action: 'ne-obmen',
-                                            actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                                            ...logActors([room.currentPlayer, room.target]),
                                         })
                                         restartExchange()
                                     }
@@ -823,22 +909,8 @@ function init(wsServer, path) {
                         } else if (room.currentPanika.id === utils.cardsDeck.vremyaPriznaniy.id) {
                             if (room.vremyaPriznaniySlot === null) {
                                 vremyaPriznaniyPanika()
-                                return
-                            }
-                            if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.confessionsFinished) {
-                                room.waitMoveSlot = room.currentPlayer
-                                room.vremyaPriznaniySlot = null
-                                room.currentPanika = null // это надо
-                                room.action = null
-                                startTimer()
-                                broadcast()
-                                startExchange()
                             } else {
-                                room.vremyaPriznaniySlot = getNextPlayer(room.invertDirection, room.vremyaPriznaniySlot)
-                                room.waitMoveSlot = room.vremyaPriznaniySlot
-                                room.showAllHand = null
-                                startTimer()
-                                broadcast()
+                                nextConfession()
                             }
                         }
                     }
@@ -846,7 +918,7 @@ function init(wsServer, path) {
                     const cardIndex = randomDropCardIndex(room.currentPlayer)
                     if (gameOver()) return
                     state.discard.push(...state.playerHand[room.currentPlayer].splice(cardIndex, 1))
-                    room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
+                    room.gameLog.push({ action: 'drop-card', ...logActors([room.currentPlayer]) })
                     broadcast()
                     startExchange()
                 }
@@ -1017,6 +1089,11 @@ function init(wsServer, path) {
                 room.playerSlots[slot2] = firstPlayer
                 state.playerHand[slot1] = secondHand
                 state.playerHand[slot2] = firstHand
+                // Цвет места едет вместе с игроком: на новом месте стул остаётся его цвета.
+                const firstColor = room.slotColors[slot1]
+                const secondColor = room.slotColors[slot2]
+                room.slotColors[slot1] = secondColor
+                room.slotColors[slot2] = firstColor
                 refreshWaitMoveSlot()
             }
             // Верхняя карта колоды; если колода пуста, в неё перетасовывается сброс.
@@ -1026,7 +1103,7 @@ function init(wsServer, path) {
             }
             const grabCard = (bot) => {
                 room.phase = 2
-                room.gameLog.push({ action: 'grab-card', actors: [room.playerSlots[room.currentPlayer]] })
+                room.gameLog.push({ action: 'grab-card', ...logActors([room.currentPlayer]) })
                 let card = takeDeckCard()
                 reshuffle()
                 // Колода и сброс пусты: карта не достаётся, ход продолжается.
@@ -1148,6 +1225,25 @@ function init(wsServer, path) {
             const isAllPlayersReady = () => {
                 return Object.keys(room.readyPlayers).length === Object.keys(state.playerHand).length
             }
+            // Показ всем: «Виски» и «Уупс» открывают руку ходящего, «Время признаний» — выбранные карты того, кто их показывает.
+            const isSharedShow = () => Boolean(room.showAllHand)
+                && (room.action === utils.cardsDeck.viski.id
+                    || [utils.cardsDeck.uups.id, utils.cardsDeck.vremyaPriznaniy.id].includes(room.currentPanika?.id))
+            // Тот, чьи карты смотрят на показе всем.
+            const shownSlot = () => room.currentPanika?.id === utils.cardsDeck.vremyaPriznaniy.id
+                ? room.vremyaPriznaniySlot : room.currentPlayer
+            // Живые игроки, которых ждёт открытый показ всем: все, кроме того, чьи карты показали, — кто ещё не нажал «ок».
+            const awaitingViewers = () => Object.keys(state.playerHand)
+                .map(Number).filter(slot => slot !== shownSlot() && !room.readyPlayers[slot])
+            // Последний из ждущих закрыл показ: «Виски» и «Уупс» ведут к обмену, «Время признаний» — дальше по кругу.
+            const closeSharedShow = () => {
+                if (room.currentPanika?.id === utils.cardsDeck.vremyaPriznaniy.id) {
+                    nextConfession()
+                } else {
+                    room.showAllHand = null
+                    startExchange()
+                }
+            }
             const shufflePlayerSlots = () => {
                 room.playerSlots = utils.shuffleArray(room.playerSlots)
             }
@@ -1192,7 +1288,7 @@ function init(wsServer, path) {
             }
             const uupsPanika = () => {
                 room.showAllHand = state.playerHand[room.currentPlayer]
-                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время.
                 room.readyPlayers = {}
                 startTimer()
                 broadcast()
@@ -1232,7 +1328,7 @@ function init(wsServer, path) {
                 room.waitMoveSlot = room.target
                 room.gameLog.push({
                     action: 'pokaz',
-                    actors: [room.playerSlots[room.currentPlayer], room.playerSlots[room.target]],
+                    ...logActors([room.currentPlayer, room.target]),
                 })
                 startTimer()
                 broadcast()
@@ -1241,7 +1337,7 @@ function init(wsServer, path) {
                 if (room.karantin[target]) {
                     room.gameLog.push({
                         action: 'ne-obmen',
-                        actors: [room.playerSlots[room.currentPlayer], room.playerSlots[target]],
+                        ...logActors([room.currentPlayer, target]),
                     })
                     restartExchange()
                 } else if (slot === room.currentPlayer && !room.isObmenReady) {
@@ -1352,6 +1448,27 @@ function init(wsServer, path) {
                 startTimer()
                 broadcast()
             }
+            // Шаг круга «Времени признаний» закрыт — карты показали, и все их посмотрели, либо показывающий промолчал:
+            // круг идёт дальше. После полного круга или показанного «Заражения» начинается обмен.
+            const nextConfession = () => {
+                room.showAllHand = null
+                // Подтверждения с показанного шага больше ни на что не влияют: следующий показ смотрят заново.
+                room.readyPlayers = {}
+                if (room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer) || flags.confessionsFinished) {
+                    room.waitMoveSlot = room.currentPlayer
+                    room.vremyaPriznaniySlot = null
+                    room.currentPanika = null // это надо
+                    room.action = null
+                    startTimer()
+                    broadcast()
+                    startExchange()
+                } else {
+                    room.vremyaPriznaniySlot = getNextPlayer(room.invertDirection, room.vremyaPriznaniySlot)
+                    room.waitMoveSlot = room.vremyaPriznaniySlot
+                    startTimer()
+                    broadcast()
+                }
+            }
 
             this.userJoin = userJoin
             this.userLeft = userLeft
@@ -1370,7 +1487,7 @@ function init(wsServer, path) {
                     if (room.currentPlayer === slot && room.phase === 2 && room.action === null && [0, 1, 2, 3, 4].includes(index)) {
                         if (canDropCard(slot, index)) {
                             state.discard.push(...state.playerHand[slot].splice(index, 1))
-                            room.gameLog.push({ action: 'drop-card', actors: [room.playerSlots[room.currentPlayer]] })
+                            room.gameLog.push({ action: 'drop-card', ...logActors([room.currentPlayer]) })
                             startExchange()
                         } else {
                             broadcast()
@@ -1394,7 +1511,7 @@ function init(wsServer, path) {
                             target = target ?? room.target
                             room.gameLog.push({
                                 card: card,
-                                actors: [room.playerSlots[room.currentPlayer], (target !== undefined && target !== null) ? room.playerSlots[target] : null],
+                                ...logActors([room.currentPlayer, target ?? null]),
                             })
                         }
                         const nextPlayer = getNextPlayer(room.invertDirection)
@@ -1568,7 +1685,7 @@ function init(wsServer, path) {
                             } else if (card.id === utils.cardsDeck.viski.id) {
                                 room.showAllHand = state.playerHand[room.currentPlayer]
                                 room.action = utils.cardsDeck.viski.id
-                                // Показ держится, пока все живые не подтвердят, что посмотрели, или пока не выйдет время.
+                                // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время.
                                 room.readyPlayers = {}
                                 logCard()
                                 discardPlayedCard()
@@ -1624,7 +1741,7 @@ function init(wsServer, path) {
                             state.discard.push(card)
                         }
                         const logDefense = () => {
-                            room.gameLog.push({ card: card, actors: [room.playerSlots[room.target]] })
+                            room.gameLog.push({ card: card, ...logActors([room.target]) })
                         }
                         if (room.action === utils.cardsDeck.ognemet.id) {
                             if (card.id === utils.cardsDeck.nikakogoShahlika.id) {
@@ -1709,7 +1826,9 @@ function init(wsServer, path) {
                     if (
                         ([utils.cardsDeck.podozrenie.id, utils.cardsDeck.analiz.id, utils.cardsDeck.lovecraft.id].includes(room.action) && slot === room.currentPlayer)
                         || (slot === room.target && !room.dynamiteChoice)
-                        || slot === room.vremyaPriznaniySlot
+                        // Пас в круге «Времени признаний» — от того, чей круг, и только пока карты не показаны: показ
+                        // закрывают остальные, посмотрев его.
+                        || (slot === room.vremyaPriznaniySlot && room.showAllHand === null)
                     ) {
                         resolvePassAction()
                     }
@@ -1722,14 +1841,13 @@ function init(wsServer, path) {
                     }
                 },
                 'confirm-view': (slot) => {
-                    // «Ок» на показ всем («Виски», «Уупс») нажимает каждый живой игрок один раз; последний
-                    // закрывает показ, и обмен начинается, не дожидаясь таймера.
-                    const isSharedShow = room.action === utils.cardsDeck.viski.id || room.currentPanika?.id === utils.cardsDeck.uups.id
-                    if (room.phase === 2 && isSharedShow && room.showAllHand && state.playerHand[slot] && !room.readyPlayers[slot]) {
+                    // «Ок» на показ всем нажимает каждый живой игрок один раз, кроме того, чьи карты показали: он их
+                    // и так знает, его «ок» ничего не меняет. Последний из остальных закрывает показ, и партия идёт
+                    // дальше, не дожидаясь таймера: «Виски» и «Уупс» — к обмену, «Время признаний» — по кругу.
+                    if (room.phase === 2 && isSharedShow() && awaitingViewers().includes(slot)) {
                         room.readyPlayers[slot] = true
-                        if (isAllPlayersReady()) {
-                            room.showAllHand = null
-                            startExchange()
+                        if (awaitingViewers().length === 0) {
+                            closeSharedShow()
                         } else {
                             broadcast()
                         }
@@ -1780,6 +1898,9 @@ function init(wsServer, path) {
                                 return
                             }
                             room.showAllHand = shownIndexes.map(index => playerHand[index])
+                            // Показ держится, пока остальные живые не подтвердят, что посмотрели, или пока не выйдет время:
+                            // готовность с прошлого шага не считается.
+                            room.readyPlayers = {}
                             if (infectionIndexes.length > 0 || room.vremyaPriznaniySlot === getNextPlayer(!room.invertDirection, room.currentPlayer)) {
                                 flags.confessionsFinished = true
                             }

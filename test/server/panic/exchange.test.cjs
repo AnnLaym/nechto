@@ -2,7 +2,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { atPanic, current, target, shown } = require('./scenario.cjs')
-const { disposeGames, players, withInfections, LETHAL_INFECTIONS_VARIANTS } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, withInfections, LETHAL_INFECTIONS_VARIANTS } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -201,4 +201,131 @@ test('«Раз, два»: после пересадки обмен идёт ка
     assert.equal(h.hand('p1')[1], 'karantin')
     assert.deepEqual(h.view('p1').receivedCard, { index: 1, exchange: 1 })
     assert.deepEqual(h.view(neighbour).receivedCard, { index: 1, exchange: 1 })
+})
+
+// Отметка карты, полученной в обмене, торчит на экране, пока игроку не пришло время выбрать карту руки: обмен,
+// ответ картой или ход внутри «Паники». Тогда она гаснет навсегда: подсветка прежней выглядела бы как уже сделанный
+// выбор, а после шага рука могла измениться. Номер обмена в погашенной отметке сохраняется — по нему считается номер
+// следующего.
+const MARKED = { p1: 0, p2: 1, p3: 2, p4: 3 }
+// Всем игрокам — отметка полученной карты из обмена № 1. Повторный вход игрока рассылает состояние целиком —
+// общее и личные: h.sync() рассылает только общее.
+const markedAll = (h) => {
+    for (const [user, index] of Object.entries(MARKED)) h.game.state.receivedCard[h.slot(user)] = { index, exchange: 1 }
+    h.join('p1')
+    return h
+}
+const marked = (user) => ({ index: MARKED[user], exchange: 1 })
+
+test('Отметка полученной карты: «Цепная реакция» — гаснет у всех, пока выбирают карту, и не возвращается', () => {
+    const h = markedAll(atPanic('tsepnayaReaksia', { hands: CHAIN }))
+    for (const user of players(4)) assert.equal(h.view(user).receivedCard, null, user)
+    h.panic('p1', { index: 0 })
+    // выбравшему отметка не возвращается, пока остальные выбирают
+    assert.equal(h.view('p1').receivedCard, null)
+    for (const user of ['p2', 'p3', 'p4']) h.panic(user, { index: 0 })
+    // пришедшие карты отмечены, номер обмена идёт дальше
+    for (const user of players(4)) assert.deepEqual(h.view(user).receivedCard, { index: 3, exchange: 2 }, user)
+})
+
+test('Отметка полученной карты: «Давай дружить» — гаснет у выбирающих и держится у тех, кто карту не выбирает', () => {
+    const h = markedAll(atPanic('davaiDrujit'))
+    h.panic('p1', { target: 'p3', index: 0 })
+    // ходящий выбрал свою карту, цель выбирает ответную
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.equal(h.view('p3').receivedCard, null)
+    assert.deepEqual(h.view('p2').receivedCard, marked('p2'))
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+    h.panic('p3', { index: 2 })
+    // обмен по «Панике» отмечен у обоих; сразу обычный обмен ходящего с соседом — они снова выбирают
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.deepEqual(h.view('p3').receivedCard, { index: 2, exchange: 2 })
+    assert.equal(h.view('p2').receivedCard, null)
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+    h.put('p1', 'smativayUdochki')
+    h.answer('p2', 'analiz')
+    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 3 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 0, exchange: 3 })
+    assert.deepEqual(h.view('p3').receivedCard, { index: 2, exchange: 2 })
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+})
+
+test('Отметка полученной карты: «Время признаний» — гаснет у показывающего, у остальных держится', () => {
+    const h = markedAll(atPanic('vremyaPriznaniy'))
+    // ходящий только запускает круг — карту он не выбирает
+    assert.deepEqual(h.view('p1').receivedCard, marked('p1'))
+    h.panic('p1')
+    assert.equal(h.view('p1').receivedCard, null)
+    for (const user of ['p2', 'p3', 'p4']) assert.deepEqual(h.view(user).receivedCard, marked(user), user)
+    h.panic('p1', { index: 0, index1: 1, index2: 2, index3: 3 })
+    // карты показаны: показавший карту больше не выбирает, но отметка не возвращается
+    assert.equal(h.view('p1').receivedCard, null)
+    for (const user of ['p2', 'p3', 'p4']) h.seen(user)
+    assert.equal(h.view('p2').receivedCard, null)
+    assert.deepEqual(h.view('p3').receivedCard, marked('p3'))
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+})
+
+test('Отметка полученной карты: «Свидание вслепую» и «Забывчивость» — у ходящего гаснет, у остальных держится', () => {
+    const blind = markedAll(atPanic('svidanieVSlepuyu', { deck: ['analiz'] }))
+    assert.equal(blind.view('p1').receivedCard, null)
+    assert.deepEqual(blind.view('p2').receivedCard, marked('p2'))
+    blind.panic('p1', { index: 0 })
+    assert.deepEqual(blind.view('p1').receivedCard, { index: 3, exchange: 2 })
+
+    const forget = markedAll(atPanic('zabivchivost', { deck: ['strah', 'mneIZdesNePloha', 'netUjSpasibo'] }))
+    assert.equal(forget.view('p1').receivedCard, null)
+    assert.deepEqual(forget.view('p3').receivedCard, marked('p3'))
+    forget.panic('p1', { index1: 0, index2: 2, index3: 3 })
+    // руку поменяли: прежняя отметка не возвращается — её место в руке уже чужое. Дальше обычный обмен.
+    assert.equal(forget.common().phase, 3)
+    assert.equal(forget.view('p1').receivedCard, null)
+    assert.equal(forget.view('p2').receivedCard, null)
+    assert.deepEqual(forget.view('p4').receivedCard, marked('p4'))
+})
+
+// Партия, в которой p1 сыграл карту на p2 и ждёт ответа; у всех — отметка полученной карты.
+const underAttack = (card, answer) => {
+    const h = createGame()
+    h.table(players(4))
+    h.act('p1', 'set-promo', true, true, true)
+    h.start()
+    h.fresh({ hands: { p1: [card, 'topor', 'viski', 'analiz'], p2: [answer, 'analiz', 'viski', 'mimo'] } })
+    h.toPlay()
+    h.play('p1', card, 'p2')
+    assert.equal(h.common().action, card)
+    return markedAll(h)
+}
+
+test('Отметка полученной карты: «Соблазн» — гаснет у того, кто выбирает карту для обмена, у посторонних держится', () => {
+    const h = underAttack('soblazn', 'analiz')
+    // ходящий предлагает карту: цель её пока не выбирает
+    assert.equal(h.view('p1').receivedCard, null)
+    assert.deepEqual(h.view('p2').receivedCard, marked('p2'))
+    assert.deepEqual(h.view('p3').receivedCard, marked('p3'))
+    h.respond('p1', 'topor')
+    assert.equal(h.view('p2').receivedCard, null)
+    h.act('p2', 'resolve-soblazn', h.indexOf('p2', 'analiz'))
+    // обмен состоялся, ход перешёл: полученные карты отмечены у обоих и снова видны
+    assert.equal(h.common().phase, 1)
+    assert.deepEqual(h.view('p1').receivedCard, { index: 0, exchange: 2 })
+    assert.deepEqual(h.view('p2').receivedCard, { index: 0, exchange: 2 })
+    assert.deepEqual(h.view('p3').receivedCard, marked('p3'))
+    assert.deepEqual(h.view('p4').receivedCard, marked('p4'))
+})
+
+test('Отметка полученной карты: защита картой — не выбор для стола: пока цель отвечает, отметка на месте', () => {
+    const answers = { ognemet: 'nikakogoShahlika', menyaemsyaMestami: 'mneIZdesNePloha', smativayUdochki: 'mneIZdesNePloha' }
+    for (const [card, answer] of Object.entries(answers)) {
+        const h = underAttack(card, answer)
+        assert.deepEqual(h.view('p2').receivedCard, marked('p2'), card)
+        assert.deepEqual(h.view('p1').receivedCard, marked('p1'), card)
+        // ответ картой запускает обычный обмен ходящего: там карту выбирают они двое — у них отметки гаснут
+        h.respond('p2', answer)
+        assert.equal(h.common().phase, 3, card)
+        assert.equal(h.view('p1').receivedCard, null, card)
+        assert.equal(h.view('p2').receivedCard, null, card)
+        assert.deepEqual(h.view('p3').receivedCard, marked('p3'), card)
+        assert.deepEqual(h.view('p4').receivedCard, marked('p4'), card)
+    }
 })

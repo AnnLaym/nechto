@@ -105,9 +105,11 @@
             onClick: run(toggleSound),
         },
         { icon: 'shuffle', title: getButtonLabel('shufflePlayers'), onClick: run(() => service.shufflePlayers()) },
+        // Пока пауза стоит, кнопка показывает «продолжить» и остаётся подсвеченной: по таймерам игроков паузу не видно.
         {
-            icon: 'pause_circle_filled',
+            icon: state.value.paused ? 'play_circle_filled' : 'pause_circle_filled',
             title: getButtonLabel(state.value.paused ? 'resumeGame' : 'pauseGame'),
+            active: state.value.paused,
             onClick: run(() => service.pauseGame()),
         },
         { icon: 'timer', title: getButtonLabel('turnTimers'), onClick: togglePopup('timer') },

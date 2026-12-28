@@ -74,7 +74,16 @@ describe('Сквозные: функции хоста через экран', ()
         const p2 = table.screens.p2
         await sitDown(table)
         expect(p2.wrapper.findAll('i[title="Передать хоста"]')).toHaveLength(0)
+        // значок не отдаёт хоста сам: платформа спрашивает хоста, и хост меняется только после согласия
         await p1.wrapper.get('i[title="Передать хоста"]').trigger('click')
+        expect(table.game.room.hostId).toBe('p1')
+        const question = ((window as any).popup.confirm as { mock: { calls: unknown[][] } }).mock.calls[0] as unknown as [
+            unknown,
+            (answer: object) => void,
+        ]
+        expect(question[0]).toEqual({ content: 'Передать хоста игроку p2?', default_btns: { ok: 'Передать', cancel: 'Отмена' } })
+        question[1]({ proceed: true })
+        await vi.advanceTimersByTimeAsync(0)
         expect(table.game.room.hostId).toBe('p2')
         // теперь p2 видит кнопки управления местами, а p1 — нет
         expect(p2.wrapper.findAll('i[title="Удалить игрока"]')).toHaveLength(4)

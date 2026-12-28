@@ -1,11 +1,13 @@
 <template>
-    <i class="material-icons icon" :class="{ button }">{{ icon }}</i>
+    <i class="material-icons icon" :class="{ button, active }">{{ icon }}</i>
 </template>
 
 <script setup lang="ts">
     defineProps<{
         icon: string
         button?: boolean
+        // Включённое состояние кнопки.
+        active?: boolean
     }>()
 </script>
 
@@ -18,7 +20,9 @@
         cursor: pointer;
     }
 
-    .button:hover {
+    /* Включённая кнопка выглядит как наведённая и остаётся такой, пока состояние включено. */
+    .button:hover,
+    .button.active {
         background-color: var(--primary-color);
         color: var(--primary-color-text);
     }

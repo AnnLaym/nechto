@@ -198,4 +198,19 @@ describe('Стол: закрытые карты', () => {
         await screen.state({ phase: 2, currentPlayer: 0 })
         expect(screen.closedCardPictures()).toEqual([])
     })
+
+    it('вставший из-за стола не видит карты, показанные лично ему: на столе остаются только рубашки', async () => {
+        // «Только между нами»: p1 показал руку p2. Встав из-за стола, p2 получает от сервера пустое личное состояние.
+        const shown = { phase: 2, currentPlayer: 0, currentPanika: { type: 'panika', id: 'tolkoMejduNami' }, target: 1 }
+        const screen = await openScreen('p2')
+        await screen.state(shown)
+        await screen.own({ cards: [card('analiz')], chekCards: [card('topor'), card('viski')] })
+        expect(screen.shownIds()).toEqual(['topor', 'viski'])
+        expect(screen.closedCardPictures()).toEqual([])
+        await screen.state({ ...shown, playerSlots: ['p1', null, 'p3', 'p4', ...Array(8).fill(null)], spectators: ['p2'] })
+        await screen.own({ cards: null, chekCards: null, receivedCard: null })
+        expect(screen.shownIds()).toEqual([])
+        expect(screen.handIds()).toEqual([])
+        expect(screen.closedCardPictures()).toEqual(Array(4).fill('cardBack'))
+    })
 })

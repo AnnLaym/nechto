@@ -2,7 +2,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const utils = require('../../../utils.cjs')
-const { createGame, disposeGames, players } = require('../../kit/game.cjs')
+const { createGame, disposeGames, players, NO_PERSONAL_STATE } = require('../../kit/game.cjs')
 
 afterEach(disposeGames)
 
@@ -82,5 +82,5 @@ test('Раздача: зритель не получает карт', () => {
     h.watch('p5')
     h.start()
     assert.equal(h.hand('p5').length, 0)
-    assert.deepEqual(h.last('p5', 'player-state'), {})
+    assert.deepEqual(h.last('p5', 'player-state'), NO_PERSONAL_STATE)
 })
